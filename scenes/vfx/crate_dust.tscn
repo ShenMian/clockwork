@@ -1,0 +1,44 @@
+[gd_scene format=3 uid="uid://ct78wk76f4eu4"]
+
+[ext_resource type="QuadMesh" uid="uid://dlmyjdkycck6x" path="res://assets/meshes/dust_quad.tres" id="1_xh0qt"]
+[ext_resource type="Curve" uid="uid://bedxpf2sn035q" path="res://assets/vfx/dust_scale_curve.tres" id="2_t44nh"]
+[ext_resource type="Gradient" uid="uid://byp3yoh0mm1gk" path="res://assets/vfx/dust_color_gradient.tres" id="3_n6hv4"]
+
+[node name="CrateDust" type="Node3D" unique_id=1631192563]
+
+[node name="Particles" type="CPUParticles3D" parent="." unique_id=889746545]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
+cast_shadow = 0
+emitting = false
+amount = 12
+lifetime = 0.42
+one_shot = true
+explosiveness = 0.85
+randomness = 0.35
+lifetime_randomness = 0.2
+local_coords = true
+mesh = ExtResource("1_xh0qt")
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.02
+emission_ring_radius = 0.56
+emission_ring_inner_radius = 0.48
+emission_ring_cone_angle = 90.0
+direction = Vector3(0, 1, 0)
+spread = 65.0
+gravity = Vector3(0, -0.55, 0)
+initial_velocity_min = 0.08
+initial_velocity_max = 0.2
+angular_velocity_min = -20.0
+angular_velocity_max = 20.0
+radial_accel_min = 0.35
+radial_accel_max = 0.65
+damping_min = 0.8
+damping_max = 1.4
+angle_min = -25.0
+angle_max = 25.0
+scale_amount_min = 0.6
+scale_amount_max = 1.1
+scale_amount_curve = ExtResource("2_t44nh")
+color = Color(0.76, 0.72, 0.64, 1)
+color_ramp = ExtResource("3_n6hv4")

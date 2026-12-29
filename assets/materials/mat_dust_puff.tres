@@ -1,0 +1,14 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://c1vom6mp5ghke"]
+
+[ext_resource type="Texture2D" uid="uid://cq3sxy5crnbws" path="res://assets/textures/dust_falloff.tres" id="1_qn72c"]
+
+[resource]
+transparency = 1
+cull_mode = 2
+depth_draw_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_qn72c")
+disable_receive_shadows = true
+billboard_mode = 3
+billboard_keep_scale = true

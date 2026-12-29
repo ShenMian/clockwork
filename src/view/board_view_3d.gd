@@ -16,6 +16,7 @@ const PIPE_STRAIGHT_SCENE: PackedScene = preload("res://scenes/board/pipe_straig
 const PIPE_ELBOW_SCENE: PackedScene = preload("res://scenes/board/pipe_elbow.tscn")
 
 const CRATE_SCENE: PackedScene = preload("res://scenes/board/crate.tscn")
+const CRATE_DUST_SCENE: PackedScene = preload("res://scenes/vfx/crate_dust.tscn")
 const PISTON_SCENE: PackedScene = preload("res://scenes/board/piston.tscn")
 const TARGET_SCENE: PackedScene = preload("res://scenes/board/target_zone.tscn")
 
@@ -57,6 +58,7 @@ var _core_occluder: Area3D
 var _targets_root: Node3D
 var _entities_root: Node3D
 var _pipes_root: Node3D
+var _vfx_root: Node3D
 
 var _core_mesh_cache: Mesh = null
 var _wall_mesh_cache: Mesh = null
@@ -127,6 +129,10 @@ func _ensure_containers() -> void:
 	_pipes_root = Node3D.new()
 	_pipes_root.name = "Pipes"
 	add_child(_pipes_root)
+
+	_vfx_root = Node3D.new()
+	_vfx_root.name = "Effects"
+	add_child(_vfx_root)
 
 
 func is_animating() -> bool:
@@ -367,6 +373,7 @@ func play_move_event(event: Dictionary) -> void:
 		var moving_node: Node3D = null
 		var obj_path: Array = []
 		var is_pusher_obj: bool = false
+		var is_crate_obj: bool = false
 		var obj_start_idx: int = length
 		if is_expand and not pushed.is_empty():
 			var from_v: Vector3i = pushed["from"]
@@ -374,6 +381,7 @@ func play_move_event(event: Dictionary) -> void:
 			moving_node = _entity_nodes.get(from_idx)
 			obj_path = pushed.get("path", [])
 			is_pusher_obj = BoardState.is_pusher_value(int(pushed["old_value"]))
+			is_crate_obj = int(pushed["old_value"]) == BoardState.CELL_CRATE
 			for i in length:
 				var p: Vector4i = pipe_path[i]
 				if p.x == from_v.x and p.y == from_v.y and p.z == from_v.z:
@@ -455,6 +463,8 @@ func play_move_event(event: Dictionary) -> void:
 					obj_start_xf = _compute_pushed_transform(
 						obj_path[i - obj_start_idx], obj_path[0], is_pusher_obj, int(pushed["old_value"]), n
 					)
+			if move_obj_step and is_crate_obj and i == obj_start_idx:
+				_active_tween.tween_callback(_spawn_crate_dust.bind(obj_start_xf))
 			var elbow_xf: Transform3D = elbow_node.transform if elbow_node != null else Transform3D.IDENTITY
 			var arc_center: Vector3 = elbow_xf * Vector3(0.0, -0.5, 0.5)
 			var arc_ra: Vector3 = elbow_xf.basis * Vector3(0.0, 0.5, 0.0)
@@ -520,12 +530,30 @@ func play_move_event(event: Dictionary) -> void:
 		_active_tween.finished.connect(func() -> void:
 			_is_animating = false
 			rebuild_dynamic()
+			if is_crate_obj:
+				var to_v: Vector3i = pushed["to"]
+				_spawn_crate_dust(CubeTransform.cell_transform(to_v.x, to_v.y, to_v.z, n))
 			animation_finished.emit()
 		)
 		return
 
 	rebuild_dynamic()
 	animation_finished.emit()
+
+
+func _spawn_crate_dust(crate_xf: Transform3D) -> void:
+	var fx: Node3D = CRATE_DUST_SCENE.instantiate() as Node3D
+	if fx == null:
+		return
+	fx.transform = crate_xf
+	_vfx_root.add_child(fx)
+	var particles: CPUParticles3D = fx.get_node_or_null("Particles") as CPUParticles3D
+	if particles == null:
+		fx.queue_free()
+		return
+	particles.one_shot = true
+	particles.finished.connect(fx.queue_free)
+	particles.emitting = true
 
 
 func _compute_pushed_transform(
