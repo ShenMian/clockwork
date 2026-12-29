@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://d4h78yil3nfu1" path="res://src/view/orbit_camera_rig.gd" id="2_rig"]
 [ext_resource type="Script" uid="uid://c5op7uke3ce0s" path="res://src/view/board_view_3d.gd" id="3_view"]
 [ext_resource type="Script" uid="uid://c7itgo1863uph" path="res://src/ui/sfx_player.gd" id="4_sfx"]
+[ext_resource type="PackedScene" uid="uid://4ykqy8kqlpqi" path="res://scenes/vfx/ambient_dust.tscn" id="4_ya4ey"]
 [ext_resource type="PackedScene" uid="uid://cicwcsmy7pnvd" path="res://scenes/ui/main_menu.tscn" id="5_menu"]
 [ext_resource type="PackedScene" uid="uid://c02leyjtbnry6" path="res://scenes/ui/level_select.tscn" id="8_level"]
 [ext_resource type="PackedScene" uid="uid://lsvafm3l8vel" path="res://scenes/ui/hud.tscn" id="9_hud"]
@@ -80,6 +81,8 @@ sky_mode = 1
 
 [node name="BoardView3D" type="Node3D" parent="World" unique_id=1321514117]
 script = ExtResource("3_view")
+
+[node name="AmbientDust" parent="World" unique_id=1103003224 instance=ExtResource("4_ya4ey")]
 
 [node name="SfxPlayer" type="Node" parent="." unique_id=1718819920]
 script = ExtResource("4_sfx")

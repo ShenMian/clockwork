@@ -1,0 +1,24 @@
+[gd_scene format=3 uid="uid://4ykqy8kqlpqi"]
+
+[ext_resource type="QuadMesh" uid="uid://bc8how8nwtyy7" path="res://assets/meshes/mote_quad.tres" id="1_ybuof"]
+[ext_resource type="Gradient" uid="uid://dn0s53yptwvxw" path="res://assets/vfx/ambient_mote_gradient.tres" id="2_v8a0t"]
+
+[node name="AmbientDust" type="Node3D" unique_id=1103003224]
+
+[node name="Motes" type="CPUParticles3D" parent="." unique_id=1919268023]
+cast_shadow = 0
+amount = 24
+lifetime = 22.0
+preprocess = 22.0
+randomness = 0.8
+lifetime_randomness = 0.35
+mesh = ExtResource("1_ybuof")
+emission_shape = 2
+emission_sphere_radius = 5.8
+direction = Vector3(0, 1, 0)
+spread = 180.0
+gravity = Vector3(0, 0.004, 0)
+initial_velocity_min = 0.02
+initial_velocity_max = 0.08
+scale_amount_min = 0.45
+color_ramp = ExtResource("2_v8a0t")
