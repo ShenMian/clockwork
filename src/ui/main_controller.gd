@@ -719,6 +719,16 @@ func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
 	_board.load_level(lv)
 	_camera_rig.set_board_size(_board.size)
 	_board_view.bind_board(_board)
+	if save_meta:
+		var sess: Dictionary = _save.get_level_session(_board.level_id, _current_mode)
+		var moves_str: String = str(sess.get("moves", ""))
+		if not moves_str.is_empty():
+			if _board.replay_moves(moves_str):
+				_board_view.rebuild_dynamic()
+			else:
+				_board.reset()
+				_board_view.rebuild_dynamic()
+				_save.clear_level_session(_board.level_id)
 	_prev_satisfied_count = _count_satisfied_targets()
 
 	if save_meta:
@@ -827,6 +837,7 @@ func _on_level_solved() -> void:
 			star_tex.modulate = Color(0.95, 0.78, 0.3, 1.0) if filled else Color(0.55, 0.59, 0.66, 0.75)
 		detail.text = tr("UI_VICTORY_DETAIL") % [_board.moves_count, _board.par, best]
 
+	_save.clear_level_session(_board.level_id)
 	_save.clear_active_session()
 	_save.save_to_disk()
 	_update_hud()
@@ -882,7 +893,9 @@ func _persist_session() -> void:
 	if _board.level_id.is_empty():
 		return
 	if _board.is_solved():
-		_save.clear_active_session()
+		_save.clear_level_session(_board.level_id)
+		if str(_save.get_active_session().get("level_id", "")) == _board.level_id:
+			_save.clear_active_session()
 	else:
 		_save.save_active_session(_current_mode, _board.level_id, _board.get_moves_notation())
 	_save_dirty = true

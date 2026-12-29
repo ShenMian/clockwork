@@ -26,6 +26,22 @@ func load_from_disk() -> void:
 			_cfg = ConfigFile.new()
 	if not _cfg.has_section_key("meta", "format"):
 		_cfg.set_value("meta", "format", SAVE_FORMAT)
+	_migrate_legacy_session()
+
+
+func _migrate_legacy_session() -> void:
+	if not has_active_session():
+		return
+	var sess: Dictionary = get_active_session()
+	var lid: String = str(sess.get("level_id", ""))
+	var moves: String = str(sess.get("moves", ""))
+	if lid.is_empty() or moves.is_empty():
+		return
+	if not _cfg.has_section_key("level_sessions", lid):
+		_cfg.set_value("level_sessions", lid, {
+			"mode": str(sess.get("mode", MODE_CHALLENGE)),
+			"moves": moves,
+		})
 
 
 func save_to_disk() -> Error:
@@ -185,10 +201,48 @@ func mark_relax_passed(pack_name: String, level_id: String) -> void:
 
 # --- Active Session (Algebraic Replay) ---
 
+func save_level_session(mode: String, level_id: String, moves: String) -> void:
+	if level_id.is_empty():
+		return
+	if moves.is_empty():
+		if _cfg.has_section_key("level_sessions", level_id):
+			_cfg.erase_section_key("level_sessions", level_id)
+		return
+	_cfg.set_value("level_sessions", level_id, {"mode": mode, "moves": moves})
+
+
+func get_level_session(level_id: String, mode: String = "") -> Dictionary:
+	if level_id.is_empty():
+		return {}
+	var v: Variant = _cfg.get_value("level_sessions", level_id, {})
+	if v is Dictionary and not (v as Dictionary).is_empty():
+		var sess: Dictionary = v
+		var sess_mode: String = str(sess.get("mode", MODE_CHALLENGE))
+		if mode.is_empty() or sess_mode == mode:
+			return {
+				"mode": sess_mode,
+				"level_id": level_id,
+				"moves": str(sess.get("moves", "")),
+			}
+	if has_active_session():
+		var active: Dictionary = get_active_session()
+		if str(active.get("level_id", "")) == level_id and not str(active.get("moves", "")).is_empty():
+			var active_mode: String = str(active.get("mode", MODE_CHALLENGE))
+			if mode.is_empty() or active_mode == mode:
+				return active
+	return {}
+
+
+func clear_level_session(level_id: String) -> void:
+	if not level_id.is_empty() and _cfg.has_section_key("level_sessions", level_id):
+		_cfg.erase_section_key("level_sessions", level_id)
+
+
 func save_active_session(mode: String, level_id: String, moves: String) -> void:
 	_cfg.set_value("active_session", "mode", mode)
 	_cfg.set_value("active_session", "level_id", level_id)
 	_cfg.set_value("active_session", "moves", moves)
+	save_level_session(mode, level_id, moves)
 
 
 func has_active_session() -> bool:
