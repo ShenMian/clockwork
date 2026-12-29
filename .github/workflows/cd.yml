@@ -177,7 +177,9 @@ jobs:
           cp -R templates/templates/. "$HOME/Library/Application Support/Godot/export_templates/4.8.stable/"
           GODOT_BIN="$(pwd)/godot/Godot.app/Contents/MacOS/Godot"
           chmod +x "$GODOT_BIN"
-          echo "$GODOT_BIN" >> "$GITHUB_PATH"
+          mkdir -p "$HOME/.local/bin"
+          ln -sf "$GODOT_BIN" "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Import resources
         run: godot --headless --import

@@ -191,11 +191,31 @@ const engine = new Engine(GODOT_CONFIG);
 				}
 				window.location.reload();
 			}
+			function showMissing() {
+				const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+				displayFailureNotice(missingMsg + missing.join('\n'));
+			}
+
+			function waitForActivation(registration) {
+				const worker = registration.active || registration.installing || registration.waiting;
+				if (worker == null || worker.state === 'activated') {
+					return Promise.resolve();
+				}
+				return new Promise((resolve) => {
+					const onStateChange = () => {
+						if (worker.state === 'activated' || worker.state === 'redundant') {
+							worker.removeEventListener('statechange', onStateChange);
+							resolve();
+						}
+					};
+					worker.addEventListener('statechange', onStateChange);
+				});
+			}
+
 			if (navigator.serviceWorker.controller) {
 				// Already controlled but headers still missing: not fixable
 				// by a reload, show the error.
-				const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-				displayFailureNotice(missingMsg + missing.join('\n'));
+				showMissing();
 			} else {
 				navigator.serviceWorker.addEventListener('controllerchange', reloadSilently);
 				let serviceWorkerRegistrationPromise;
@@ -205,24 +225,30 @@ const engine = new Engine(GODOT_CONFIG);
 					serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
 				}
 				Promise.race([
-					serviceWorkerRegistrationPromise.then((registration) => {
-						if (registration == null) {
-							return engine.installServiceWorker();
-						}
-					}),
-					// For some reason, `getRegistration()` can stall
+					serviceWorkerRegistrationPromise,
+					// For some reason, `getRegistration()` can stall.
 					new Promise((resolve) => {
-						setTimeout(() => resolve(), 2000);
+						setTimeout(() => resolve(null), 2000);
 					}),
-				]).then(() => {
-					// The worker claims the page asynchronously and fires
-					// controllerchange. Fall back to a timed reload in case
-					// the event was missed (e.g. already claimed).
-					setTimeout(reloadSilently, 500);
-				}).catch((err) => {
-					console.error('Error while registering service worker:', err);
-					setTimeout(reloadSilently, 500);
-				});
+				])
+					.then((registration) => {
+						if (registration != null) {
+							return registration;
+						}
+						return Promise.resolve(engine.installServiceWorker())
+							.then(() => navigator.serviceWorker.ready);
+					})
+					.then((registration) => waitForActivation(registration))
+					.then(() => {
+						// Reload only after activation so a slow install cannot
+						// reload the page before the worker can synthesize headers.
+						// controllerchange may fire first and trigger the reload.
+						setTimeout(reloadSilently, 100);
+					})
+					.catch((err) => {
+						console.error('Error while registering service worker:', err);
+						setTimeout(reloadSilently, 500);
+					});
 			}
 		} else {
 			// Display the message as usual
