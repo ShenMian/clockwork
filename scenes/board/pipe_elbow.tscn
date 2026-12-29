@@ -2,8 +2,9 @@
 
 [ext_resource type="PackedScene" uid="uid://dnlx7o40ld5nd" path="res://assets/models/piston_pipe_elbow.glb" id="1_elbow"]
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_elbow"]
-size = Vector3(0.56, 0.72, 0.72)
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_elbow"]
+height = 0.36
+radius = 0.22
 
 [node name="PipeElbow" type="Node3D" unique_id=66123057]
 
@@ -14,5 +15,13 @@ collision_mask = 0
 monitoring = false
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ClickArea" unique_id=1744104270]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0.15)
-shape = SubResource("BoxShape3D_elbow")
+transform = Transform3D(1, 0, 0, 0, -0.25881907, 0.9659258, 0, -0.9659259, -0.25881907, 0, -0.017037086, 0.37059048)
+shape = SubResource("CylinderShape3D_elbow")
+
+[node name="CollisionShape3D2" type="CollisionShape3D" parent="ClickArea"]
+transform = Transform3D(1, 0, 0, 0, -0.7071068, 0.7071068, 0, -0.7071068, -0.7071068, 0, -0.14644662, 0.14644662)
+shape = SubResource("CylinderShape3D_elbow")
+
+[node name="CollisionShape3D3" type="CollisionShape3D" parent="ClickArea"]
+transform = Transform3D(1, 0, 0, 0, -0.9659259, 0.25881907, 0, -0.25881907, -0.9659258, 0, -0.37059048, 0.017037086)
+shape = SubResource("CylinderShape3D_elbow")

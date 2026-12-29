@@ -3,8 +3,9 @@
 [ext_resource type="PackedScene" uid="uid://bjjx0mu873p5r" path="res://assets/models/piston_base.glb" id="1_base"]
 [ext_resource type="PackedScene" uid="uid://bpj2lx1tyce71" path="res://assets/models/piston_head.glb" id="2_head"]
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_piston"]
-size = Vector3(0.86, 0.9, 0.96)
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_piston"]
+height = 0.88
+radius = 0.38
 
 [node name="Piston" type="Node3D" unique_id=2065510493]
 
@@ -20,5 +21,5 @@ collision_mask = 0
 monitoring = false
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ClickArea" unique_id=1001369501]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
-shape = SubResource("BoxShape3D_piston")
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0.00024695322, 0)
+shape = SubResource("CylinderShape3D_piston")

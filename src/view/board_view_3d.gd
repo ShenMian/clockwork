@@ -261,9 +261,9 @@ func _acquire_pooled(pool: Array[Node3D], active_list: Array[Node3D], scene: Pac
 		area.collision_layer = 1
 		area.monitorable = true
 		area.input_ray_pickable = true
-		var cs: CollisionShape3D = area.get_node_or_null("CollisionShape3D") as CollisionShape3D
-		if cs != null:
-			cs.disabled = false
+		for child in area.get_children():
+			if child is CollisionShape3D:
+				(child as CollisionShape3D).disabled = false
 	active_list.append(node)
 	return node
 
@@ -281,9 +281,9 @@ func _recycle_all(active_list: Array[Node3D], pool: Array[Node3D]) -> void:
 				area.input_ray_pickable = false
 				if area.has_meta("cell"):
 					area.remove_meta("cell")
-				var cs: CollisionShape3D = area.get_node_or_null("CollisionShape3D") as CollisionShape3D
-				if cs != null:
-					cs.disabled = true
+				for child in area.get_children():
+					if child is CollisionShape3D:
+						(child as CollisionShape3D).disabled = true
 			pool.append(node)
 	active_list.clear()
 
