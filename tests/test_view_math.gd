@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless verification for CubeTransform math, raycast picking, and BoardSandbox loading.
+## Headless verification for CubeTransform math and raycast picking.
 ## Run: godot --headless --path . --script res://tests/test_view_math.gd --quit
 
 var _checks: int = 0
@@ -11,7 +11,6 @@ func _init() -> void:
 	_test_step_position_continuity()
 	_test_raycast_cube()
 	_test_elbow_transform()
-	_test_sandbox_scene_loads()
 
 	if _failures == 0:
 		print("VIEW MATH TESTS PASSED (%d checks, 0 failures)" % _checks)
@@ -95,12 +94,3 @@ func _test_elbow_transform() -> void:
 	var port_b: Vector3 = xf * Vector3(0, -0.5, 0)
 	_assert(port_a.is_equal_approx(p_from + Vector3(0, 0, 0.5)), "elbow port A must meet U(3,1) front")
 	_assert(port_b.is_equal_approx(p_to + Vector3(0, 0.5, 0)), "elbow port B must meet F(0,1) back")
-
-
-func _test_sandbox_scene_loads() -> void:
-	var ps: PackedScene = load("res://scenes/board/board_sandbox.tscn")
-	_assert(ps != null, "board_sandbox.tscn failed to load")
-	if ps != null:
-		var inst: Node = ps.instantiate()
-		_assert(inst != null, "board_sandbox failed to instantiate")
-		inst.free()

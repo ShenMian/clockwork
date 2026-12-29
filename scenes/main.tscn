@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://c7itgo1863uph" path="res://src/ui/sfx_player.gd" id="4_sfx"]
 [ext_resource type="PackedScene" uid="uid://cicwcsmy7pnvd" path="res://scenes/ui/main_menu.tscn" id="5_menu"]
 [ext_resource type="PackedScene" uid="uid://c02leyjtbnry6" path="res://scenes/ui/level_select.tscn" id="8_level"]
-[ext_resource type="PackedScene" uid="uid://lsvafm3l8vel" path="res://scenes/ui/game_hud.tscn" id="9_hud"]
+[ext_resource type="PackedScene" uid="uid://lsvafm3l8vel" path="res://scenes/ui/hud.tscn" id="9_hud"]
 [ext_resource type="PackedScene" uid="uid://bx2o4nw3rc07v" path="res://scenes/ui/victory_overlay.tscn" id="10_victory"]
 [ext_resource type="PackedScene" uid="uid://fa1ug2bhe38d" path="res://scenes/ui/settings_overlay.tscn" id="11_settings"]
 
@@ -90,7 +90,7 @@ script = ExtResource("4_sfx")
 [node name="LevelSelect" parent="UI" unique_id=1357056773 instance=ExtResource("8_level")]
 visible = false
 
-[node name="GameHud" parent="UI" unique_id=580944105 instance=ExtResource("9_hud")]
+[node name="Hud" parent="UI" unique_id=580944105 instance=ExtResource("9_hud")]
 visible = false
 
 [node name="VictoryOverlay" parent="UI" unique_id=1299020698 instance=ExtResource("10_victory")]

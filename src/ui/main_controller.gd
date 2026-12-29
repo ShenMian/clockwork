@@ -45,7 +45,7 @@ var _web_flush_cb: Variant = null
 @onready var _virtual_scroll: ScrollContainer = $UI/LevelSelect/Margin/VBox/VirtualScroll
 @onready var _virtual_grid: VirtualLevelGrid = $UI/LevelSelect/Margin/VBox/VirtualScroll/VirtualContent
 @onready var _thumb_renderer: LevelThumbnailRenderer = $UI/LevelSelect/ThumbnailRenderer
-@onready var _game_hud: Control = $UI/GameHud
+@onready var _hud: Control = $UI/Hud
 @onready var _victory_overlay: Control = $UI/VictoryOverlay
 @onready var _settings_overlay: Control = $UI/SettingsOverlay
 
@@ -201,7 +201,7 @@ func _apply_responsive_layout() -> void:
 		inset_right = int(ceil(float(win_size.x - (safe.position.x + safe.size.x)) * scale_x))
 
 	_layout_main_menu(is_portrait, inset_top, inset_bottom)
-	_layout_game_hud(is_portrait, inset_top, inset_bottom, inset_left, inset_right)
+	_layout_hud(is_portrait, inset_top, inset_bottom, inset_left, inset_right)
 	_layout_level_select(is_portrait, inset_top, inset_bottom, inset_left, inset_right)
 	_layout_overlays(vp_size)
 
@@ -274,19 +274,19 @@ func _layout_main_menu(is_portrait: bool, inset_top: int, inset_bottom: int) -> 
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 
-func _layout_game_hud(is_portrait: bool, inset_top: int, inset_bottom: int, inset_left: int, inset_right: int) -> void:
-	var hud_margin: MarginContainer = _game_hud.get_node_or_null("SafeMargin") as MarginContainer
+func _layout_hud(is_portrait: bool, inset_top: int, inset_bottom: int, inset_left: int, inset_right: int) -> void:
+	var hud_margin: MarginContainer = _hud.get_node_or_null("SafeMargin") as MarginContainer
 	if hud_margin != null:
 		hud_margin.add_theme_constant_override("margin_top", maxi(12 if is_portrait else 14, inset_top))
 		hud_margin.add_theme_constant_override("margin_bottom", maxi(16 if is_portrait else 14, inset_bottom))
 		hud_margin.add_theme_constant_override("margin_left", maxi(14 if is_portrait else 18, inset_left))
 		hud_margin.add_theme_constant_override("margin_right", maxi(14 if is_portrait else 18, inset_right))
 
-	var btn_menu: Button = _game_hud.get_node_or_null("SafeMargin/OverlayRoot/TopLeft/BtnMenu") as Button
+	var btn_menu: Button = _hud.get_node_or_null("SafeMargin/OverlayRoot/TopLeft/BtnMenu") as Button
 	if btn_menu != null:
 		btn_menu.custom_minimum_size = Vector2(46, 46) if is_portrait else Vector2(40, 40)
 
-	var toolbar: PanelContainer = _game_hud.get_node_or_null("SafeMargin/OverlayRoot/ToolbarPanel") as PanelContainer
+	var toolbar: PanelContainer = _hud.get_node_or_null("SafeMargin/OverlayRoot/ToolbarPanel") as PanelContainer
 	if toolbar != null:
 		var hbox: HBoxContainer = toolbar.get_node("HBox") as HBoxContainer
 		if is_portrait:
@@ -394,22 +394,22 @@ func _connect_ui() -> void:
 	)
 
 	# Game HUD
-	_game_hud.get_node("SafeMargin/OverlayRoot/TopLeft/BtnMenu").pressed.connect(func() -> void:
+	_hud.get_node("SafeMargin/OverlayRoot/TopLeft/BtnMenu").pressed.connect(func() -> void:
 		_sfx.play_ui_back()
 		_persist_session()
 		_show_screen(Screen.MAIN_MENU)
 	)
-	_game_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnPrev").pressed.connect(func() -> void:
+	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnPrev").pressed.connect(func() -> void:
 		_sfx.play_ui_click()
 		_step_level(-1)
 	)
-	_game_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnNext").pressed.connect(func() -> void:
+	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnNext").pressed.connect(func() -> void:
 		_sfx.play_ui_click()
 		_step_level(1)
 	)
-	_game_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo").pressed.connect(_do_undo)
-	_game_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo").pressed.connect(_do_redo)
-	_game_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnReset").pressed.connect(_do_reset)
+	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo").pressed.connect(_do_undo)
+	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo").pressed.connect(_do_redo)
+	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnReset").pressed.connect(_do_reset)
 
 	# Victory Overlay
 	_victory_overlay.get_node("Center/Card/VBox/BtnNext").pressed.connect(func() -> void:
@@ -592,7 +592,7 @@ func _show_screen(scr: Screen) -> void:
 	_screen = scr
 	_main_menu.visible = (scr == Screen.MAIN_MENU)
 	_level_select.visible = (scr == Screen.LEVEL_SELECT)
-	_game_hud.visible = (scr == Screen.GAMEPLAY)
+	_hud.visible = (scr == Screen.GAMEPLAY)
 	_victory_overlay.visible = false
 	_settings_overlay.visible = false
 	var vp: Viewport = get_viewport()
@@ -882,10 +882,10 @@ func _persist_session() -> void:
 
 
 func _update_hud() -> void:
-	var lv_title: Label = _game_hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/LevelTitle")
-	var status: Label = _game_hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/StatusLabel")
-	var btn_undo: Button = _game_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo")
-	var btn_redo: Button = _game_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo")
+	var lv_title: Label = _hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/LevelTitle")
+	var status: Label = _hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/StatusLabel")
+	var btn_undo: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo")
+	var btn_redo: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo")
 
 	lv_title.text = "%s #%d" % [GameCatalog.get_difficulty_label(_selected_diff), _current_level_index]
 	if _current_mode == SaveManager.MODE_RELAX:

@@ -15,7 +15,7 @@ adjustment_enabled = true
 adjustment_contrast = 1.06
 adjustment_saturation = 1.12
 
-[node name="LevelThumbnailRenderer" type="Node" unique_id=1016950314]
+[node name="LevelThumbnailStage" type="Node" unique_id=1016950314]
 script = ExtResource("1_renderer")
 
 [node name="Viewport" type="SubViewport" parent="." unique_id=906946384]
