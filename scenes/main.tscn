@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" uid="uid://lsvafm3l8vel" path="res://scenes/ui/hud.tscn" id="9_hud"]
 [ext_resource type="PackedScene" uid="uid://bx2o4nw3rc07v" path="res://scenes/ui/victory_overlay.tscn" id="10_victory"]
 [ext_resource type="PackedScene" uid="uid://fa1ug2bhe38d" path="res://scenes/ui/settings_overlay.tscn" id="11_settings"]
+[ext_resource type="Script" path="res://src/view/screen_space_outline.gd" id="12_outline"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_bg"]
 sky_top_color = Color(0.38, 0.41, 0.46, 1)
@@ -82,6 +83,9 @@ script = ExtResource("3_view")
 
 [node name="SfxPlayer" type="Node" parent="." unique_id=1718819920]
 script = ExtResource("4_sfx")
+
+[node name="ScreenSpaceOutline" type="Node" parent="."]
+script = ExtResource("12_outline")
 
 [node name="UI" type="CanvasLayer" parent="." unique_id=218931206]
 

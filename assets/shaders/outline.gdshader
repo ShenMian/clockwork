@@ -1,3 +1,5 @@
+// Legacy Fresnel rim highlight kept as reference only.
+// Active hover/selection outlines use screen_space_outline.gd + outline_post.gdshader.
 shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_back, unshaded;
 

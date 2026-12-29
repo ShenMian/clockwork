@@ -20,7 +20,7 @@ const PISTON_SCENE: PackedScene = preload("res://scenes/board/piston.tscn")
 const TARGET_SCENE: PackedScene = preload("res://scenes/board/target_zone.tscn")
 
 const GLOW_AMBER_MAT: Material = preload("res://assets/materials/mat_glow_amber.tres")
-const OUTLINE_MAT: Material = preload("res://assets/materials/outline.tres")
+const OutlineLayer = preload("res://src/view/outline_layer.gd")
 const ELBOW_REVEAL_SHADER: Shader = preload("res://assets/shaders/elbow_reveal.gdshader")
 const WALL_DITHER_SHADER: Shader = preload("res://assets/shaders/wall_dither.gdshader")
 
@@ -37,6 +37,7 @@ const WALL_FADE_MIN_ALPHA: float = 0.25
 const WALL_FADE_EPSILON: float = 0.01
 
 @export var animations_enabled: bool = true
+@export var outline_overlay_path: NodePath = ^"../../ScreenSpaceOutline"
 @export var wall_fade_enabled: bool = true:
 	set(value):
 		wall_fade_enabled = value
@@ -76,6 +77,7 @@ var _entity_nodes: Dictionary = {} # cell_idx -> Node3D (crate or pusher)
 var _pipe_nodes: Array[Node3D] = []
 var _pusher_pipes: Dictionary = {} # base_idx -> Array[Node3D]
 var _hovered_pusher_idx: int = -1
+var _outline_overlay: Node = null
 var _active_pusher_indices: Dictionary = {}
 var _active_pushers_available: bool = false
 var _algorithm_bridge: AlgorithmBridge = null
@@ -255,7 +257,7 @@ func _acquire_pooled(pool: Array[Node3D], active_list: Array[Node3D], scene: Pac
 		parent.add_child(node)
 	node.visible = true
 	node.scale = Vector3.ONE
-	_set_material_overlay_recursive(node, null)
+	OutlineLayer.set_recursive(node, false)
 	var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
 	if area != null:
 		area.collision_layer = 1
@@ -273,7 +275,7 @@ func _recycle_all(active_list: Array[Node3D], pool: Array[Node3D]) -> void:
 		if is_instance_valid(node):
 			node.visible = false
 			node.scale = Vector3.ONE
-			_set_material_overlay_recursive(node, null)
+			OutlineLayer.set_recursive(node, false)
 			var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
 			if area != null:
 				area.collision_layer = 0
@@ -598,8 +600,8 @@ func _clear_pipe_nodes() -> void:
 	_pusher_pipes.clear()
 
 
-## Highlights the specified pusher (and all of its extended pipes) with the outline shader.
-## Pass Vector3i(-1, -1, -1) to clear.
+## Marks the specified pusher (and all of its extended pipes) on the outline
+## layer. Pass Vector3i(-1, -1, -1) to clear.
 func set_hovered_pusher(owner_head: Vector3i) -> void:
 	var new_idx: int = -1
 	if _board != null and owner_head.x >= 0:
@@ -638,21 +640,25 @@ func _apply_hover_outline(base_idx: int, enabled: bool) -> void:
 	var allow_outline: bool = (
 		not _active_pushers_available or _active_pusher_indices.has(base_idx)
 	)
-	var mat: Material = OUTLINE_MAT if enabled and allow_outline else null
+	var show: bool = enabled and allow_outline
+	var has_target: bool = false
 	var piston_node: Node3D = _entity_nodes.get(base_idx)
 	if piston_node != null and is_instance_valid(piston_node):
-		_set_material_overlay_recursive(piston_node, mat)
+		OutlineLayer.set_recursive(piston_node, show)
+		has_target = true
 	if _pusher_pipes.has(base_idx):
 		for seg in _pusher_pipes[base_idx]:
 			if is_instance_valid(seg):
-				_set_material_overlay_recursive(seg, mat)
+				OutlineLayer.set_recursive(seg, show)
+				has_target = true
+	_set_outline_pass_active(show and has_target)
 
 
-func _set_material_overlay_recursive(node: Node, mat: Material) -> void:
-	if node is MeshInstance3D:
-		(node as MeshInstance3D).material_overlay = mat
-	for c in node.get_children():
-		_set_material_overlay_recursive(c, mat)
+func _set_outline_pass_active(active: bool) -> void:
+	if _outline_overlay == null and not outline_overlay_path.is_empty():
+		_outline_overlay = get_node_or_null(outline_overlay_path)
+	if _outline_overlay != null and _outline_overlay.has_method("set_active"):
+		_outline_overlay.call("set_active", active)
 
 
 func _kill_tween() -> void:
