@@ -252,6 +252,7 @@ func apply_grid_to_stage(grid_48: String) -> void:
 						pnode.transform = CubeTransform.dir_cell_transform(fi, r, c, dir, BOARD_SIZE)
 
 	wall_mm.visible_instance_count = wall_count
+	_front_walls_mm.visible = (wall_count > 0)
 	for i in range(crate_count, _crate_pool.size()):
 		_crate_pool[i].visible = false
 	for i in range(piston_count, _piston_pool.size()):
@@ -357,11 +358,16 @@ func _build_static_core_and_back_walls() -> void:
 func _build_front_walls_multimesh() -> void:
 	_front_walls_mm = MultiMeshInstance3D.new()
 	_front_walls_mm.name = "FrontWallsMultiMesh"
+	var bounds := AABB(Vector3(-4.0, -4.0, -4.0), Vector3(8.0, 8.0, 8.0))
+	_front_walls_mm.custom_aabb = bounds
+	_front_walls_mm.ignore_occlusion_culling = true
 	var wall_mesh: Mesh = _extract_first_mesh(OBSTACLE_MODEL)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = wall_mesh
 	mm.instance_count = 3 * BOARD_SIZE * BOARD_SIZE
 	mm.visible_instance_count = 0
+	mm.custom_aabb = bounds
 	_front_walls_mm.multimesh = mm
+	_front_walls_mm.visible = false
 	_board_root.add_child(_front_walls_mm)
