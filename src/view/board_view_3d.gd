@@ -25,6 +25,7 @@ const ELBOW_REVEAL_SHADER: Shader = preload("res://assets/shaders/elbow_reveal.g
 const WALL_DITHER_SHADER: Shader = preload("res://assets/shaders/wall_dither.gdshader")
 
 const CORE_FACE_CULL_MARGIN: float = 0.05
+const CORE_OCCLUDER_INSET: float = 0.12
 # Side-view fade: walls stay solid when viewed front-on (ndot >= 0.52) or far
 # behind the cube (ndot <= -0.38), and fade smoothly to translucent when viewed
 # from the side / grazing angle so crates, targets, and pistons remain readable.
@@ -250,8 +251,12 @@ func _acquire_pooled(pool: Array[Node3D], active_list: Array[Node3D], scene: Pac
 	_set_material_overlay_recursive(node, null)
 	var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
 	if area != null:
+		area.collision_layer = 1
 		area.monitorable = true
 		area.input_ray_pickable = true
+		var cs: CollisionShape3D = area.get_node_or_null("CollisionShape3D") as CollisionShape3D
+		if cs != null:
+			cs.disabled = false
 	active_list.append(node)
 	return node
 
@@ -264,8 +269,14 @@ func _recycle_all(active_list: Array[Node3D], pool: Array[Node3D]) -> void:
 			_set_material_overlay_recursive(node, null)
 			var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
 			if area != null:
+				area.collision_layer = 0
 				area.monitorable = false
 				area.input_ray_pickable = false
+				if area.has_meta("cell"):
+					area.remove_meta("cell")
+				var cs: CollisionShape3D = area.get_node_or_null("CollisionShape3D") as CollisionShape3D
+				if cs != null:
+					cs.disabled = true
 			pool.append(node)
 	active_list.clear()
 
@@ -656,7 +667,7 @@ func _build_core_multimesh() -> void:
 		child.queue_free()
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var box: BoxShape3D = BoxShape3D.new()
-	var s: float = float(n) * CubeTransform.CELL_SIZE
+	var s: float = maxf(0.1, float(n) * CubeTransform.CELL_SIZE - CORE_OCCLUDER_INSET * 2.0)
 	box.size = Vector3(s, s, s)
 	cs.shape = box
 	_core_occluder.add_child(cs)
@@ -685,9 +696,12 @@ func _build_wall_multimesh() -> void:
 			mm.set_instance_transform(i, face_transforms[i])
 		_wall_face_mmis[f].multimesh = mm
 		_wall_face_mmis[f].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var smm: MultiMesh = mm.duplicate() as MultiMesh
-		if smm != null:
-			smm.mesh = _wall_mesh_cache
+		var smm: MultiMesh = MultiMesh.new()
+		smm.transform_format = MultiMesh.TRANSFORM_3D
+		smm.mesh = _wall_mesh_cache
+		smm.instance_count = face_transforms.size()
+		for i in face_transforms.size():
+			smm.set_instance_transform(i, face_transforms[i])
 		_wall_shadow_mmis[f].multimesh = smm
 		_wall_shadow_mmis[f].visible = false
 		_wall_face_alpha[f] = 1.0
