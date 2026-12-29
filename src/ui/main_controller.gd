@@ -927,14 +927,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_main_menu()
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		var key_ev: InputEventKey = event as InputEventKey
-		var is_f11: bool = (key_ev.keycode == KEY_F11)
-		var is_alt_enter: bool = ((key_ev.keycode == KEY_ENTER or key_ev.keycode == KEY_KP_ENTER) and key_ev.alt_pressed)
-		if is_f11 or is_alt_enter:
-			_toggle_fullscreen()
-			get_viewport().set_input_as_handled()
-			return
+	if event.is_action_pressed("toggle_fullscreen"):
+		_toggle_fullscreen()
+		get_viewport().set_input_as_handled()
+		return
 	if _screen != Screen.GAMEPLAY:
 		return
 	if event.is_action_pressed("undo"):
