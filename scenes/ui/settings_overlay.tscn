@@ -118,6 +118,19 @@ vertical_alignment = 1
 layout_mode = 2
 button_pressed = true
 
+[node name="WallFadeRow" type="HBoxContainer" parent="Center/Card/VBox/Tabs/Gameplay/VBox" unique_id=180082210]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Gameplay/VBox/WallFadeRow" unique_id=1318445539]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Auto-Fade Side Walls"
+vertical_alignment = 1
+
+[node name="WallFadeToggle" type="CheckButton" parent="Center/Card/VBox/Tabs/Gameplay/VBox/WallFadeRow" unique_id=344024487]
+layout_mode = 2
+button_pressed = true
+
 [node name="Sep1" type="HSeparator" parent="Center/Card/VBox/Tabs/Gameplay/VBox" unique_id=426372310]
 layout_mode = 2
 

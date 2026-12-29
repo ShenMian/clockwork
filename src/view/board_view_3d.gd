@@ -37,6 +37,11 @@ const WALL_FADE_MIN_ALPHA: float = 0.25
 const WALL_FADE_EPSILON: float = 0.01
 
 @export var animations_enabled: bool = true
+@export var wall_fade_enabled: bool = true:
+	set(value):
+		wall_fade_enabled = value
+		if _last_cam_pos.is_finite():
+			update_face_culling(_last_cam_pos)
 @export var step_duration: float = 0.09
 
 var _core_face_mmis: Array[MultiMeshInstance3D] = []
@@ -155,8 +160,7 @@ func update_face_culling(cam_pos: Vector3) -> void:
 		# from nearly opposite angles, so keep all wall faces visible and fade
 		# them smoothly when viewed at grazing or back-facing angles.
 		_wall_face_mmis[f].visible = true
-		var ndot: float = normal.dot(cam_dir)
-		var alpha: float = _compute_wall_fade_alpha(ndot)
+		var alpha: float = _compute_wall_fade_alpha(normal.dot(cam_dir)) if wall_fade_enabled else 1.0
 		_apply_wall_face_alpha(f, alpha)
 
 

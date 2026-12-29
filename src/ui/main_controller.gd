@@ -104,6 +104,7 @@ func _apply_settings() -> void:
 	_sfx.sound_enabled = _save.get_sound_enabled()
 	_sfx.animations_enabled = _save.get_animations_enabled()
 	_board_view.animations_enabled = _save.get_animations_enabled()
+	_board_view.wall_fade_enabled = _save.get_wall_fade_enabled()
 	_camera_rig.orbit_sensitivity = _save.get_orbit_sensitivity()
 	var env_node: WorldEnvironment = get_node_or_null("World/WorldEnvironment") as WorldEnvironment
 	var key_light: DirectionalLight3D = get_node_or_null("World/OrbitCameraRig/KeyLight") as DirectionalLight3D
@@ -379,6 +380,7 @@ func _connect_ui() -> void:
 
 	# Settings Overlay
 	var anim_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/AnimRow/AnimToggle")
+	var wall_fade_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/WallFadeRow/WallFadeToggle")
 	var sens_slider: HSlider = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/SensSlider")
 	var sens_label: Label = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/Header/SensValue")
 	var sound_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Audio/VBox/SoundRow/SoundToggle")
@@ -408,6 +410,11 @@ func _connect_ui() -> void:
 	)
 	anim_toggle.toggled.connect(func(on: bool) -> void:
 		_save.set_animations_enabled(on)
+		_apply_settings()
+		_sfx.play_ui_click()
+	)
+	wall_fade_toggle.toggled.connect(func(on: bool) -> void:
+		_save.set_wall_fade_enabled(on)
 		_apply_settings()
 		_sfx.play_ui_click()
 	)
@@ -446,6 +453,7 @@ func _connect_ui() -> void:
 		_sfx.play_ui_click()
 		_save.set_sound_enabled(true)
 		_save.set_animations_enabled(true)
+		_save.set_wall_fade_enabled(true)
 		_save.set_orbit_sensitivity(1.0)
 		_save.set_quality_tier("auto")
 		_save.set_shadows_mode("auto")
@@ -467,6 +475,7 @@ func _connect_ui() -> void:
 
 func _sync_settings_ui() -> void:
 	var anim_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/AnimRow/AnimToggle")
+	var wall_fade_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/WallFadeRow/WallFadeToggle")
 	var sens_slider: HSlider = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/SensSlider")
 	var sens_label: Label = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/Header/SensValue")
 	var sound_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Audio/VBox/SoundRow/SoundToggle")
@@ -477,6 +486,7 @@ func _sync_settings_ui() -> void:
 	var fs_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/FullscreenRow/FullscreenToggle")
 	sound_toggle.set_pressed_no_signal(_save.get_sound_enabled())
 	anim_toggle.set_pressed_no_signal(_save.get_animations_enabled())
+	wall_fade_toggle.set_pressed_no_signal(_save.get_wall_fade_enabled())
 	sens_slider.set_value_no_signal(_save.get_orbit_sensitivity())
 	sens_label.text = "%d%%" % int(round(_save.get_orbit_sensitivity() * 100.0))
 	quality_opt.select(maxi(0, QUALITY_VALUES.find(_save.get_quality_tier())))

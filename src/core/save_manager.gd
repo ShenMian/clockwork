@@ -71,6 +71,14 @@ func set_animations_enabled(enabled: bool) -> void:
 	_cfg.set_value("settings", "animations_enabled", enabled)
 
 
+func get_wall_fade_enabled() -> bool:
+	return bool(_cfg.get_value("settings", "wall_fade_enabled", true))
+
+
+func set_wall_fade_enabled(enabled: bool) -> void:
+	_cfg.set_value("settings", "wall_fade_enabled", enabled)
+
+
 func get_orbit_sensitivity() -> float:
 	return float(_cfg.get_value("settings", "orbit_sensitivity", 1.0))
 
