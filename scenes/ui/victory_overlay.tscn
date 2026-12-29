@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bx2o4nw3rc07v"]
 
 [ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
-[ext_resource type="Texture2D" path="res://assets/ui/icons/star_filled.svg" id="2_star_filled"]
+[ext_resource type="Texture2D" uid="uid://m1hwvijhkts1" path="res://assets/ui/icons/star_filled.svg" id="2_star_filled"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_normal"]
 content_margin_left = 16.0

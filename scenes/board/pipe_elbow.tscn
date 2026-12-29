@@ -18,10 +18,10 @@ monitoring = false
 transform = Transform3D(1, 0, 0, 0, -0.25881907, 0.9659258, 0, -0.9659259, -0.25881907, 0, -0.017037086, 0.37059048)
 shape = SubResource("CylinderShape3D_elbow")
 
-[node name="CollisionShape3D2" type="CollisionShape3D" parent="ClickArea"]
+[node name="CollisionShape3D2" type="CollisionShape3D" parent="ClickArea" unique_id=280505969]
 transform = Transform3D(1, 0, 0, 0, -0.7071068, 0.7071068, 0, -0.7071068, -0.7071068, 0, -0.14644662, 0.14644662)
 shape = SubResource("CylinderShape3D_elbow")
 
-[node name="CollisionShape3D3" type="CollisionShape3D" parent="ClickArea"]
+[node name="CollisionShape3D3" type="CollisionShape3D" parent="ClickArea" unique_id=96838411]
 transform = Transform3D(1, 0, 0, 0, -0.9659259, 0.25881907, 0, -0.25881907, -0.9659258, 0, -0.37059048, 0.017037086)
 shape = SubResource("CylinderShape3D_elbow")

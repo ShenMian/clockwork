@@ -2,7 +2,7 @@
 
 [ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
 [ext_resource type="Script" uid="uid://kb65b63jwkkf" path="res://src/ui/virtual_level_grid.gd" id="2_vgrid"]
-[ext_resource type="PackedScene" path="res://scenes/ui/level_thumbnail_stage.tscn" id="3_thumb"]
+[ext_resource type="PackedScene" uid="uid://dsk27g8dksncs" path="res://scenes/ui/level_thumbnail_stage.tscn" id="3_thumb"]
 
 [node name="LevelSelect" type="Control" unique_id=671095432]
 layout_mode = 3

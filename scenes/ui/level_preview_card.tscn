@@ -2,7 +2,7 @@
 
 [ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
 [ext_resource type="Script" uid="uid://djyqbdmpiuv64" path="res://src/ui/level_preview_card.gd" id="2_card"]
-[ext_resource type="Texture2D" path="res://assets/ui/icons/star_filled.svg" id="3_star_filled"]
+[ext_resource type="Texture2D" uid="uid://m1hwvijhkts1" path="res://assets/ui/icons/star_filled.svg" id="3_star_filled"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card_normal"]
 content_margin_left = 0.0
