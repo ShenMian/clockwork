@@ -1,0 +1,97 @@
+[gd_scene format=3 uid="uid://dfnwn85d4o0sf"]
+
+[ext_resource type="Script" uid="uid://dm6mcu5wppkt7" path="res://src/ui/main_controller.gd" id="1_main"]
+[ext_resource type="Script" uid="uid://d4h78yil3nfu1" path="res://src/view/orbit_camera_rig.gd" id="2_rig"]
+[ext_resource type="Script" uid="uid://c5op7uke3ce0s" path="res://src/view/board_view_3d.gd" id="3_view"]
+[ext_resource type="Script" uid="uid://c7itgo1863uph" path="res://src/ui/sfx_player.gd" id="4_sfx"]
+[ext_resource type="PackedScene" uid="uid://cicwcsmy7pnvd" path="res://scenes/ui/main_menu.tscn" id="5_menu"]
+[ext_resource type="PackedScene" uid="uid://c02leyjtbnry6" path="res://scenes/ui/level_select.tscn" id="8_level"]
+[ext_resource type="PackedScene" uid="uid://lsvafm3l8vel" path="res://scenes/ui/game_hud.tscn" id="9_hud"]
+[ext_resource type="PackedScene" uid="uid://bx2o4nw3rc07v" path="res://scenes/ui/victory_overlay.tscn" id="10_victory"]
+[ext_resource type="PackedScene" uid="uid://fa1ug2bhe38d" path="res://scenes/ui/settings_overlay.tscn" id="11_settings"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_bg"]
+sky_top_color = Color(0.38, 0.41, 0.46, 1)
+sky_horizon_color = Color(0.34, 0.37, 0.42, 1)
+ground_bottom_color = Color(0.3, 0.33, 0.38, 1)
+ground_horizon_color = Color(0.32, 0.35, 0.4, 1)
+
+[sub_resource type="Sky" id="Sky_bg"]
+sky_material = SubResource("ProceduralSkyMaterial_bg")
+
+[sub_resource type="Environment" id="Environment_studio"]
+background_mode = 1
+background_color = Color(0.18, 0.2, 0.24, 1)
+sky = SubResource("Sky_bg")
+ambient_light_source = 3
+ambient_light_energy = 0.72
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.05
+ssao_enabled = true
+ssao_radius = 0.55
+ssao_light_affect = 0.35
+glow_intensity = 0.25
+glow_hdr_threshold = 2.2
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.12
+
+[node name="Main" type="Node" unique_id=1465654004]
+script = ExtResource("1_main")
+
+[node name="World" type="Node3D" parent="." unique_id=2141191847]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="World" unique_id=677345928]
+environment = SubResource("Environment_studio")
+
+[node name="OrbitCameraRig" type="Node3D" parent="World" unique_id=1867326070]
+script = ExtResource("2_rig")
+
+[node name="Camera3D" type="Camera3D" parent="World/OrbitCameraRig" unique_id=1084673054]
+fov = 42.0
+
+[node name="KeyLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=1106280491]
+transform = Transform3D(0.906308, -0.211309, 0.365998, 0, 0.866025, 0.5, -0.422618, -0.453154, 0.784886, 6, 8, 10)
+light_color = Color(1, 0.97, 0.92, 1)
+light_energy = 1.05
+light_specular = 0.5
+shadow_enabled = true
+shadow_opacity = 0.4
+shadow_blur = 2.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 25.0
+
+[node name="FillLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=563642503]
+transform = Transform3D(0.819152, 0.242404, -0.519837, 0, 0.906308, 0.422618, 0.573576, -0.346189, 0.742404, -6, -4, 8)
+light_color = Color(0.84, 0.9, 1, 1)
+light_energy = 0.42
+light_specular = 0.3
+
+[node name="RimLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=1451026182]
+transform = Transform3D(-0.939693, 0.116978, -0.321394, 0, 0.939693, 0.34202, 0.34202, 0.321394, -0.883022, 4, 6, -10)
+light_color = Color(0.95, 0.92, 0.86, 1)
+light_energy = 0.35
+light_specular = 0.25
+
+[node name="BoardView3D" type="Node3D" parent="World" unique_id=1321514117]
+script = ExtResource("3_view")
+
+[node name="SfxPlayer" type="Node" parent="." unique_id=1718819920]
+script = ExtResource("4_sfx")
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=218931206]
+
+[node name="MainMenu" parent="UI" unique_id=980545719 instance=ExtResource("5_menu")]
+
+[node name="LevelSelect" parent="UI" unique_id=1357056773 instance=ExtResource("8_level")]
+visible = false
+
+[node name="GameHud" parent="UI" unique_id=580944105 instance=ExtResource("9_hud")]
+visible = false
+
+[node name="VictoryOverlay" parent="UI" unique_id=1299020698 instance=ExtResource("10_victory")]
+visible = false
+
+[node name="SettingsOverlay" parent="UI" unique_id=2018218040 instance=ExtResource("11_settings")]
+visible = false

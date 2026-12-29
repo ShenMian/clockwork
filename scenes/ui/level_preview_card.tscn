@@ -1,0 +1,146 @@
+[gd_scene format=3 uid="uid://ctejcmpsmoky0"]
+
+[ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
+[ext_resource type="Script" uid="uid://djyqbdmpiuv64" path="res://src/ui/level_preview_card.gd" id="2_card"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/star_filled.svg" id="3_star_filled"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card_normal"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.13, 0.148, 0.18, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.85, 0.88, 0.94, 0.09)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card_pressed"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.105, 0.12, 0.15, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 0.85)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card_hover"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.165, 0.185, 0.225, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 0.6)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[node name="LevelPreviewCard" type="Button" unique_id=569815843]
+custom_minimum_size = Vector2(140, 165)
+mouse_filter = 1
+theme = ExtResource("1_theme")
+theme_override_styles/normal = SubResource("StyleBoxFlat_card_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_card_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_card_hover")
+script = ExtResource("2_card")
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=233586604]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="Margin" unique_id=1562479123]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Header" type="HBoxContainer" parent="Margin/VBox" unique_id=760321603]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="NumLabel" type="Label" parent="Margin/VBox/Header" unique_id=1092738815]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9, 0.92, 0.95, 1)
+theme_override_font_sizes/font_size = 13
+text = "#1"
+
+[node name="StarsLabel" type="Label" parent="Margin/VBox/Header" unique_id=1594503179]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.59, 0.66, 1)
+theme_override_font_sizes/font_size = 12
+text = "Par 4"
+horizontal_alignment = 2
+
+[node name="StarsRow" type="HBoxContainer" parent="Margin/VBox/Header" unique_id=1594503180]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 2
+
+[node name="Star1" type="TextureRect" parent="Margin/VBox/Header/StarsRow" unique_id=1594503181]
+modulate = Color(0.91, 0.72, 0.29, 1)
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("3_star_filled")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Star2" type="TextureRect" parent="Margin/VBox/Header/StarsRow" unique_id=1594503182]
+modulate = Color(0.91, 0.72, 0.29, 1)
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("3_star_filled")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Star3" type="TextureRect" parent="Margin/VBox/Header/StarsRow" unique_id=1594503183]
+modulate = Color(0.91, 0.72, 0.29, 1)
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("3_star_filled")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PreviewTex" type="TextureRect" parent="Margin/VBox" unique_id=478134358]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StatusLabel" type="Label" parent="Margin/VBox" unique_id=1067557720]
+custom_minimum_size = Vector2(0, 15)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+vertical_alignment = 1

@@ -1,0 +1,631 @@
+class_name BoardView3D
+extends Node3D
+## 3D visual representation of a Clockwork BoardState.
+##
+## - Static core cells and walls are batched via MultiMeshInstance3D.
+## - Dynamic crates, pushers, targets, straight pipes, and cross-edge elbows
+##   are placed using CubeTransform.
+## - Supports smooth per-step tweens (same-face slide + cross-edge 90° flip)
+##   and instant snap when `animations_enabled` is false.
+
+signal animation_finished
+
+const CORE_MODEL: PackedScene = preload("res://assets/models/core_cell.glb")
+const OBSTACLE_MODEL: PackedScene = preload("res://assets/models/obstacle_block.glb")
+const PIPE_STRAIGHT_SCENE: PackedScene = preload("res://scenes/board/pipe_straight.tscn")
+const PIPE_ELBOW_SCENE: PackedScene = preload("res://scenes/board/pipe_elbow.tscn")
+
+const CRATE_SCENE: PackedScene = preload("res://scenes/board/crate.tscn")
+const PISTON_SCENE: PackedScene = preload("res://scenes/board/piston.tscn")
+const TARGET_SCENE: PackedScene = preload("res://scenes/board/target_zone.tscn")
+
+const GLOW_AMBER_MAT: Material = preload("res://assets/materials/mat_glow_amber.tres")
+const OUTLINE_MAT: Material = preload("res://assets/materials/outline.tres")
+const ELBOW_REVEAL_SHADER: Shader = preload("res://assets/shaders/elbow_reveal.gdshader")
+
+@export var animations_enabled: bool = true
+@export var step_duration: float = 0.09
+
+var _core_multimesh: MultiMeshInstance3D
+var _wall_multimesh: MultiMeshInstance3D
+var _core_occluder: Area3D
+var _wall_occluders: Area3D
+var _targets_root: Node3D
+var _entities_root: Node3D
+var _pipes_root: Node3D
+
+var _board: BoardState = null
+var _target_nodes: Dictionary = {} # cell_idx -> Node3D
+var _entity_nodes: Dictionary = {} # cell_idx -> Node3D (crate or pusher)
+var _pipe_nodes: Array[Node3D] = []
+var _pusher_pipes: Dictionary = {} # base_idx -> Array[Node3D]
+var _hovered_pusher_idx: int = -1
+var _is_animating: bool = false
+var _active_tween: Tween = null
+
+
+func _ready() -> void:
+	_ensure_containers()
+
+
+func _ensure_containers() -> void:
+	if _core_multimesh != null:
+		return
+	_core_multimesh = MultiMeshInstance3D.new()
+	_core_multimesh.name = "CoreMultiMesh"
+	add_child(_core_multimesh)
+
+	_wall_multimesh = MultiMeshInstance3D.new()
+	_wall_multimesh.name = "WallMultiMesh"
+	add_child(_wall_multimesh)
+
+	_core_occluder = Area3D.new()
+	_core_occluder.name = "CoreOccluder"
+	_core_occluder.collision_mask = 0
+	_core_occluder.monitoring = false
+	add_child(_core_occluder)
+
+	_wall_occluders = Area3D.new()
+	_wall_occluders.name = "WallOccluders"
+	_wall_occluders.collision_mask = 0
+	_wall_occluders.monitoring = false
+	add_child(_wall_occluders)
+
+	_targets_root = Node3D.new()
+	_targets_root.name = "Targets"
+	add_child(_targets_root)
+
+	_entities_root = Node3D.new()
+	_entities_root.name = "Entities"
+	add_child(_entities_root)
+
+	_pipes_root = Node3D.new()
+	_pipes_root.name = "Pipes"
+	add_child(_pipes_root)
+
+
+func is_animating() -> bool:
+	return _is_animating
+
+
+## Full rebuild of static core, walls, targets, entities, and pipes from `board`.
+func bind_board(board: BoardState) -> void:
+	_ensure_containers()
+	_kill_tween()
+	_board = board
+	if _board == null:
+		return
+
+	_build_core_multimesh()
+	_build_wall_multimesh()
+	_rebuild_targets()
+	rebuild_dynamic()
+
+
+func rebuild_dynamic() -> void:
+	_ensure_containers()
+	_kill_tween()
+	if _board == null:
+		return
+
+	for child in _entities_root.get_children():
+		child.queue_free()
+	_entity_nodes.clear()
+
+	for child in _pipes_root.get_children():
+		child.queue_free()
+	_pipe_nodes.clear()
+	_pusher_pipes.clear()
+
+	var n: int = _board.size
+	for f in CubeTopology.FACE_COUNT:
+		for r in n:
+			for c in n:
+				var idx: int = CubeTopology.cell_index(f, r, c, n)
+				var v: int = _board.cells[idx]
+				if v == BoardState.CELL_CRATE:
+					var crate: Node3D = CRATE_SCENE.instantiate()
+					crate.transform = CubeTransform.cell_transform(f, r, c, n)
+					_entities_root.add_child(crate)
+					_entity_nodes[idx] = crate
+				elif BoardState.is_pusher_value(v):
+					var d: int = v - BoardState.CELL_PUSHER_BASE
+					var piston: Node3D = PISTON_SCENE.instantiate()
+					piston.transform = CubeTransform.dir_cell_transform(f, r, c, d, n)
+					_set_click_meta(piston, Vector3i(f, r, c))
+					_entities_root.add_child(piston)
+					_entity_nodes[idx] = piston
+
+	_rebuild_all_pipes()
+	_update_target_highlights()
+	_apply_hover_outline(_hovered_pusher_idx, true)
+
+
+## Animates or snaps a single BoardState move event returned by `BoardState.apply_move`.
+func play_move_event(event: Dictionary) -> void:
+	if _board == null or not bool(event.get("ok", false)):
+		return
+
+	if not animations_enabled:
+		rebuild_dynamic()
+		animation_finished.emit()
+		return
+
+	var ev_type: String = str(event.get("type", ""))
+	var head: Vector3i = event.get("head", Vector3i(-1, -1, -1))
+	var head_idx: int = CubeTopology.cell_index(head.x, head.y, head.z, _board.size)
+	var pushed: Dictionary = event.get("pushed", {})
+	var pipe_path: Array = event.get("pipes", [])
+	var length: int = pipe_path.size()
+	if length <= 0:
+		rebuild_dynamic()
+		animation_finished.emit()
+		return
+
+	var seg_dur: float = maxf(0.045, step_duration * 0.75)
+
+	if ev_type == "expand" or ev_type == "contract":
+		var is_expand: bool = (ev_type == "expand")
+		_kill_tween()
+		_is_animating = true
+		_clear_pipe_nodes()
+		# Draw all other pushers' static pipes immediately, skipping the animating one
+		_rebuild_all_pipes(head_idx)
+
+		var active_piston: Node3D = _entity_nodes.get(head_idx)
+		var head_pivot: Node3D = null
+		if active_piston != null:
+			head_pivot = active_piston.get_node_or_null("HeadPivot") as Node3D
+
+		var moving_node: Node3D = null
+		var obj_path: Array = []
+		var is_pusher_obj: bool = false
+		var obj_start_idx: int = length
+		if is_expand and not pushed.is_empty():
+			var from_v: Vector3i = pushed["from"]
+			var from_idx: int = CubeTopology.cell_index(from_v.x, from_v.y, from_v.z, _board.size)
+			moving_node = _entity_nodes.get(from_idx)
+			obj_path = pushed.get("path", [])
+			is_pusher_obj = BoardState.is_pusher_value(int(pushed["old_value"]))
+			for i in length:
+				var p: Vector4i = pipe_path[i]
+				if p.x == from_v.x and p.y == from_v.y and p.z == from_v.z:
+					obj_start_idx = i
+					break
+
+		# Pre-spawn this pusher's pipe segments (hidden for expand, visible for contract)
+		var step_nodes: Array = []
+		var step_tips: Array[Transform3D] = []
+		var n: int = _board.size
+		var prev_f: int = head.x
+		var prev_r: int = head.y
+		var prev_c: int = head.z
+		var prev_d: int = int(event.get("head_dir", 0))
+		for i in length:
+			var p: Vector4i = pipe_path[i]
+			var seg_group: Array[Node3D] = []
+			var seg: Node3D = PIPE_STRAIGHT_SCENE.instantiate()
+			seg.transform = CubeTransform.dir_cell_transform(p.x, p.y, p.z, p.w, n)
+			seg.visible = not is_expand
+			_pipes_root.add_child(seg)
+			_pipe_nodes.append(seg)
+			seg_group.append(seg)
+			if prev_f != p.x:
+				var elbow: Node3D = PIPE_ELBOW_SCENE.instantiate()
+				elbow.transform = CubeTransform.edge_elbow_transform(prev_f, prev_r, prev_c, prev_d, n)
+				elbow.visible = not is_expand
+				_pipes_root.add_child(elbow)
+				_pipe_nodes.append(elbow)
+				seg_group.append(elbow)
+			step_nodes.append(seg_group)
+
+			var tip_xf: Transform3D = CubeTransform.dir_cell_transform(p.x, p.y, p.z, p.w, n)
+			tip_xf.origin += CubeTransform.dir_world_vec(p.x, p.w) * 0.46
+			step_tips.append(tip_xf)
+
+			prev_f = p.x
+			prev_r = p.y
+			prev_c = p.z
+			prev_d = p.w
+
+		# Record retracted head transform (used as start of expand / end of contract)
+		var retracted_tip: Transform3D = head_pivot.global_transform if head_pivot != null else step_tips[0]
+		if not is_expand and head_pivot != null:
+			# On contract, the board state already cleared the pipes; place head at the far tip first
+			head_pivot.global_transform = step_tips[length - 1]
+			var base_dir: int = int(event.get("head_dir", 0))
+			var base_xf: Transform3D = CubeTransform.dir_cell_transform(head.x, head.y, head.z, base_dir, n)
+			retracted_tip = base_xf
+			retracted_tip.origin += CubeTransform.dir_world_vec(head.x, base_dir) * 0.36
+
+		_active_tween = create_tween()
+		var order: Array[int] = []
+		if is_expand:
+			for i in length:
+				order.append(i)
+		else:
+			for i in range(length - 1, -1, -1):
+				order.append(i)
+
+		for i in order:
+			var seg_group: Array = step_nodes[i]
+			var tip_xf: Transform3D = step_tips[i]
+			var move_obj_step: bool = (
+				is_expand and moving_node != null and i >= obj_start_idx and (i - obj_start_idx + 1) < obj_path.size()
+			)
+			var straight_seg: Node3D = seg_group[0]
+			var seg_origin: Vector3 = straight_seg.transform.origin
+			var seg_fwd: Vector3 = CubeTransform.dir_world_vec(pipe_path[i].x, pipe_path[i].w)
+			var start_tip: Transform3D = step_tips[i - 1] if i > 0 else retracted_tip
+			var has_elbow: bool = seg_group.size() > 1
+			var elbow_node: Node3D = seg_group[1] if has_elbow else null
+			var obj_start_xf: Transform3D = moving_node.transform if move_obj_step else Transform3D.IDENTITY
+			var obj_target_xf: Transform3D = Transform3D.IDENTITY
+			if move_obj_step:
+				var obj_p: Vector4i = obj_path[i - obj_start_idx + 1]
+				obj_target_xf = _compute_pushed_transform(
+					obj_p, obj_path[0], is_pusher_obj, int(pushed["old_value"]), n
+				)
+				if i - obj_start_idx >= 0 and (i - obj_start_idx) < obj_path.size():
+					obj_start_xf = _compute_pushed_transform(
+						obj_path[i - obj_start_idx], obj_path[0], is_pusher_obj, int(pushed["old_value"]), n
+					)
+			var elbow_xf: Transform3D = elbow_node.transform if elbow_node != null else Transform3D.IDENTITY
+			var arc_center: Vector3 = elbow_xf * Vector3(0.0, -0.5, 0.5)
+			var arc_ra: Vector3 = elbow_xf.basis * Vector3(0.0, 0.5, 0.0)
+			var arc_rb: Vector3 = elbow_xf.basis * Vector3(0.0, 0.0, -0.5)
+			var arc_x: Vector3 = elbow_xf.basis.x.normalized()
+			var straight_start_tip: Transform3D = Transform3D(tip_xf.basis, elbow_xf * Vector3(0.0, -0.5, 0.0))
+			var elbow_mats: Array[ShaderMaterial] = []
+			if has_elbow:
+				elbow_mats = _prepare_elbow_reveal_materials(elbow_node)
+				if not is_expand:
+					for em in elbow_mats:
+						em.set_shader_parameter("progress", 1.0)
+			var step_anim_dur: float = seg_dur * (1.785 if has_elbow else 1.0)
+			var arc_split: float = 0.785 / 1.785
+			var t_from: float = 0.0 if is_expand else 1.0
+			var t_to: float = 1.0 if is_expand else 0.0
+			_active_tween.tween_method(func(t: float) -> void:
+				if has_elbow:
+					if is_instance_valid(elbow_node):
+						elbow_node.visible = (t > 0.001)
+						elbow_node.transform = elbow_xf
+					if t < arc_split:
+						var u: float = clampf(t / arc_split, 0.0, 1.0)
+						var ang: float = u * (PI * 0.5)
+						var ca: float = cos(ang)
+						var sa: float = sin(ang)
+						var r_vec: Vector3 = arc_ra * ca + arc_rb * sa
+						var up_v: Vector3 = r_vec.normalized()
+						var z_v: Vector3 = -(-arc_ra * sa + arc_rb * ca).normalized()
+						var arc_pos: Vector3 = arc_center + r_vec
+						var arc_xf: Transform3D = Transform3D(Basis(arc_x, up_v, z_v).orthonormalized(), arc_pos)
+						for em in elbow_mats:
+							em.set_shader_parameter("progress", u)
+						if is_instance_valid(straight_seg):
+							straight_seg.visible = false
+						if head_pivot != null and is_instance_valid(head_pivot):
+							head_pivot.global_transform = arc_xf
+						if move_obj_step and is_instance_valid(moving_node):
+							moving_node.transform = obj_start_xf.interpolate_with(obj_target_xf, t)
+					else:
+						var s: float = clampf((t - arc_split) / (1.0 - arc_split), 0.0, 1.0)
+						for em in elbow_mats:
+							em.set_shader_parameter("progress", 1.0)
+						if is_instance_valid(straight_seg):
+							straight_seg.visible = (s > 0.001)
+							straight_seg.scale = Vector3(1.0, 1.0, maxf(0.001, s))
+							straight_seg.position = seg_origin - seg_fwd * (0.5 * (1.0 - s))
+						if head_pivot != null and is_instance_valid(head_pivot):
+							head_pivot.global_transform = straight_start_tip.interpolate_with(tip_xf, s)
+						if move_obj_step and is_instance_valid(moving_node):
+							moving_node.transform = obj_start_xf.interpolate_with(obj_target_xf, t)
+				else:
+					if is_instance_valid(straight_seg):
+						straight_seg.visible = (t > 0.001)
+						straight_seg.scale = Vector3(1.0, 1.0, maxf(0.001, t))
+						straight_seg.position = seg_origin - seg_fwd * (0.5 * (1.0 - t))
+					if head_pivot != null and is_instance_valid(head_pivot):
+						head_pivot.global_transform = start_tip.interpolate_with(tip_xf, t)
+					if move_obj_step and is_instance_valid(moving_node):
+						moving_node.transform = obj_start_xf.interpolate_with(obj_target_xf, t)
+			, t_from, t_to, step_anim_dur).set_trans(Tween.TRANS_LINEAR)
+
+		_active_tween.finished.connect(func() -> void:
+			_is_animating = false
+			rebuild_dynamic()
+			animation_finished.emit()
+		)
+		return
+
+	rebuild_dynamic()
+	animation_finished.emit()
+
+
+func _compute_pushed_transform(
+	p: Vector4i,
+	p0: Vector4i,
+	is_pusher_obj: bool,
+	old_value: int,
+	n: int
+) -> Transform3D:
+	if is_pusher_obj:
+		var old_dir: int = old_value - BoardState.CELL_PUSHER_BASE
+		var delta_cw: int = CubeTopology.transition_delta_cw(p0.w, p.w)
+		var cur_dir: int = CubeTopology.rot_dir(old_dir, delta_cw)
+		return CubeTransform.dir_cell_transform(p.x, p.y, p.z, cur_dir, n)
+	return CubeTransform.cell_transform(p.x, p.y, p.z, n)
+
+
+func _prepare_elbow_reveal_materials(node: Node) -> Array[ShaderMaterial]:
+	var result: Array[ShaderMaterial] = []
+	_collect_elbow_reveal_mats(node, result)
+	return result
+
+
+func _collect_elbow_reveal_mats(node: Node, out: Array[ShaderMaterial]) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			for s in mi.mesh.get_surface_count():
+				var sm: ShaderMaterial = ShaderMaterial.new()
+				sm.shader = ELBOW_REVEAL_SHADER
+				sm.set_shader_parameter("progress", 0.0)
+				var orig: Material = mi.get_active_material(s)
+				if orig is StandardMaterial3D:
+					var std: StandardMaterial3D = orig as StandardMaterial3D
+					sm.set_shader_parameter("albedo_col", std.albedo_color)
+					sm.set_shader_parameter("metallic_val", std.metallic)
+					sm.set_shader_parameter("roughness_val", std.roughness)
+					if std.albedo_texture != null:
+						sm.set_shader_parameter("albedo_tex", std.albedo_texture)
+						sm.set_shader_parameter("has_albedo_tex", true)
+					if std.roughness_texture != null:
+						sm.set_shader_parameter("roughness_tex", std.roughness_texture)
+						sm.set_shader_parameter("has_roughness_tex", true)
+					if std.normal_enabled and std.normal_texture != null:
+						sm.set_shader_parameter("normal_tex", std.normal_texture)
+						sm.set_shader_parameter("has_normal_tex", true)
+						sm.set_shader_parameter("normal_scale_val", std.normal_scale)
+				mi.set_surface_override_material(s, sm)
+				out.append(sm)
+	for c in node.get_children():
+		_collect_elbow_reveal_mats(c, out)
+
+
+func _clear_pipe_nodes() -> void:
+	for child in _pipes_root.get_children():
+		child.queue_free()
+	_pipe_nodes.clear()
+	_pusher_pipes.clear()
+
+
+## Highlights the specified pusher (and all of its extended pipes) with the outline shader.
+## Pass Vector3i(-1, -1, -1) to clear.
+func set_hovered_pusher(owner_head: Vector3i) -> void:
+	var new_idx: int = -1
+	if _board != null and owner_head.x >= 0:
+		new_idx = CubeTopology.cell_index(owner_head.x, owner_head.y, owner_head.z, _board.size)
+	if new_idx == _hovered_pusher_idx:
+		return
+	if _hovered_pusher_idx >= 0:
+		_apply_hover_outline(_hovered_pusher_idx, false)
+	_hovered_pusher_idx = new_idx
+	if _hovered_pusher_idx >= 0:
+		_apply_hover_outline(_hovered_pusher_idx, true)
+
+
+func _apply_hover_outline(base_idx: int, enabled: bool) -> void:
+	if base_idx < 0:
+		return
+	var mat: Material = OUTLINE_MAT if enabled else null
+	var piston_node: Node3D = _entity_nodes.get(base_idx)
+	if piston_node != null and is_instance_valid(piston_node):
+		_set_material_overlay_recursive(piston_node, mat)
+	if _pusher_pipes.has(base_idx):
+		for seg in _pusher_pipes[base_idx]:
+			if is_instance_valid(seg):
+				_set_material_overlay_recursive(seg, mat)
+
+
+func _set_material_overlay_recursive(node: Node, mat: Material) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).material_overlay = mat
+	for c in node.get_children():
+		_set_material_overlay_recursive(c, mat)
+
+
+func _kill_tween() -> void:
+	if _active_tween != null and _active_tween.is_valid():
+		_active_tween.kill()
+	_active_tween = null
+	_is_animating = false
+
+
+func _extract_first_mesh(scene: PackedScene) -> Mesh:
+	var inst: Node = scene.instantiate()
+	var found: Mesh = _find_mesh_recursive(inst)
+	inst.free()
+	return found
+
+
+func _find_mesh_recursive(node: Node) -> Mesh:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			return mi.mesh
+	for c in node.get_children():
+		var m: Mesh = _find_mesh_recursive(c)
+		if m != null:
+			return m
+	return null
+
+
+func _build_core_multimesh() -> void:
+	var mesh: Mesh = _extract_first_mesh(CORE_MODEL)
+	if mesh == null:
+		return
+	var n: int = _board.size
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	var count: int = CubeTopology.FACE_COUNT * n * n
+	mm.instance_count = count
+	var i: int = 0
+	for f in CubeTopology.FACE_COUNT:
+		var b: Basis = CubeTransform.face_basis(f)
+		for r in n:
+			for c in n:
+				var pos: Vector3 = CubeTransform.core_cell_position(f, r, c, n)
+				mm.set_instance_transform(i, Transform3D(b, pos))
+				i += 1
+	_core_multimesh.multimesh = mm
+
+	for child in _core_occluder.get_children():
+		child.queue_free()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	var s: float = float(n) * CubeTransform.CELL_SIZE
+	box.size = Vector3(s, s, s)
+	cs.shape = box
+	_core_occluder.add_child(cs)
+
+
+func _build_wall_multimesh() -> void:
+	var mesh: Mesh = _extract_first_mesh(OBSTACLE_MODEL)
+	if mesh == null:
+		return
+	var n: int = _board.size
+	var transforms: Array[Transform3D] = []
+	for f in CubeTopology.FACE_COUNT:
+		for r in n:
+			for c in n:
+				if _board.get_cell(f, r, c) == BoardState.CELL_WALL:
+					transforms.append(CubeTransform.cell_transform(f, r, c, n))
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i in transforms.size():
+		mm.set_instance_transform(i, transforms[i])
+	_wall_multimesh.multimesh = mm
+
+	for child in _wall_occluders.get_children():
+		child.queue_free()
+	var wall_box: BoxShape3D = BoxShape3D.new()
+	wall_box.size = Vector3(0.98, 0.98, 0.98)
+	for xf in transforms:
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		cs.shape = wall_box
+		cs.transform = xf
+		_wall_occluders.add_child(cs)
+
+
+func _rebuild_targets() -> void:
+	for child in _targets_root.get_children():
+		child.queue_free()
+	_target_nodes.clear()
+	var n: int = _board.size
+	for f in CubeTopology.FACE_COUNT:
+		for r in n:
+			for c in n:
+				if _board.is_dest(f, r, c):
+					var idx: int = CubeTopology.cell_index(f, r, c, n)
+					var node: Node3D = TARGET_SCENE.instantiate()
+					node.transform = CubeTransform.cell_transform(f, r, c, n)
+					_targets_root.add_child(node)
+					_target_nodes[idx] = node
+	_update_target_highlights()
+
+
+func _update_target_highlights() -> void:
+	if _board == null:
+		return
+	for idx in _target_nodes.keys():
+		var satisfied: bool = _board.cells[idx] == BoardState.CELL_CRATE
+		var node: Node3D = _target_nodes[idx]
+		if node != null:
+			_set_node_emissive_boost(node, satisfied)
+
+
+func _set_node_emissive_boost(node: Node, active: bool) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			# TargetZone material slot 3 is Mat_Glow_Amber (per docs/assets.md)
+			if mi.get_surface_override_material_count() >= 4:
+				mi.set_surface_override_material(3, GLOW_AMBER_MAT if active else null)
+	for c in node.get_children():
+		_set_node_emissive_boost(c, active)
+
+
+func _set_click_meta(node: Node, cell: Vector3i) -> void:
+	var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
+	if area != null:
+		area.set_meta("cell", cell)
+
+
+func _rebuild_all_pipes(skip_pusher_idx: int = -1) -> void:
+	var n: int = _board.size
+	for f in CubeTopology.FACE_COUNT:
+		for r in n:
+			for c in n:
+				var base_idx: int = CubeTopology.cell_index(f, r, c, n)
+				if base_idx == skip_pusher_idx:
+					continue
+				var v: int = _board.get_cell(f, r, c)
+				if not BoardState.is_pusher_value(v):
+					continue
+				if not _board.is_expanded(f, r, c):
+					continue
+				var cf: int = f
+				var cr: int = r
+				var cc: int = c
+				var cd: int = v - BoardState.CELL_PUSHER_BASE
+				var last_seg: Vector4i = Vector4i(cf, cr, cc, cd)
+				var pipe_count: int = 0
+				var owned_segs: Array[Node3D] = []
+
+				for _k in n * 4:
+					var nxt: Vector4i = CubeTopology.step(cf, cr, cc, cd, n)
+					if nxt.x == f and nxt.y == r and nxt.z == c:
+						break
+					if _board.get_cell(nxt.x, nxt.y, nxt.z) != BoardState.CELL_PIPE_BASE + nxt.w:
+						break
+					# Place straight pipe at nxt
+					var seg: Node3D = PIPE_STRAIGHT_SCENE.instantiate()
+					seg.transform = CubeTransform.dir_cell_transform(nxt.x, nxt.y, nxt.z, nxt.w, n)
+					_set_click_meta(seg, Vector3i(nxt.x, nxt.y, nxt.z))
+					_pipes_root.add_child(seg)
+					_pipe_nodes.append(seg)
+					owned_segs.append(seg)
+					# Cross-edge 90° elbow at shared edge
+					if cf != nxt.x:
+						var elbow: Node3D = PIPE_ELBOW_SCENE.instantiate()
+						elbow.transform = CubeTransform.edge_elbow_transform(cf, cr, cc, cd, n)
+						_set_click_meta(elbow, Vector3i(nxt.x, nxt.y, nxt.z))
+						_pipes_root.add_child(elbow)
+						_pipe_nodes.append(elbow)
+						owned_segs.append(elbow)
+					cf = nxt.x
+					cr = nxt.y
+					cc = nxt.z
+					cd = nxt.w
+					last_seg = nxt
+					pipe_count += 1
+
+				if not owned_segs.is_empty():
+					_pusher_pipes[base_idx] = owned_segs
+
+				# Reposition pusher head at the tip of the extended pipe
+				var piston_node: Node3D = _entity_nodes.get(base_idx)
+				if piston_node != null and pipe_count > 0:
+					var head_pivot: Node3D = piston_node.get_node_or_null("HeadPivot") as Node3D
+					if head_pivot != null:
+						var tip_xform: Transform3D = CubeTransform.dir_cell_transform(
+							last_seg.x, last_seg.y, last_seg.z, last_seg.w, n
+						)
+						# Mount at front face of last pipe cell (local -0.5)
+						tip_xform.origin += CubeTransform.dir_world_vec(last_seg.x, last_seg.w) * 0.46
+						head_pivot.global_transform = tip_xform

@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://bje6swfdemkpi"]
+
+[ext_resource type="PackedScene" uid="uid://dnlx7o40ld5nd" path="res://assets/models/piston_pipe_elbow.glb" id="1_elbow"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_elbow"]
+size = Vector3(0.56, 0.72, 0.72)
+
+[node name="PipeElbow" type="Node3D" unique_id=66123057]
+
+[node name="Model" parent="." unique_id=1146668463 instance=ExtResource("1_elbow")]
+
+[node name="ClickArea" type="Area3D" parent="." unique_id=1805797460]
+collision_mask = 0
+monitoring = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ClickArea" unique_id=1744104270]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0.15)
+shape = SubResource("BoxShape3D_elbow")

@@ -1,0 +1,157 @@
+[gd_scene format=3 uid="uid://bx2o4nw3rc07v"]
+
+[ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/star_filled.svg" id="2_star_filled"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_normal"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.16, 0.18, 0.22, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 0.82)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_pressed"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.12, 0.135, 0.165, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_hover"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.22, 0.24, 0.29, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.96, 0.78, 0.36, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[node name="VictoryOverlay" type="Control" unique_id=72309562]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+
+[node name="Dim" type="ColorRect" parent="." unique_id=1693998594]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.06, 0.08, 0.68)
+
+[node name="Center" type="CenterContainer" parent="." unique_id=784704181]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="Center" unique_id=263742982]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center/Card" unique_id=1837306702]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Center/Card/VBox" unique_id=9408748]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 1)
+theme_override_font_sizes/font_size = 28
+text = "Perfect!"
+horizontal_alignment = 1
+
+[node name="StarsRow" type="HBoxContainer" parent="Center/Card/VBox" unique_id=2085461090]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Star1" type="TextureRect" parent="Center/Card/VBox/StarsRow" unique_id=2085461091]
+modulate = Color(0.95, 0.78, 0.3, 1)
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+texture = ExtResource("2_star_filled")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Star2" type="TextureRect" parent="Center/Card/VBox/StarsRow" unique_id=2085461092]
+modulate = Color(0.95, 0.78, 0.3, 1)
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+texture = ExtResource("2_star_filled")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Star3" type="TextureRect" parent="Center/Card/VBox/StarsRow" unique_id=2085461093]
+modulate = Color(0.95, 0.78, 0.3, 1)
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+texture = ExtResource("2_star_filled")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Sep" type="HSeparator" parent="Center/Card/VBox" unique_id=451204631]
+layout_mode = 2
+
+[node name="DetailLabel" type="Label" parent="Center/Card/VBox" unique_id=1133882419]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.8, 0.86, 1)
+theme_override_font_sizes/font_size = 15
+text = "Moves 4  ·  Par 4  ·  Best 4"
+horizontal_alignment = 1
+
+[node name="BtnNext" type="Button" parent="Center/Card/VBox" unique_id=1537100910]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.96, 0.9, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_primary_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_primary_hover")
+text = "Next Level"
+
+[node name="ButtonsRow" type="HBoxContainer" parent="Center/Card/VBox" unique_id=1613704423]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BtnReplay" type="Button" parent="Center/Card/VBox/ButtonsRow" unique_id=1398134836]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Replay"
+
+[node name="BtnLevels" type="Button" parent="Center/Card/VBox/ButtonsRow" unique_id=986496689]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Levels"

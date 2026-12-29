@@ -1,0 +1,214 @@
+[gd_scene format=3 uid="uid://lsvafm3l8vel"]
+
+[ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
+[ext_resource type="Texture2D" uid="uid://cxqnol5qi8hk2" path="res://assets/ui/icons/menu_list.svg" id="2_menu"]
+[ext_resource type="Texture2D" uid="uid://crejywoj4chnm" path="res://assets/ui/icons/previous.svg" id="3_prev"]
+[ext_resource type="Texture2D" uid="uid://3o8aooe3mk8l" path="res://assets/ui/icons/backward.svg" id="4_undo"]
+[ext_resource type="Texture2D" uid="uid://dr1gg0rg6heph" path="res://assets/ui/icons/forward.svg" id="5_redo"]
+[ext_resource type="Texture2D" uid="uid://btdu5n5e747y1" path="res://assets/ui/icons/reset.svg" id="6_reset"]
+[ext_resource type="Texture2D" uid="uid://c4uuk86tyoehx" path="res://assets/ui/icons/next.svg" id="7_next"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_icon"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_icon_pressed"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.91, 0.72, 0.29, 0.18)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_icon_hover"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(1, 1, 1, 0.1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toolbar"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+bg_color = Color(0.09, 0.105, 0.135, 0.78)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.85, 0.88, 0.94, 0.12)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[node name="GameHud" type="Control" unique_id=974107119]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("1_theme")
+
+[node name="SafeMargin" type="MarginContainer" parent="." unique_id=662154698]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="OverlayRoot" type="Control" parent="SafeMargin" unique_id=2061298396]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TopLeft" type="HBoxContainer" parent="SafeMargin/OverlayRoot" unique_id=504458893]
+layout_mode = 1
+offset_right = 340.0
+offset_bottom = 44.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="BtnMenu" type="Button" parent="SafeMargin/OverlayRoot/TopLeft" unique_id=313402272]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Menu"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+icon = ExtResource("2_menu")
+icon_alignment = 1
+expand_icon = true
+
+[node name="Divider" type="VSeparator" parent="SafeMargin/OverlayRoot/TopLeft" unique_id=1825116919]
+custom_minimum_size = Vector2(1, 28)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Info" type="VBoxContainer" parent="SafeMargin/OverlayRoot/TopLeft" unique_id=1295827882]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 1
+
+[node name="LevelTitle" type="Label" parent="SafeMargin/OverlayRoot/TopLeft/Info" unique_id=1965532163]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 1)
+theme_override_font_sizes/font_size = 18
+text = "Practice #1"
+
+[node name="StatusLabel" type="Label" parent="SafeMargin/OverlayRoot/TopLeft/Info" unique_id=1178212340]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Moves 0  ·  Par 4  ·  Best -"
+
+[node name="ToolbarPanel" type="PanelContainer" parent="SafeMargin/OverlayRoot" unique_id=2012343394]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -252.0
+offset_top = -48.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_toolbar")
+
+[node name="HBox" type="HBoxContainer" parent="SafeMargin/OverlayRoot/ToolbarPanel" unique_id=529128447]
+layout_mode = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="BtnPrev" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=2073470090]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "Previous Level"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+icon = ExtResource("3_prev")
+icon_alignment = 1
+expand_icon = true
+
+[node name="SepLeft" type="VSeparator" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=232904955]
+custom_minimum_size = Vector2(1, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="BtnUndo" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=553649829]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "Undo"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+icon = ExtResource("4_undo")
+icon_alignment = 1
+expand_icon = true
+
+[node name="BtnRedo" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=1843792494]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "Redo"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+icon = ExtResource("5_redo")
+icon_alignment = 1
+expand_icon = true
+
+[node name="BtnReset" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=523209781]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "Reset"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+icon = ExtResource("6_reset")
+icon_alignment = 1
+expand_icon = true
+
+[node name="SepRight" type="VSeparator" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=1890926239]
+custom_minimum_size = Vector2(1, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="BtnNext" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=446787912]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "Next Level"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+icon = ExtResource("7_next")
+icon_alignment = 1
+expand_icon = true

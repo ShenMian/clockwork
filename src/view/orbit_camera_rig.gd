@@ -1,0 +1,260 @@
+class_name OrbitCameraRig
+extends Node3D
+## Roll-locked turntable orbit camera rig for desktop and Android portrait.
+##
+## - Default angle matches original Pushing Machine 3D isometric pose (45°, -35.26°).
+## - World-up yaw (unlimited 360°) + clamped pitch ([-80°, +80°]) with zero roll drift:
+##   horizon always stays level while all 6 faces (U/F/R/L/B/D) remain easy to inspect.
+## - Desktop & Mobile unified: LMB/1-finger drag to orbit, LMB/1-finger tap
+##   (<10px) to activate pusher; wheel or 2-finger pinch to zoom.
+## - Narrow portrait aspect ratios automatically switch Camera3D to KEEP_WIDTH and
+##   apply vertical offset (`v_offset`) so the cube clears bottom thumb controls.
+## - Includes a 2-slot click buffer queue during animations.
+
+signal cell_clicked(face: int, row: int, col: int)
+signal cell_hovered(face: int, row: int, col: int)
+
+const TAP_MAX_DIST_PX: float = 10.0
+const TAP_MAX_TIME_MS: int = 250
+const CLICK_QUEUE_CAPACITY: int = 2
+const PITCH_MIN_RAD: float = deg_to_rad(-80.0)
+const PITCH_MAX_RAD: float = deg_to_rad(80.0)
+
+@export var board_size: int = 4
+@export var interaction_enabled: bool = true:
+	set(value):
+		interaction_enabled = value
+		if not interaction_enabled:
+			_lmb_down = false
+			_lmb_dragging = false
+			_touches.clear()
+			_prev_pinch_dist = 0.0
+			_update_hover(Vector2(-1.0, -1.0))
+@export var orbit_sensitivity: float = 1.0
+@export var orbit_smoothing: float = 18.0
+@export var zoom_speed: float = 0.8
+@export var min_distance: float = 7.0
+@export var max_distance: float = 24.0
+@export var portrait_v_offset: float = -0.35
+
+var distance: float = 12.0
+var _target_distance: float = 12.0
+var _yaw: float = deg_to_rad(45.0)
+var _pitch: float = deg_to_rad(-35.26)
+var _target_yaw: float = deg_to_rad(45.0)
+var _target_pitch: float = deg_to_rad(-35.26)
+var _camera: Camera3D = null
+
+# Pointer / touch tracking
+var _lmb_down: bool = false
+var _lmb_dragging: bool = false
+var _press_pos: Vector2 = Vector2.ZERO
+
+var _touches: Dictionary = {} # finger_idx -> Vector2
+var _touch_moved: bool = false
+var _touch_start_pos: Vector2 = Vector2.ZERO
+var _touch_start_ms: int = 0
+var _prev_pinch_dist: float = 0.0
+
+var _click_queue: Array[Vector3i] = []
+var _last_hovered: Vector3i = Vector3i(-1, -1, -1)
+
+
+func _ready() -> void:
+	_camera = get_node_or_null("Camera3D") as Camera3D
+	if _camera == null:
+		_camera = Camera3D.new()
+		_camera.name = "Camera3D"
+		add_child(_camera)
+	reset_view()
+	get_viewport().size_changed.connect(_update_camera_framing)
+	_update_camera_framing()
+
+
+func reset_view() -> void:
+	# Original golden isometric angle: yaw=45°, pitch=-35.26°, roll=0°
+	_target_yaw = deg_to_rad(45.0)
+	_target_pitch = deg_to_rad(-35.26)
+	_yaw = _target_yaw
+	_pitch = _target_pitch
+	_target_distance = clampf(float(board_size) * 3.1, min_distance, max_distance)
+	distance = _target_distance
+	_apply_transform()
+
+
+func _process(delta: float) -> void:
+	var t: float = 1.0 - exp(-orbit_smoothing * delta)
+	var changed: bool = false
+	if absf(_yaw - _target_yaw) > 0.0001 or absf(_pitch - _target_pitch) > 0.0001:
+		_yaw = lerpf(_yaw, _target_yaw, t)
+		_pitch = lerpf(_pitch, _target_pitch, t)
+		changed = true
+	if absf(distance - _target_distance) > 0.001:
+		distance = lerpf(distance, _target_distance, t)
+		changed = true
+	if changed:
+		_apply_transform()
+
+
+func set_board_size(new_size: int) -> void:
+	board_size = new_size
+	reset_view()
+	_update_camera_framing()
+
+
+func pop_queued_click() -> Vector3i:
+	if _click_queue.is_empty():
+		return Vector3i(-1, -1, -1)
+	return _click_queue.pop_front()
+
+
+func enqueue_click(face: int, row: int, col: int) -> void:
+	if _click_queue.size() < CLICK_QUEUE_CAPACITY:
+		_click_queue.append(Vector3i(face, row, col))
+
+
+func _update_camera_framing() -> void:
+	if _camera == null:
+		return
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	if vp_size.y <= 0.0:
+		return
+	var aspect: float = vp_size.x / vp_size.y
+	if aspect < 1.0:
+		_camera.keep_aspect = Camera3D.KEEP_WIDTH
+		_camera.fov = 50.0
+		_camera.v_offset = portrait_v_offset
+	else:
+		_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+		_camera.fov = 42.0
+		_camera.v_offset = 0.0
+
+
+func _apply_transform() -> void:
+	if _camera == null:
+		return
+	global_basis = Basis.from_euler(Vector3(_pitch, _yaw, 0.0), EULER_ORDER_YXZ)
+	_camera.position = Vector3(0.0, 0.0, distance)
+
+
+const MOUSE_ORBIT_SCALE: float = 0.005
+const TOUCH_ORBIT_SCALE: float = 0.002
+const PINCH_ZOOM_SCALE: float = 0.02
+
+func _orbit_by_pixels(delta: Vector2, base_scale: float = MOUSE_ORBIT_SCALE) -> void:
+	var scale: float = base_scale * orbit_sensitivity
+	_target_yaw -= delta.x * scale
+	_target_pitch = clampf(_target_pitch - delta.y * scale, PITCH_MIN_RAD, PITCH_MAX_RAD)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not interaction_enabled:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_lmb_down = true
+				_lmb_dragging = false
+				_press_pos = mb.position
+			elif _lmb_down:
+				_lmb_down = false
+				var was_drag: bool = _lmb_dragging
+				_lmb_dragging = false
+				if not was_drag and mb.position.distance_to(_press_pos) < TAP_MAX_DIST_PX:
+					_pick_cell(mb.position)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			_target_distance = clampf(_target_distance - zoom_speed, min_distance, max_distance)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_target_distance = clampf(_target_distance + zoom_speed, min_distance, max_distance)
+
+	elif event is InputEventMouseMotion:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		if mm.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+		if _lmb_down:
+			if not _lmb_dragging and mm.position.distance_to(_press_pos) >= TAP_MAX_DIST_PX:
+				_lmb_dragging = true
+			if _lmb_dragging:
+				_orbit_by_pixels(mm.relative)
+				_update_hover(Vector2(-1.0, -1.0))
+		else:
+			_update_hover(mm.position)
+
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		if st.pressed:
+			_touches[st.index] = st.position
+			if _touches.size() == 1:
+				_touch_start_pos = st.position
+				_touch_start_ms = Time.get_ticks_msec()
+				_touch_moved = false
+			elif _touches.size() == 2:
+				_prev_pinch_dist = _current_pinch_dist()
+		else:
+			if _touches.size() == 1 and not _touch_moved:
+				var elapsed: int = Time.get_ticks_msec() - _touch_start_ms
+				if elapsed < TAP_MAX_TIME_MS and st.position.distance_to(_touch_start_pos) < TAP_MAX_DIST_PX:
+					_pick_cell(st.position)
+			_touches.erase(st.index)
+			if _touches.size() < 2:
+				_prev_pinch_dist = 0.0
+
+	elif event is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = event as InputEventScreenDrag
+		_touches[sd.index] = sd.position
+		if _touches.size() == 1:
+			if sd.position.distance_to(_touch_start_pos) >= TAP_MAX_DIST_PX:
+				_touch_moved = true
+			_orbit_by_pixels(sd.relative, TOUCH_ORBIT_SCALE)
+		elif _touches.size() == 2:
+			_touch_moved = true
+			var cur_dist: float = _current_pinch_dist()
+			if _prev_pinch_dist > 1.0:
+				var delta_d: float = (_prev_pinch_dist - cur_dist) * PINCH_ZOOM_SCALE
+				_target_distance = clampf(_target_distance + delta_d, min_distance, max_distance)
+			_prev_pinch_dist = cur_dist
+
+
+func _current_pinch_dist() -> float:
+	if _touches.size() < 2:
+		return 0.0
+	var vals: Array = _touches.values()
+	return (vals[0] as Vector2).distance_to(vals[1] as Vector2)
+
+
+func _update_hover(screen_pos: Vector2) -> void:
+	var hit_cell: Vector3i = Vector3i(-1, -1, -1)
+	if screen_pos.x >= 0.0 and screen_pos.y >= 0.0:
+		hit_cell = _raycast_cell(screen_pos)
+	if hit_cell != _last_hovered:
+		_last_hovered = hit_cell
+		cell_hovered.emit(hit_cell.x, hit_cell.y, hit_cell.z)
+
+
+func _raycast_cell(screen_pos: Vector2) -> Vector3i:
+	if _camera == null:
+		return Vector3i(-1, -1, -1)
+	var origin: Vector3 = _camera.project_ray_origin(screen_pos)
+	var dir: Vector3 = _camera.project_ray_normal(screen_pos)
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		origin, origin + dir * (max_distance * 3.0)
+	)
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	var hit: Dictionary = space.intersect_ray(query)
+	if hit.is_empty():
+		return Vector3i(-1, -1, -1)
+	var area: Area3D = hit.get("collider") as Area3D
+	if area != null and area.has_meta("cell"):
+		return area.get_meta("cell") as Vector3i
+	return Vector3i(-1, -1, -1)
+
+
+func _pick_cell(screen_pos: Vector2) -> void:
+	var c: Vector3i = _raycast_cell(screen_pos)
+	if c.x >= 0:
+		cell_clicked.emit(c.x, c.y, c.z)

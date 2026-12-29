@@ -1,0 +1,121 @@
+[gd_scene format=3 uid="uid://cicwcsmy7pnvd"]
+
+[ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_normal"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+bg_color = Color(0.16, 0.18, 0.22, 0.94)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 0.85)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_pressed"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+bg_color = Color(0.12, 0.135, 0.165, 1)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_hover"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+bg_color = Color(0.22, 0.24, 0.29, 0.98)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.96, 0.78, 0.36, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[node name="MainMenu" type="Control" unique_id=246500326]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+
+[node name="HeaderBox" type="VBoxContainer" parent="." unique_id=1165782987]
+custom_minimum_size = Vector2(224, 0)
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 48.0
+offset_top = -124.0
+offset_right = 272.0
+offset_bottom = -64.0
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="HeaderBox" unique_id=1216690271]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 1)
+theme_override_font_sizes/font_size = 36
+text = "CLOCKWORK"
+
+[node name="AccentRule" type="ColorRect" parent="HeaderBox" unique_id=1467940278]
+custom_minimum_size = Vector2(44, 2)
+layout_mode = 2
+size_flags_horizontal = 0
+color = Color(0.91, 0.72, 0.29, 0.75)
+
+[node name="ActionsBox" type="VBoxContainer" parent="." unique_id=1676529485]
+custom_minimum_size = Vector2(224, 0)
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 48.0
+offset_top = -32.0
+offset_right = 272.0
+offset_bottom = 132.0
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="BtnContinue" type="Button" parent="ActionsBox" unique_id=1005130441]
+visible = false
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.96, 0.9, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_primary_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_primary_hover")
+text = "Continue"
+alignment = 0
+
+[node name="BtnLevels" type="Button" parent="ActionsBox" unique_id=1872519798]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Levels"
+alignment = 0
+
+[node name="BtnSettings" type="Button" parent="ActionsBox" unique_id=1180170647]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Settings"
+alignment = 0

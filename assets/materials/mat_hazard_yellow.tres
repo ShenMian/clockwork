@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" load_steps=1 format=3]
+
+[resource]
+resource_name = "Mat_Hazard_Yellow"
+albedo_color = Color(0.95, 0.68, 0.04, 1)
+metallic = 0.05
+roughness = 0.34

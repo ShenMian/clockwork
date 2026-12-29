@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/outline.gdshader" id="1_outline"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_outline")
+shader_parameter/rim_color = Color(1, 0.84, 0.46, 1)
+shader_parameter/rim_power = 2.6
+shader_parameter/rim_intensity = 0.85
+shader_parameter/fill_intensity = 0.07

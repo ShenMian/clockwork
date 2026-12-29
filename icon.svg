@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#283344"/>
+      <stop offset="100%" stop-color="#141a23"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4c5c75"/>
+      <stop offset="50%" stop-color="#323e51"/>
+      <stop offset="100%" stop-color="#222a38"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#3f5472" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#141a23" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#070a0f" stop-opacity="0.72"/>
+      <stop offset="68%" stop-color="#070a0f" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#070a0f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="em-top" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#42bd70"/>
+      <stop offset="100%" stop-color="#31a15b"/>
+    </linearGradient>
+    <linearGradient id="st-top" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#edf1f6"/>
+      <stop offset="100%" stop-color="#d5dde7"/>
+    </linearGradient>
+    <linearGradient id="cr-top" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#eaa04c"/>
+      <stop offset="100%" stop-color="#d78936"/>
+    </linearGradient>
+  </defs>
+
+  <!-- App Icon Badge -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bg)" stroke="url(#rim)" stroke-width="6"/>
+  <rect x="19" y="19" width="474" height="474" rx="105" fill="url(#glow)"/>
+
+  <!-- Ground Contact Shadow -->
+  <ellipse cx="256" cy="434" rx="164" ry="40" fill="url(#shadow)"/>
+
+  <!-- Isometric 2x2x2 Clockwork Puzzle Cube -->
+  <g id="clockwork-cube">
+    <!-- Bottom-Right (1,0,0) Emerald -->
+    <polygon points="338.27,212.5 420.54,260.0 338.27,307.5 256.0,260.0" fill="url(#em-top)" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="256.0,260.0 338.27,307.5 338.27,402.5 256.0,355.0" fill="#25864c" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="338.27,307.5 420.54,260.0 420.54,355.0 338.27,402.5" fill="#196036" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="338.27,227.7 394.21,260.0 338.27,292.3 282.33,260.0" fill="#2ea05a" stroke="#1d6d3d" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="269.16,282.8 325.11,315.1 325.11,379.7 269.16,347.4" fill="#1f7541" stroke="#14512d" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="351.43,315.1 407.38,282.8 407.38,347.4 351.43,379.7" fill="#14512d" stroke="#0d3b20" stroke-width="2.6" stroke-linejoin="round"/>
+    <!-- Bottom-Left (0,1,0) Emerald -->
+    <polygon points="173.73,212.5 256.0,260.0 173.73,307.5 91.46,260.0" fill="url(#em-top)" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="91.46,260.0 173.73,307.5 173.73,402.5 91.46,355.0" fill="#25864c" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="173.73,307.5 256.0,260.0 256.0,355.0 173.73,402.5" fill="#196036" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="173.73,227.7 229.67,260.0 173.73,292.3 117.79,260.0" fill="#2ea05a" stroke="#1d6d3d" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="104.62,282.8 160.57,315.1 160.57,379.7 104.62,347.4" fill="#1f7541" stroke="#14512d" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="186.89,315.1 242.84,282.8 242.84,347.4 186.89,379.7" fill="#14512d" stroke="#0d3b20" stroke-width="2.6" stroke-linejoin="round"/>
+    <!-- Bottom-Front (1,1,0) Emerald -->
+    <polygon points="256.0,260.0 338.27,307.5 256.0,355.0 173.73,307.5" fill="url(#em-top)" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="173.73,307.5 256.0,355.0 256.0,450.0 173.73,402.5" fill="#25864c" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="256.0,355.0 338.27,307.5 338.27,402.5 256.0,450.0" fill="#196036" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="256.0,275.2 311.94,307.5 256.0,339.8 200.06,307.5" fill="#2ea05a" stroke="#1d6d3d" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="186.89,330.3 242.84,362.6 242.84,427.2 186.89,394.9" fill="#1f7541" stroke="#14512d" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="269.16,362.6 325.11,330.3 325.11,394.9 269.16,427.2" fill="#14512d" stroke="#0d3b20" stroke-width="2.6" stroke-linejoin="round"/>
+    <!-- Top-Back (0,0,1) Emerald -->
+    <polygon points="256.0,70.0 338.27,117.5 256.0,165.0 173.73,117.5" fill="url(#em-top)" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="173.73,117.5 256.0,165.0 256.0,260.0 173.73,212.5" fill="#25864c" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="256.0,165.0 338.27,117.5 338.27,212.5 256.0,260.0" fill="#196036" stroke="#134226" stroke-width="2.8" stroke-linejoin="round"/>
+    <polygon points="256.0,85.2 311.94,117.5 256.0,149.8 200.06,117.5" fill="#2ea05a" stroke="#1d6d3d" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="186.89,140.3 242.84,172.6 242.84,237.2 186.89,204.9" fill="#1f7541" stroke="#14512d" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="269.16,172.6 325.11,140.3 325.11,204.9 269.16,237.2" fill="#14512d" stroke="#0d3b20" stroke-width="2.6" stroke-linejoin="round"/>
+    <!-- Top-Left (0,1,1) Brushed Steel Pusher -->
+    <polygon points="173.73,117.5 256.0,165.0 173.73,212.5 91.46,165.0" fill="url(#st-top)" stroke="#202834" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="91.46,165.0 173.73,212.5 173.73,307.5 91.46,260.0" fill="#b5c0ce" stroke="#202834" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="173.73,212.5 256.0,165.0 256.0,260.0 173.73,307.5" fill="#8290a3" stroke="#202834" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="173.73,134.6 226.38,165.0 173.73,195.4 121.08,165.0" fill="#2e3847" stroke="#1c232e" stroke-width="2.2" stroke-linejoin="round"/>
+    <polygon points="106.27,190.65 158.92,221.05 158.92,281.85 106.27,251.45" fill="#232b37" stroke="#161c25" stroke-width="2.2" stroke-linejoin="round"/>
+    <polygon points="188.54,221.05 241.19,190.65 241.19,251.45 188.54,281.85" fill="#1b222c" stroke="#11161e" stroke-width="2.2" stroke-linejoin="round"/>
+    <polygon points="173.73,146.0 206.64,165.0 173.73,184.0 140.82,165.0" fill="#d2d9e3"/>
+    <polygon points="116.14,207.75 149.05,226.75 149.05,264.75 116.14,245.75" fill="#9ca8b9"/>
+    <polygon points="198.41,226.75 231.32,207.75 231.32,245.75 198.41,264.75" fill="#6d7b8f"/>
+    <!-- Top-Right (1,0,1) Hazard Target Cage -->
+    <polygon points="338.27,125.1 413.96,168.8 338.27,212.5 262.58,168.8" fill="#f5c256" fill-opacity="0.16"/>
+    <polygon points="262.58,168.8 338.27,212.5 338.27,299.9 262.58,256.2" fill="#f5c256" fill-opacity="0.10"/>
+    <polygon points="338.27,212.5 413.96,168.8 413.96,256.2 338.27,299.9" fill="#f5c256" fill-opacity="0.10"/>
+    <line x1="338.27" y1="212.5" x2="413.96" y2="256.2" stroke="#1d222b" stroke-width="7.5" stroke-linecap="round" opacity="0.55"/>
+    <line x1="338.27" y1="212.5" x2="413.96" y2="256.2" stroke="#d9a23b" stroke-width="5" stroke-dasharray="9 8" stroke-linecap="butt" opacity="0.68"/>
+    <line x1="338.27" y1="212.5" x2="262.58" y2="256.2" stroke="#1d222b" stroke-width="7.5" stroke-linecap="round" opacity="0.55"/>
+    <line x1="338.27" y1="212.5" x2="262.58" y2="256.2" stroke="#d9a23b" stroke-width="5" stroke-dasharray="9 8" stroke-linecap="butt" opacity="0.68"/>
+    <line x1="338.27" y1="212.5" x2="338.27" y2="125.1" stroke="#1d222b" stroke-width="7.5" stroke-linecap="round" opacity="0.55"/>
+    <line x1="338.27" y1="212.5" x2="338.27" y2="125.1" stroke="#d9a23b" stroke-width="5" stroke-dasharray="9 8" stroke-linecap="butt" opacity="0.68"/>
+    <line x1="413.96" y1="256.2" x2="338.27" y2="299.9" stroke="#191e26" stroke-width="9.5" stroke-linecap="round"/>
+    <line x1="413.96" y1="256.2" x2="338.27" y2="299.9" stroke="#f5c256" stroke-width="6.5" stroke-dasharray="10 8" stroke-linecap="butt"/>
+    <line x1="262.58" y1="256.2" x2="338.27" y2="299.9" stroke="#191e26" stroke-width="9.5" stroke-linecap="round"/>
+    <line x1="262.58" y1="256.2" x2="338.27" y2="299.9" stroke="#f5c256" stroke-width="6.5" stroke-dasharray="10 8" stroke-linecap="butt"/>
+    <line x1="413.96" y1="256.2" x2="413.96" y2="168.8" stroke="#191e26" stroke-width="9.5" stroke-linecap="round"/>
+    <line x1="413.96" y1="256.2" x2="413.96" y2="168.8" stroke="#f5c256" stroke-width="6.5" stroke-dasharray="10 8" stroke-linecap="butt"/>
+    <line x1="262.58" y1="256.2" x2="262.58" y2="168.8" stroke="#191e26" stroke-width="9.5" stroke-linecap="round"/>
+    <line x1="262.58" y1="256.2" x2="262.58" y2="168.8" stroke="#f5c256" stroke-width="6.5" stroke-dasharray="10 8" stroke-linecap="butt"/>
+    <line x1="338.27" y1="299.9" x2="338.27" y2="212.5" stroke="#191e26" stroke-width="9.5" stroke-linecap="round"/>
+    <line x1="338.27" y1="299.9" x2="338.27" y2="212.5" stroke="#f5c256" stroke-width="6.5" stroke-dasharray="10 8" stroke-linecap="butt"/>
+    <line x1="338.27" y1="125.1" x2="413.96" y2="168.8" stroke="#191e26" stroke-width="9.5" stroke-linecap="round"/>
+    <line x1="338.27" y1="125.1" x2="413.96" y2="168.8" stroke="#f5c256" stroke-width="6.5" stroke-dasharray="10 8" stroke-linecap="butt"/>
+    <line x1="338.27" y1="125.1" x2="262.58" y2="168.8" stroke="#191e26" stroke-width="9.5" stroke-linecap="round"/>
+    <line x1="338.27" y1="125.1" x2="262.58" y2="168.8" stroke="#f5c256" stroke-width="6.5" stroke-dasharray="10 8" stroke-linecap="butt"/>
+    <line x1="413.96" y1="168.8" x2="338.27" y2="212.5" stroke="#191e26" stroke-width="9.5" stroke-linecap="round"/>
+    <line x1="413.96" y1="168.8" x2="338.27" y2="212.5" stroke="#f5c256" stroke-width="6.5" stroke-dasharray="10 8" stroke-linecap="butt"/>
+    <line x1="262.58" y1="168.8" x2="338.27" y2="212.5" stroke="#191e26" stroke-width="9.5" stroke-linecap="round"/>
+    <line x1="262.58" y1="168.8" x2="338.27" y2="212.5" stroke="#f5c256" stroke-width="6.5" stroke-dasharray="10 8" stroke-linecap="butt"/>
+    <circle cx="338.27" cy="125.1" r="5" fill="#f5c256" stroke="#191e26" stroke-width="2"/>
+    <circle cx="413.96" cy="168.8" r="5" fill="#f5c256" stroke="#191e26" stroke-width="2"/>
+    <circle cx="262.58" cy="168.8" r="5" fill="#f5c256" stroke="#191e26" stroke-width="2"/>
+    <circle cx="338.27" cy="212.5" r="5" fill="#f5c256" stroke="#191e26" stroke-width="2"/>
+    <circle cx="413.96" cy="256.2" r="5" fill="#f5c256" stroke="#191e26" stroke-width="2"/>
+    <circle cx="338.27" cy="299.9" r="5" fill="#f5c256" stroke="#191e26" stroke-width="2"/>
+    <circle cx="262.58" cy="256.2" r="5" fill="#f5c256" stroke="#191e26" stroke-width="2"/>
+    <!-- Top-Front (1,1,1) Wooden Crate -->
+    <polygon points="256.0,165.0 338.27,212.5 256.0,260.0 173.73,212.5" fill="url(#cr-top)" stroke="#3a200c" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="173.73,212.5 256.0,260.0 256.0,355.0 173.73,307.5" fill="#c2742a" stroke="#3a200c" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="256.0,260.0 338.27,212.5 338.27,307.5 256.0,355.0" fill="#925219" stroke="#3a200c" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="256.0,181.15 310.3,212.5 256.0,243.85 201.7,212.5" fill="#c97b2e"/>
+    <polygon points="187.72,236.72 242.01,268.07 242.01,330.77 187.72,299.42" fill="#a45c1d"/>
+    <polygon points="269.99,268.07 324.28,236.72 324.28,299.42 269.99,330.77" fill="#794012"/>
+    <line x1="201.7" y1="212.5" x2="310.3" y2="212.5" stroke="#e59c48" stroke-width="9" stroke-linecap="butt"/>
+    <line x1="187.72" y1="236.72" x2="242.01" y2="330.77" stroke="#c2742a" stroke-width="9" stroke-linecap="butt"/>
+    <line x1="324.28" y1="236.72" x2="269.99" y2="330.77" stroke="#96551b" stroke-width="9" stroke-linecap="butt"/>
+    <polygon points="256.0,181.15 310.3,212.5 256.0,243.85 201.7,212.5" fill="none" stroke="#693812" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="187.72,236.72 242.01,268.07 242.01,330.77 187.72,299.42" fill="none" stroke="#532b0d" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="269.99,268.07 324.28,236.72 324.28,299.42 269.99,330.77" fill="none" stroke="#422008" stroke-width="2.6" stroke-linejoin="round"/>
+    <circle cx="256.0" cy="260.0" r="3.6" fill="#272220" stroke="#524640" stroke-width="1"/>
+    <circle cx="173.73" cy="212.5" r="3.6" fill="#272220" stroke="#524640" stroke-width="1"/>
+    <circle cx="338.27" cy="212.5" r="3.6" fill="#272220" stroke="#524640" stroke-width="1"/>
+    <circle cx="256.0" cy="355.0" r="3.6" fill="#272220" stroke="#524640" stroke-width="1"/>
+    <circle cx="173.73" cy="307.5" r="3.6" fill="#272220" stroke="#524640" stroke-width="1"/>
+    <circle cx="338.27" cy="307.5" r="3.6" fill="#272220" stroke="#524640" stroke-width="1"/>
+  </g>
+</svg>

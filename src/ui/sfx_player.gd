@@ -1,0 +1,86 @@
+class_name SfxPlayer
+extends Node
+## Lightweight SFX player pool reusing assets/audio/sfx/*.ogg.
+
+const SFX_UI_CLICK: AudioStream = preload("res://assets/audio/sfx/sfx_ui_click.ogg")
+const SFX_UI_BACK: AudioStream = preload("res://assets/audio/sfx/sfx_ui_back.ogg")
+const SFX_PISTON_EXTEND: AudioStream = preload("res://assets/audio/sfx/sfx_piston_extend.ogg")
+const SFX_PISTON_RETRACT: AudioStream = preload("res://assets/audio/sfx/sfx_piston_retract.ogg")
+const SFX_PISTON_BLOCKED: AudioStream = preload("res://assets/audio/sfx/sfx_piston_blocked.ogg")
+const SFX_TARGET_LOCK: AudioStream = preload("res://assets/audio/sfx/sfx_target_lock.ogg")
+const SFX_UNDO: AudioStream = preload("res://assets/audio/sfx/sfx_undo.ogg")
+const SFX_REDO: AudioStream = preload("res://assets/audio/sfx/sfx_redo.ogg")
+const SFX_RESET: AudioStream = preload("res://assets/audio/sfx/sfx_reset.ogg")
+const SFX_LEVEL_COMPLETE: AudioStream = preload("res://assets/audio/sfx/sfx_level_complete.ogg")
+
+var sound_enabled: bool = true
+var animations_enabled: bool = true
+
+var _pool: Array[AudioStreamPlayer] = []
+var _next_idx: int = 0
+
+
+func _ready() -> void:
+	for i in 6:
+		var p: AudioStreamPlayer = AudioStreamPlayer.new()
+		add_child(p)
+		_pool.append(p)
+
+
+func _play(stream: AudioStream, pitch: float = 1.0, volume_db: float = 0.0) -> void:
+	if not sound_enabled or stream == null or _pool.is_empty():
+		return
+	var p: AudioStreamPlayer = _pool[_next_idx]
+	_next_idx = (_next_idx + 1) % _pool.size()
+	p.stream = stream
+	p.pitch_scale = pitch
+	p.volume_db = volume_db
+	p.play()
+
+
+func play_ui_click() -> void:
+	_play(SFX_UI_CLICK, 1.0, -4.0)
+
+
+func play_ui_back() -> void:
+	_play(SFX_UI_BACK, 1.0, -4.0)
+
+
+## Original PM3D pitch formula: ((L - 4.0) / 12.0 + 1.0) * 1.1
+## Muted when animations are disabled.
+func play_extend(length: int) -> void:
+	if not animations_enabled:
+		return
+	var pitch: float = ((float(length) - 4.0) / 12.0 + 1.0) * 1.1
+	_play(SFX_PISTON_EXTEND, clampf(pitch, 0.7, 1.6), -3.0)
+
+
+func play_retract(length: int) -> void:
+	if not animations_enabled:
+		return
+	var pitch: float = ((float(length) - 4.0) / 12.0 + 1.0) * 1.05
+	_play(SFX_PISTON_RETRACT, clampf(pitch, 0.7, 1.5), -3.0)
+
+
+func play_blocked() -> void:
+	_play(SFX_PISTON_BLOCKED, randf_range(0.95, 1.05), -5.0)
+
+
+func play_target_lock() -> void:
+	_play(SFX_TARGET_LOCK, 1.0, -2.0)
+
+
+func play_undo() -> void:
+	_play(SFX_UNDO, 1.0, -4.0)
+
+
+func play_redo() -> void:
+	_play(SFX_REDO, 1.0, -4.0)
+
+
+func play_reset() -> void:
+	_play(SFX_RESET, 1.0, -3.0)
+
+
+func play_level_complete() -> void:
+	_play(SFX_LEVEL_COMPLETE, 1.0, -1.0)

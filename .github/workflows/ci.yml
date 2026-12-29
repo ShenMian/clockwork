@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Import & Headless Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: barichello/godot-ci:4.8
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Import resources
+        run: godot --headless --import
+
+      - name: Run core unit tests
+        run: godot --headless --path . --script res://tests/test_core.gd --quit
+
+      - name: Run view math tests
+        run: godot --headless --path . --script res://tests/test_view_math.gd --quit

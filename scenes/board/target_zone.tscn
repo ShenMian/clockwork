@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://cxi48klph6xb2"]
+
+[ext_resource type="PackedScene" uid="uid://cuxm55d5vf2qn" path="res://assets/models/target_zone.glb" id="1_target"]
+
+[node name="TargetZone" type="Node3D" unique_id=1391305305]
+
+[node name="Model" parent="." unique_id=850048980 instance=ExtResource("1_target")]
