@@ -394,11 +394,7 @@ func _connect_ui() -> void:
 	)
 
 	# Game HUD
-	_hud.get_node("SafeMargin/OverlayRoot/TopLeft/BtnMenu").pressed.connect(func() -> void:
-		_sfx.play_ui_back()
-		_persist_session()
-		_show_screen(Screen.MAIN_MENU)
-	)
+	_hud.get_node("SafeMargin/OverlayRoot/TopLeft/BtnMenu").pressed.connect(_open_main_menu)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnPrev").pressed.connect(func() -> void:
 		_sfx.play_ui_click()
 		_step_level(-1)
@@ -908,6 +904,12 @@ func _count_satisfied_targets() -> int:
 	return cnt
 
 
+func _open_main_menu() -> void:
+	_sfx.play_ui_back()
+	_persist_session()
+	_show_screen(Screen.MAIN_MENU)
+
+
 func _toggle_fullscreen() -> void:
 	var is_fs: bool = (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN)
 	DisplayServer.window_set_mode(
@@ -920,6 +922,11 @@ func _toggle_fullscreen() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("open_menu"):
+		if _screen == Screen.GAMEPLAY and not _victory_overlay.visible and not _settings_overlay.visible:
+			_open_main_menu()
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key_ev: InputEventKey = event as InputEventKey
 		var is_f11: bool = (key_ev.keycode == KEY_F11)
