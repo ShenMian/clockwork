@@ -23,12 +23,13 @@ var _diff_hover_style: StyleBoxFlat = null
 var _diff_active_style: StyleBoxFlat = null
 
 const SAVE_DEBOUNCE_SEC: float = 1.5
+const LANGUAGE_VALUES: Array[String] = ["auto", "en", "zh_CN"]
 const QUALITY_VALUES: Array[String] = ["auto", "low", "medium", "high"]
-const QUALITY_LABELS: Array[String] = ["Auto", "Low", "Medium", "High"]
+const QUALITY_KEYS: Array[String] = ["UI_QUALITY_AUTO", "UI_QUALITY_LOW", "UI_QUALITY_MEDIUM", "UI_QUALITY_HIGH"]
 const SHADOWS_VALUES: Array[String] = ["auto", "on", "off"]
-const SHADOWS_LABELS: Array[String] = ["Follow Quality", "On", "Off"]
+const SHADOWS_KEYS: Array[String] = ["UI_FOLLOW_QUALITY", "UI_ON", "UI_OFF"]
 const AMBIENT_VALUES: Array[String] = ["auto", "sky", "color"]
-const AMBIENT_LABELS: Array[String] = ["Follow Quality", "Standard (Sky)", "Simplified (Color)"]
+const AMBIENT_KEYS: Array[String] = ["UI_FOLLOW_QUALITY", "UI_AMBIENT_SKY", "UI_AMBIENT_COLOR"]
 
 var _save_timer: Timer = null
 var _save_dirty: bool = false
@@ -100,7 +101,58 @@ func _notification(what: int) -> void:
 		_flush_save()
 
 
+func _apply_language() -> void:
+	var pref: String = _save.get_language()
+	var locale: String = pref
+	if pref == "auto":
+		var os_locale: String = OS.get_locale()
+		locale = "zh_CN" if os_locale.begins_with("zh") else "en"
+	if TranslationServer.get_locale() != locale:
+		TranslationServer.set_locale(locale)
+	_refresh_localized_ui()
+
+
+func _refresh_localized_ui() -> void:
+	var tabs: TabContainer = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs") as TabContainer
+	if tabs != null and tabs.get_tab_count() >= 3:
+		tabs.set_tab_title(0, tr("UI_TAB_GAMEPLAY"))
+		tabs.set_tab_title(1, tr("UI_TAB_AUDIO"))
+		tabs.set_tab_title(2, tr("UI_TAB_VIDEO"))
+
+	var lang_opt: OptionButton = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs/Gameplay/VBox/LanguageRow/LanguageOption") as OptionButton
+	if lang_opt != null and lang_opt.item_count >= 3:
+		lang_opt.set_item_text(0, tr("UI_LANG_AUTO"))
+		lang_opt.set_item_text(1, "English")
+		lang_opt.set_item_text(2, "简体中文")
+
+	var quality_opt: OptionButton = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs/Video/VBox/QualityRow/QualityOption") as OptionButton
+	if quality_opt != null and quality_opt.item_count == QUALITY_KEYS.size():
+		for i in QUALITY_KEYS.size():
+			quality_opt.set_item_text(i, tr(QUALITY_KEYS[i]))
+
+	var shadows_opt: OptionButton = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs/Video/VBox/ShadowsRow/ShadowsOption") as OptionButton
+	if shadows_opt != null and shadows_opt.item_count == SHADOWS_KEYS.size():
+		for i in SHADOWS_KEYS.size():
+			shadows_opt.set_item_text(i, tr(SHADOWS_KEYS[i]))
+
+	var ambient_opt: OptionButton = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs/Video/VBox/AmbientRow/AmbientOption") as OptionButton
+	if ambient_opt != null and ambient_opt.item_count == AMBIENT_KEYS.size():
+		for i in AMBIENT_KEYS.size():
+			ambient_opt.set_item_text(i, tr(AMBIENT_KEYS[i]))
+
+	for i in _diff_buttons.size():
+		if i < GameCatalog.DIFFICULTIES.size():
+			_diff_buttons[i].text = GameCatalog.get_difficulty_label(GameCatalog.DIFFICULTIES[i])
+
+	if _virtual_grid != null:
+		_virtual_grid.refresh_translations()
+
+	if _board != null and not _board.level_id.is_empty():
+		_update_hud()
+
+
 func _apply_settings() -> void:
+	_apply_language()
 	_sfx.sound_enabled = _save.get_sound_enabled()
 	_sfx.animations_enabled = _save.get_animations_enabled()
 	_board_view.animations_enabled = _save.get_animations_enabled()
@@ -381,6 +433,7 @@ func _connect_ui() -> void:
 	# Settings Overlay
 	var anim_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/AnimRow/AnimToggle")
 	var wall_fade_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/WallFadeRow/WallFadeToggle")
+	var lang_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/LanguageRow/LanguageOption")
 	var sens_slider: HSlider = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/SensSlider")
 	var sens_label: Label = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/Header/SensValue")
 	var sound_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Audio/VBox/SoundRow/SoundToggle")
@@ -392,12 +445,16 @@ func _connect_ui() -> void:
 	var ssao_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/SsaoRow/SsaoToggle")
 	var fs_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/FullscreenRow/FullscreenToggle")
 
-	for lbl in QUALITY_LABELS:
-		quality_opt.add_item(lbl)
-	for lbl in SHADOWS_LABELS:
-		shadows_opt.add_item(lbl)
-	for lbl in AMBIENT_LABELS:
-		ambient_opt.add_item(lbl)
+	lang_opt.add_item(tr("UI_LANG_AUTO"))
+	lang_opt.add_item("English")
+	lang_opt.add_item("简体中文")
+	for key in QUALITY_KEYS:
+		quality_opt.add_item(tr(key))
+	for key in SHADOWS_KEYS:
+		shadows_opt.add_item(tr(key))
+	for key in AMBIENT_KEYS:
+		ambient_opt.add_item(tr(key))
+	_refresh_localized_ui()
 
 	var show_ssao: bool = QualityManager.is_forward_plus()
 	ssao_row.visible = show_ssao
@@ -416,6 +473,11 @@ func _connect_ui() -> void:
 	wall_fade_toggle.toggled.connect(func(on: bool) -> void:
 		_save.set_wall_fade_enabled(on)
 		_apply_settings()
+		_sfx.play_ui_click()
+	)
+	lang_opt.item_selected.connect(func(idx: int) -> void:
+		_save.set_language(LANGUAGE_VALUES[idx])
+		_apply_language()
 		_sfx.play_ui_click()
 	)
 	sens_slider.value_changed.connect(func(v: float) -> void:
@@ -454,6 +516,7 @@ func _connect_ui() -> void:
 		_save.set_sound_enabled(true)
 		_save.set_animations_enabled(true)
 		_save.set_wall_fade_enabled(true)
+		_save.set_language("auto")
 		_save.set_orbit_sensitivity(1.0)
 		_save.set_quality_tier("auto")
 		_save.set_shadows_mode("auto")
@@ -476,6 +539,7 @@ func _connect_ui() -> void:
 func _sync_settings_ui() -> void:
 	var anim_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/AnimRow/AnimToggle")
 	var wall_fade_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/WallFadeRow/WallFadeToggle")
+	var lang_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/LanguageRow/LanguageOption")
 	var sens_slider: HSlider = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/SensSlider")
 	var sens_label: Label = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/Header/SensValue")
 	var sound_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Audio/VBox/SoundRow/SoundToggle")
@@ -487,6 +551,7 @@ func _sync_settings_ui() -> void:
 	sound_toggle.set_pressed_no_signal(_save.get_sound_enabled())
 	anim_toggle.set_pressed_no_signal(_save.get_animations_enabled())
 	wall_fade_toggle.set_pressed_no_signal(_save.get_wall_fade_enabled())
+	lang_opt.select(maxi(0, LANGUAGE_VALUES.find(_save.get_language())))
 	sens_slider.set_value_no_signal(_save.get_orbit_sensitivity())
 	sens_label.text = "%d%%" % int(round(_save.get_orbit_sensitivity() * 100.0))
 	quality_opt.select(maxi(0, QUALITY_VALUES.find(_save.get_quality_tier())))
@@ -567,7 +632,7 @@ func _build_difficulty_bar() -> void:
 	_diff_buttons.clear()
 	for diff in GameCatalog.DIFFICULTIES:
 		var btn: Button = Button.new()
-		btn.text = str(diff["label"])
+		btn.text = GameCatalog.get_difficulty_label(diff)
 		btn.custom_minimum_size = Vector2(0, 36)
 		btn.mouse_filter = Control.MOUSE_FILTER_PASS
 		btn.add_theme_font_size_override("font_size", 14)
@@ -734,14 +799,14 @@ func _on_level_solved() -> void:
 
 	if _current_mode == SaveManager.MODE_RELAX:
 		_save.mark_relax_passed(str(_selected_diff["pack"]), _board.level_id)
-		title.text = "Excellent!"
+		title.text = tr("UI_VICTORY_EXCELLENT")
 		stars_row.visible = false
-		detail.text = "Moves: %d" % _board.moves_count
+		detail.text = tr("UI_VICTORY_MOVES") % _board.moves_count
 	else:
 		var stars: int = BoardState.compute_stars(_board.par, _board.moves_count)
 		_save.record_challenge_clear(_board.level_id, _board.moves_count)
 		var best: int = _save.get_best_moves(_board.level_id)
-		title.text = BoardState.star_message(stars)
+		title.text = tr(BoardState.star_message_key(stars))
 		stars_row.visible = true
 		var star_filled: Texture2D = preload("res://assets/ui/icons/star_filled.svg")
 		var star_empty: Texture2D = preload("res://assets/ui/icons/star_empty.svg")
@@ -750,7 +815,7 @@ func _on_level_solved() -> void:
 			var filled: bool = (i + 1) <= stars
 			star_tex.texture = star_filled if filled else star_empty
 			star_tex.modulate = Color(0.95, 0.78, 0.3, 1.0) if filled else Color(0.55, 0.59, 0.66, 0.75)
-		detail.text = "Moves %d  ·  Par %d  ·  Best %d" % [_board.moves_count, _board.par, best]
+		detail.text = tr("UI_VICTORY_DETAIL") % [_board.moves_count, _board.par, best]
 
 	_save.clear_active_session()
 	_save.save_to_disk()
@@ -825,14 +890,14 @@ func _update_hud() -> void:
 	var btn_undo: Button = _game_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo")
 	var btn_redo: Button = _game_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo")
 
-	lv_title.text = "%s #%d" % [str(_selected_diff["label"]), _current_level_index]
+	lv_title.text = "%s #%d" % [GameCatalog.get_difficulty_label(_selected_diff), _current_level_index]
 	if _current_mode == SaveManager.MODE_RELAX:
 		var passed: bool = _save.is_relax_passed(str(_selected_diff["pack"]), _board.level_id)
-		status.text = "Solved" if passed else "Unsolved"
+		status.text = tr("UI_HUD_SOLVED") if passed else tr("UI_HUD_UNSOLVED")
 	else:
 		var best: int = _save.get_best_moves(_board.level_id)
 		var best_str: String = str(best) if best > 0 else "-"
-		status.text = "Moves %d  ·  Par %d  ·  Best %s" % [_board.moves_count, _board.par, best_str]
+		status.text = tr("UI_HUD_STATUS") % [_board.moves_count, _board.par, best_str]
 
 	btn_undo.disabled = not _board.can_undo()
 	btn_redo.disabled = not _board.can_redo()

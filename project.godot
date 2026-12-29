@@ -106,6 +106,11 @@ reset={
 
 joypads/ignore_joypad_on_unfocused_application=true
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://assets/i18n/translations.en.translation", "res://assets/i18n/translations.zh_CN.translation")
+locale/fallback="en"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

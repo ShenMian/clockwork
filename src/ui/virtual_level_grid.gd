@@ -84,6 +84,10 @@ func refresh_layout() -> void:
 	_update_visible(false)
 
 
+func refresh_translations() -> void:
+	_update_visible(true)
+
+
 func get_instantiated_card_count() -> int:
 	return _active_cards.size() + _free_pool.size()
 

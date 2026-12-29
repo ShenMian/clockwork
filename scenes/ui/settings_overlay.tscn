@@ -88,7 +88,7 @@ theme_override_constants/separation = 14
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 1)
 theme_override_font_sizes/font_size = 20
-text = "SETTINGS"
+text = "UI_SETTINGS_TITLE"
 
 [node name="Tabs" type="TabContainer" parent="Center/Card/VBox" unique_id=959766977]
 layout_mode = 2
@@ -111,7 +111,7 @@ layout_mode = 2
 [node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Gameplay/VBox/AnimRow" unique_id=1318445538]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Animations"
+text = "UI_SETTINGS_ANIMATIONS"
 vertical_alignment = 1
 
 [node name="AnimToggle" type="CheckButton" parent="Center/Card/VBox/Tabs/Gameplay/VBox/AnimRow" unique_id=344024486]
@@ -124,12 +124,25 @@ layout_mode = 2
 [node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Gameplay/VBox/WallFadeRow" unique_id=1318445539]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Auto-Fade Side Walls"
+text = "UI_SETTINGS_WALL_FADE"
 vertical_alignment = 1
 
 [node name="WallFadeToggle" type="CheckButton" parent="Center/Card/VBox/Tabs/Gameplay/VBox/WallFadeRow" unique_id=344024487]
 layout_mode = 2
 button_pressed = true
+
+[node name="LanguageRow" type="HBoxContainer" parent="Center/Card/VBox/Tabs/Gameplay/VBox" unique_id=180082211]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Gameplay/VBox/LanguageRow" unique_id=1318445540]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "UI_SETTINGS_LANGUAGE"
+vertical_alignment = 1
+
+[node name="LanguageOption" type="OptionButton" parent="Center/Card/VBox/Tabs/Gameplay/VBox/LanguageRow" unique_id=1358535678]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
 
 [node name="Sep1" type="HSeparator" parent="Center/Card/VBox/Tabs/Gameplay/VBox" unique_id=426372310]
 layout_mode = 2
@@ -144,7 +157,7 @@ layout_mode = 2
 [node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/Header" unique_id=1884105248]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Orbit Sensitivity"
+text = "UI_SETTINGS_SENSITIVITY"
 
 [node name="SensValue" type="Label" parent="Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/Header" unique_id=1558896128]
 layout_mode = 2
@@ -175,7 +188,7 @@ layout_mode = 2
 [node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Audio/VBox/SoundRow" unique_id=705351477]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Sound Effects"
+text = "UI_SETTINGS_SOUND"
 vertical_alignment = 1
 
 [node name="SoundToggle" type="CheckButton" parent="Center/Card/VBox/Tabs/Audio/VBox/SoundRow" unique_id=1968390214]
@@ -199,7 +212,7 @@ layout_mode = 2
 [node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Video/VBox/QualityRow" unique_id=181715741]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Quality"
+text = "UI_SETTINGS_QUALITY"
 vertical_alignment = 1
 
 [node name="QualityOption" type="OptionButton" parent="Center/Card/VBox/Tabs/Video/VBox/QualityRow" unique_id=1358535671]
@@ -212,7 +225,7 @@ layout_mode = 2
 [node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Video/VBox/ShadowsRow" unique_id=181715742]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Shadows"
+text = "UI_SETTINGS_SHADOWS"
 vertical_alignment = 1
 
 [node name="ShadowsOption" type="OptionButton" parent="Center/Card/VBox/Tabs/Video/VBox/ShadowsRow" unique_id=1358535672]
@@ -225,7 +238,7 @@ layout_mode = 2
 [node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Video/VBox/AmbientRow" unique_id=181715743]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Ambient Lighting"
+text = "UI_SETTINGS_AMBIENT"
 vertical_alignment = 1
 
 [node name="AmbientOption" type="OptionButton" parent="Center/Card/VBox/Tabs/Video/VBox/AmbientRow" unique_id=1358535673]
@@ -241,7 +254,7 @@ layout_mode = 2
 [node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Video/VBox/SsaoRow" unique_id=181715740]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Ambient Occlusion (SSAO)"
+text = "UI_SETTINGS_SSAO"
 vertical_alignment = 1
 
 [node name="SsaoToggle" type="CheckButton" parent="Center/Card/VBox/Tabs/Video/VBox/SsaoRow" unique_id=1358535677]
@@ -257,7 +270,7 @@ layout_mode = 2
 [node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Video/VBox/FullscreenRow" unique_id=641848677]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Fullscreen"
+text = "UI_SETTINGS_FULLSCREEN"
 vertical_alignment = 1
 
 [node name="FullscreenToggle" type="CheckButton" parent="Center/Card/VBox/Tabs/Video/VBox/FullscreenRow" unique_id=699615910]
@@ -274,7 +287,7 @@ theme_override_constants/separation = 10
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Restore Defaults"
+text = "UI_SETTINGS_DEFAULTS"
 
 [node name="BtnClose" type="Button" parent="Center/Card/VBox/Footer" unique_id=1125042567]
 custom_minimum_size = Vector2(0, 42)
@@ -284,4 +297,4 @@ theme_override_colors/font_color = Color(0.98, 0.96, 0.9, 1)
 theme_override_styles/normal = SubResource("StyleBoxFlat_primary_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_primary_hover")
-text = "Done"
+text = "UI_SETTINGS_DONE"

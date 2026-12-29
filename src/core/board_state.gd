@@ -396,3 +396,11 @@ static func star_message(stars: int) -> String:
 		2: return "Well done!"
 		1: return "Good!"
 	return "Excellent!"
+
+
+static func star_message_key(stars: int) -> String:
+	match stars:
+		3: return "UI_VICTORY_PERFECT"
+		2: return "UI_VICTORY_WELL_DONE"
+		1: return "UI_VICTORY_GOOD"
+	return "UI_VICTORY_EXCELLENT"

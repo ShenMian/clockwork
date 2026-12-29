@@ -90,7 +90,7 @@ theme_override_constants/separation = 12
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 size_flags_vertical = 4
-tooltip_text = "Menu"
+tooltip_text = "UI_HUD_MENU"
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
@@ -144,7 +144,7 @@ alignment = 1
 [node name="BtnPrev" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=2073470090]
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
-tooltip_text = "Previous Level"
+tooltip_text = "UI_HUD_PREV"
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
@@ -162,7 +162,7 @@ mouse_filter = 2
 [node name="BtnUndo" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=553649829]
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
-tooltip_text = "Undo"
+tooltip_text = "UI_HUD_UNDO"
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
@@ -174,7 +174,7 @@ expand_icon = true
 [node name="BtnRedo" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=1843792494]
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
-tooltip_text = "Redo"
+tooltip_text = "UI_HUD_REDO"
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
@@ -186,7 +186,7 @@ expand_icon = true
 [node name="BtnReset" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=523209781]
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
-tooltip_text = "Reset"
+tooltip_text = "UI_HUD_RESET"
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
@@ -204,7 +204,7 @@ mouse_filter = 2
 [node name="BtnNext" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=446787912]
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
-tooltip_text = "Next Level"
+tooltip_text = "UI_HUD_NEXT"
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")

@@ -47,14 +47,14 @@ theme_override_constants/separation = 12
 [node name="BtnBack" type="Button" parent="Margin/VBox/TopBar" unique_id=1986043222]
 custom_minimum_size = Vector2(80, 36)
 layout_mode = 2
-text = "Back"
+text = "UI_LEVELS_BACK"
 
 [node name="Title" type="Label" parent="Margin/VBox/TopBar" unique_id=889782162]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 1)
 theme_override_font_sizes/font_size = 20
-text = "LEVELS"
+text = "UI_LEVELS_TITLE"
 horizontal_alignment = 1
 vertical_alignment = 1
 

@@ -8,19 +8,26 @@ const LEVELS_PER_PACK: int = 75
 const LEVELS_PER_PAGE: int = 15 # 3×5 grid matching original UX
 
 const DIFFICULTIES: Array[Dictionary] = [
-	{"num": 1, "slug": "practice", "pack": "01_practice", "label": "Practice"},
-	{"num": 2, "slug": "beginner", "pack": "02_beginner", "label": "Beginner"},
-	{"num": 3, "slug": "amateur", "pack": "03_amateur", "label": "Amateur"},
-	{"num": 4, "slug": "average", "pack": "04_average", "label": "Average"},
-	{"num": 5, "slug": "experienced", "pack": "05_experienced", "label": "Experienced"},
-	{"num": 6, "slug": "skilled", "pack": "06_skilled", "label": "Skilled"},
-	{"num": 7, "slug": "professional", "pack": "07_professional", "label": "Professional"},
-	{"num": 8, "slug": "expert", "pack": "08_expert", "label": "Expert"},
-	{"num": 9, "slug": "extreme", "pack": "09_extreme", "label": "Extreme"},
-	{"num": 10, "slug": "ultimate", "pack": "10_ultimate", "label": "Ultimate"},
-	{"num": 11, "slug": "genius", "pack": "11_genius", "label": "Genius"},
-	{"num": 12, "slug": "impossible", "pack": "12_impossible", "label": "Impossible"},
+	{"num": 1, "slug": "practice", "pack": "01_practice", "label": "Practice", "label_key": "DIFF_PRACTICE"},
+	{"num": 2, "slug": "beginner", "pack": "02_beginner", "label": "Beginner", "label_key": "DIFF_BEGINNER"},
+	{"num": 3, "slug": "amateur", "pack": "03_amateur", "label": "Amateur", "label_key": "DIFF_AMATEUR"},
+	{"num": 4, "slug": "average", "pack": "04_average", "label": "Average", "label_key": "DIFF_AVERAGE"},
+	{"num": 5, "slug": "experienced", "pack": "05_experienced", "label": "Experienced", "label_key": "DIFF_EXPERIENCED"},
+	{"num": 6, "slug": "skilled", "pack": "06_skilled", "label": "Skilled", "label_key": "DIFF_SKILLED"},
+	{"num": 7, "slug": "professional", "pack": "07_professional", "label": "Professional", "label_key": "DIFF_PROFESSIONAL"},
+	{"num": 8, "slug": "expert", "pack": "08_expert", "label": "Expert", "label_key": "DIFF_EXPERT"},
+	{"num": 9, "slug": "extreme", "pack": "09_extreme", "label": "Extreme", "label_key": "DIFF_EXTREME"},
+	{"num": 10, "slug": "ultimate", "pack": "10_ultimate", "label": "Ultimate", "label_key": "DIFF_ULTIMATE"},
+	{"num": 11, "slug": "genius", "pack": "11_genius", "label": "Genius", "label_key": "DIFF_GENIUS"},
+	{"num": 12, "slug": "impossible", "pack": "12_impossible", "label": "Impossible", "label_key": "DIFF_IMPOSSIBLE"},
 ]
+
+
+static func get_difficulty_label(diff: Dictionary) -> String:
+	var key: String = str(diff.get("label_key", ""))
+	if not key.is_empty():
+		return TranslationServer.translate(key)
+	return str(diff.get("label", ""))
 
 
 static func pack_file_path(pack_name: String) -> String:

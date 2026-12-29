@@ -67,15 +67,15 @@ func bind(lv_idx: int, cache_key: String, par: int, best_moves: int, is_active: 
 			var filled: bool = (i + 1) <= stars
 			star_tex.texture = TEX_STAR_FILLED if filled else TEX_STAR_EMPTY
 			star_tex.modulate = COL_GOLD if filled else Color(0.55, 0.59, 0.66, 0.75)
-		_status_label.text = "Best %d" % best_moves
+		_status_label.text = tr("UI_CARD_BEST") % best_moves
 		_status_label.add_theme_color_override("font_color", COL_JADE)
 	else:
 		_stars_row.visible = false
 		_stars_label.visible = true
-		_stars_label.text = "Par %d" % par
+		_stars_label.text = tr("UI_CARD_PAR") % par
 		_stars_label.add_theme_color_override("font_color", COL_MUTED)
 		if is_active:
-			_status_label.text = "In Progress"
+			_status_label.text = tr("UI_CARD_IN_PROGRESS")
 			_status_label.add_theme_color_override("font_color", COL_GOLD)
 		else:
 			_status_label.text = ""

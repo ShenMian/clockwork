@@ -79,6 +79,18 @@ func set_wall_fade_enabled(enabled: bool) -> void:
 	_cfg.set_value("settings", "wall_fade_enabled", enabled)
 
 
+func get_language() -> String:
+	var lang: String = str(_cfg.get_value("settings", "language", "auto"))
+	if lang in ["auto", "en", "zh_CN"]:
+		return lang
+	return "auto"
+
+
+func set_language(lang: String) -> void:
+	if lang in ["auto", "en", "zh_CN"]:
+		_cfg.set_value("settings", "language", lang)
+
+
 func get_orbit_sensitivity() -> float:
 	return float(_cfg.get_value("settings", "orbit_sensitivity", 1.0))
 

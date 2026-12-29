@@ -89,7 +89,7 @@ theme_override_constants/separation = 14
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 1)
 theme_override_font_sizes/font_size = 28
-text = "Perfect!"
+text = "UI_VICTORY_PERFECT"
 horizontal_alignment = 1
 
 [node name="StarsRow" type="HBoxContainer" parent="Center/Card/VBox" unique_id=2085461090]
@@ -138,7 +138,7 @@ theme_override_colors/font_color = Color(0.98, 0.96, 0.9, 1)
 theme_override_styles/normal = SubResource("StyleBoxFlat_primary_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_primary_hover")
-text = "Next Level"
+text = "UI_VICTORY_NEXT"
 
 [node name="ButtonsRow" type="HBoxContainer" parent="Center/Card/VBox" unique_id=1613704423]
 layout_mode = 2
@@ -148,10 +148,10 @@ theme_override_constants/separation = 10
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Replay"
+text = "UI_VICTORY_REPLAY"
 
 [node name="BtnLevels" type="Button" parent="Center/Card/VBox/ButtonsRow" unique_id=986496689]
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Levels"
+text = "UI_VICTORY_LEVELS"
