@@ -33,7 +33,6 @@ var _wall_face_mmis: Array[MultiMeshInstance3D] = []
 var _face_visible: Array[bool] = [true, true, true, true, true, true]
 var _last_cam_pos: Vector3 = Vector3(INF, INF, INF)
 var _core_occluder: Area3D
-var _wall_occluders: Area3D
 var _targets_root: Node3D
 var _entities_root: Node3D
 var _pipes_root: Node3D
@@ -84,12 +83,6 @@ func _ensure_containers() -> void:
 	_core_occluder.collision_mask = 0
 	_core_occluder.monitoring = false
 	add_child(_core_occluder)
-
-	_wall_occluders = Area3D.new()
-	_wall_occluders.name = "WallOccluders"
-	_wall_occluders.collision_mask = 0
-	_wall_occluders.monitoring = false
-	add_child(_wall_occluders)
 
 	_targets_root = Node3D.new()
 	_targets_root.name = "Targets"
@@ -572,7 +565,6 @@ func _build_wall_multimesh() -> void:
 	if _wall_mesh_cache == null:
 		return
 	var n: int = _board.size
-	var all_transforms: Array[Transform3D] = []
 	for f in CubeTopology.FACE_COUNT:
 		var face_transforms: Array[Transform3D] = []
 		for r in n:
@@ -580,7 +572,6 @@ func _build_wall_multimesh() -> void:
 				if _board.get_cell(f, r, c) == BoardState.CELL_WALL:
 					var xf: Transform3D = CubeTransform.cell_transform(f, r, c, n)
 					face_transforms.append(xf)
-					all_transforms.append(xf)
 		var mm: MultiMesh = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = _wall_mesh_cache
@@ -589,15 +580,6 @@ func _build_wall_multimesh() -> void:
 			mm.set_instance_transform(i, face_transforms[i])
 		_wall_face_mmis[f].multimesh = mm
 
-	for child in _wall_occluders.get_children():
-		child.queue_free()
-	var wall_box: BoxShape3D = BoxShape3D.new()
-	wall_box.size = Vector3(0.98, 0.98, 0.98)
-	for xf in all_transforms:
-		var cs: CollisionShape3D = CollisionShape3D.new()
-		cs.shape = wall_box
-		cs.transform = xf
-		_wall_occluders.add_child(cs)
 	if _last_cam_pos.is_finite():
 		update_face_culling(_last_cam_pos)
 
