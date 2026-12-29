@@ -537,6 +537,14 @@ func _compute_pushed_transform(
 	return CubeTransform.cell_transform(p.x, p.y, p.z, n)
 
 
+func _set_cached_elbow_reveal_progress(node: Node, progress: float) -> void:
+	if not node.has_meta("reveal_mats"):
+		return
+	var cached: Array[ShaderMaterial] = node.get_meta("reveal_mats")
+	for sm in cached:
+		sm.set_shader_parameter("progress", progress)
+
+
 func _prepare_elbow_reveal_materials(node: Node) -> Array[ShaderMaterial]:
 	if node.has_meta("reveal_mats"):
 		var cached: Array[ShaderMaterial] = node.get_meta("reveal_mats")
@@ -793,6 +801,7 @@ func _rebuild_all_pipes(skip_pusher_idx: int = -1) -> void:
 					if cf != nxt.x:
 						var elbow: Node3D = _acquire_pooled(_pipe_elbow_pool, _active_elbow_pipes, PIPE_ELBOW_SCENE, _pipes_root)
 						elbow.transform = CubeTransform.edge_elbow_transform(cf, cr, cc, cd, n)
+						_set_cached_elbow_reveal_progress(elbow, 1.0)
 						_set_click_meta(elbow, Vector3i(nxt.x, nxt.y, nxt.z))
 						_pipe_nodes.append(elbow)
 						owned_segs.append(elbow)
