@@ -537,12 +537,6 @@ func play_move_event(event: Dictionary) -> void:
 			var completed_piston: Node3D = _entity_nodes.get(head_idx) as Node3D
 			if _is_piston_node(completed_piston):
 				_spawn_piston_exhaust(completed_piston.transform)
-			if is_expand and is_pusher_obj:
-				var to_v: Vector3i = pushed["to"]
-				var to_idx: int = CubeTopology.cell_index(to_v.x, to_v.y, to_v.z, n)
-				var pushed_piston: Node3D = _entity_nodes.get(to_idx) as Node3D
-				if pushed_piston != completed_piston and _is_piston_node(pushed_piston):
-					_spawn_piston_exhaust(pushed_piston.transform)
 			animation_finished.emit()
 		)
 		return
