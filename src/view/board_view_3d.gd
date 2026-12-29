@@ -22,14 +22,28 @@ const TARGET_SCENE: PackedScene = preload("res://scenes/board/target_zone.tscn")
 const GLOW_AMBER_MAT: Material = preload("res://assets/materials/mat_glow_amber.tres")
 const OUTLINE_MAT: Material = preload("res://assets/materials/outline.tres")
 const ELBOW_REVEAL_SHADER: Shader = preload("res://assets/shaders/elbow_reveal.gdshader")
+const WALL_DITHER_SHADER: Shader = preload("res://assets/shaders/wall_dither.gdshader")
 
 const CORE_FACE_CULL_MARGIN: float = 0.05
+# Side-view fade: walls stay solid when viewed front-on (ndot >= 0.52) or far
+# behind the cube (ndot <= -0.38), and fade smoothly to translucent when viewed
+# from the side / grazing angle so crates, targets, and pistons remain readable.
+const WALL_FADE_FRONT_START: float = 0.52
+const WALL_FADE_FRONT_FULL: float = 0.20
+const WALL_FADE_BACK_FULL: float = -0.15
+const WALL_FADE_BACK_END: float = -0.38
+const WALL_FADE_MIN_ALPHA: float = 0.25
+const WALL_FADE_EPSILON: float = 0.01
 
 @export var animations_enabled: bool = true
 @export var step_duration: float = 0.09
 
 var _core_face_mmis: Array[MultiMeshInstance3D] = []
 var _wall_face_mmis: Array[MultiMeshInstance3D] = []
+var _wall_shadow_mmis: Array[MultiMeshInstance3D] = []
+var _wall_face_alpha: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+var _wall_fade_meshes: Array[Mesh] = []
+var _wall_fade_mats: Array = [] # Array of Array[ShaderMaterial]
 var _face_visible: Array[bool] = [true, true, true, true, true, true]
 var _last_cam_pos: Vector3 = Vector3(INF, INF, INF)
 var _core_occluder: Area3D
@@ -78,6 +92,13 @@ func _ensure_containers() -> void:
 		add_child(wm)
 		_wall_face_mmis.append(wm)
 
+		var ws := MultiMeshInstance3D.new()
+		ws.name = "WallShadow_%d" % f
+		ws.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		ws.visible = false
+		add_child(ws)
+		_wall_shadow_mmis.append(ws)
+
 	_core_occluder = Area3D.new()
 	_core_occluder.name = "CoreOccluder"
 	_core_occluder.collision_mask = 0
@@ -121,6 +142,7 @@ func update_face_culling(cam_pos: Vector3) -> void:
 		return
 	_last_cam_pos = cam_pos
 	var half_extent: float = float(_board.size) * CubeTransform.CELL_SIZE * 0.5
+	var cam_dir: Vector3 = cam_pos.normalized() if cam_pos.length_squared() > 0.0001 else Vector3.ZERO
 	for f in CubeTopology.FACE_COUNT:
 		var normal: Vector3 = CubeTransform.face_normal(f)
 		# Core cells sit flush at n·p <= half_extent, so n·cam_pos <= half_extent
@@ -129,8 +151,91 @@ func update_face_culling(cam_pos: Vector3) -> void:
 		_face_visible[f] = core_vis
 		_core_face_mmis[f].visible = core_vis
 		# Walls protrude 1m past the core silhouette and can peek around edges
-		# from nearly opposite angles, so keep all wall faces visible.
+		# from nearly opposite angles, so keep all wall faces visible and fade
+		# them smoothly when viewed at grazing or back-facing angles.
 		_wall_face_mmis[f].visible = true
+		var ndot: float = normal.dot(cam_dir)
+		var alpha: float = _compute_wall_fade_alpha(ndot)
+		_apply_wall_face_alpha(f, alpha)
+
+
+func _compute_wall_fade_alpha(ndot: float) -> float:
+	if ndot >= WALL_FADE_FRONT_START or ndot <= WALL_FADE_BACK_END:
+		return 1.0
+	if ndot <= WALL_FADE_FRONT_FULL and ndot >= WALL_FADE_BACK_FULL:
+		return WALL_FADE_MIN_ALPHA
+	var t: float
+	if ndot > WALL_FADE_FRONT_FULL:
+		t = (ndot - WALL_FADE_FRONT_FULL) / (WALL_FADE_FRONT_START - WALL_FADE_FRONT_FULL)
+	else:
+		t = (WALL_FADE_BACK_FULL - ndot) / (WALL_FADE_BACK_FULL - WALL_FADE_BACK_END)
+	t = clampf(t, 0.0, 1.0)
+	var smooth_t: float = t * t * (3.0 - 2.0 * t)
+	return lerpf(WALL_FADE_MIN_ALPHA, 1.0, smooth_t)
+
+
+func _ensure_wall_fade_resources() -> void:
+	if not _wall_fade_meshes.is_empty() or _wall_mesh_cache == null:
+		return
+	for f in CubeTopology.FACE_COUNT:
+		var dup_mesh: Mesh = _wall_mesh_cache.duplicate() as Mesh
+		var mats: Array[ShaderMaterial] = []
+		if dup_mesh != null:
+			for s in dup_mesh.get_surface_count():
+				var orig: Material = dup_mesh.surface_get_material(s)
+				var sm := ShaderMaterial.new()
+				sm.shader = WALL_DITHER_SHADER
+				sm.set_shader_parameter("alpha_val", 1.0)
+				if orig is StandardMaterial3D:
+					var std: StandardMaterial3D = orig as StandardMaterial3D
+					sm.set_shader_parameter("albedo_col", std.albedo_color)
+					sm.set_shader_parameter("metallic_val", std.metallic)
+					sm.set_shader_parameter("roughness_val", std.roughness)
+					if std.albedo_texture != null:
+						sm.set_shader_parameter("albedo_tex", std.albedo_texture)
+						sm.set_shader_parameter("has_albedo_tex", true)
+					if std.roughness_texture != null:
+						sm.set_shader_parameter("roughness_tex", std.roughness_texture)
+						sm.set_shader_parameter("has_roughness_tex", true)
+					if std.normal_enabled and std.normal_texture != null:
+						sm.set_shader_parameter("normal_tex", std.normal_texture)
+						sm.set_shader_parameter("has_normal_tex", true)
+						sm.set_shader_parameter("normal_scale_val", std.normal_scale)
+				dup_mesh.surface_set_material(s, sm)
+				mats.append(sm)
+		_wall_fade_meshes.append(dup_mesh)
+		_wall_fade_mats.append(mats)
+
+
+func _apply_wall_face_alpha(face: int, alpha: float) -> void:
+	var mm: MultiMesh = _wall_face_mmis[face].multimesh
+	if mm == null or mm.instance_count <= 0:
+		_wall_face_alpha[face] = alpha
+		return
+	var target_opaque: bool = alpha >= 0.999
+	var was_opaque: bool = _wall_face_alpha[face] >= 0.999
+	if target_opaque:
+		if not was_opaque or mm.mesh != _wall_mesh_cache:
+			mm.mesh = _wall_mesh_cache
+		_wall_face_mmis[face].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_wall_shadow_mmis[face].visible = false
+		_wall_face_alpha[face] = 1.0
+		return
+	if not was_opaque and absf(alpha - _wall_face_alpha[face]) < WALL_FADE_EPSILON:
+		return
+	_ensure_wall_fade_resources()
+	if face >= _wall_fade_meshes.size() or _wall_fade_meshes[face] == null:
+		return
+	if mm.mesh != _wall_fade_meshes[face]:
+		mm.mesh = _wall_fade_meshes[face]
+	_wall_face_mmis[face].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_wall_shadow_mmis[face].visible = true
+	var mats: Array = _wall_fade_mats[face]
+	for m in mats:
+		var sm: ShaderMaterial = m as ShaderMaterial
+		if sm != null:
+			sm.set_shader_parameter("alpha_val", alpha)
+	_wall_face_alpha[face] = alpha
 
 
 func _acquire_pooled(pool: Array[Node3D], active_list: Array[Node3D], scene: PackedScene, parent: Node) -> Node3D:
@@ -579,6 +684,13 @@ func _build_wall_multimesh() -> void:
 		for i in face_transforms.size():
 			mm.set_instance_transform(i, face_transforms[i])
 		_wall_face_mmis[f].multimesh = mm
+		_wall_face_mmis[f].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var smm: MultiMesh = mm.duplicate() as MultiMesh
+		if smm != null:
+			smm.mesh = _wall_mesh_cache
+		_wall_shadow_mmis[f].multimesh = smm
+		_wall_shadow_mmis[f].visible = false
+		_wall_face_alpha[f] = 1.0
 
 	if _last_cam_pos.is_finite():
 		update_face_culling(_last_cam_pos)
