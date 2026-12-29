@@ -144,7 +144,7 @@ func get_camera_world_position() -> Vector3:
 
 
 const MOUSE_ORBIT_SCALE: float = 0.005
-const TOUCH_ORBIT_SCALE: float = 0.002
+const TOUCH_ORBIT_SCALE: float = 0.005
 const PINCH_ZOOM_SCALE: float = 0.02
 
 func _orbit_by_pixels(delta: Vector2, base_scale: float = MOUSE_ORBIT_SCALE) -> void:
