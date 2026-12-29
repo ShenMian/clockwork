@@ -1,0 +1,23 @@
+[package]
+name = "clockwork"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Algorithms and data structures for Clockwork cube puzzles"
+repository = "https://github.com/ShenMian/clockwork"
+publish = false
+
+[lib]
+bench = false
+
+[[bench]]
+name = "solver"
+harness = false
+
+[dependencies]
+rustc-hash = "2"
+thiserror = "2"
+
+[dev-dependencies]
+criterion = "0.8"
+indoc = "2"

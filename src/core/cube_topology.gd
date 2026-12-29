@@ -28,6 +28,14 @@ const DIR_NAMES: Array[String] = ["u", "r", "d", "l"]
 const DIR_DR: Array[int] = [-1, 0, 1, 0]
 const DIR_DC: Array[int] = [0, 1, 0, -1]
 
+static var _native_bridge: AlgorithmBridge = null
+
+
+static func _get_native_bridge() -> AlgorithmBridge:
+	if _native_bridge == null:
+		_native_bridge = AlgorithmBridge.new()
+	return _native_bridge
+
 
 static func face_from_name(name: String) -> int:
 	match name.strip_edges().to_upper():
@@ -72,6 +80,9 @@ static func index_to_coord(idx: int, size: int) -> Vector3i:
 ## The clockwise local-frame rotation applied during the transition is
 ## `posmod(next_dir - dir, 4)`.
 static func step(face: int, row: int, col: int, dir: int, size: int) -> Vector4i:
+	var bridge: AlgorithmBridge = _get_native_bridge()
+	if bridge.available:
+		return bridge.step_topology(face, row, col, dir, size)
 	var nr: int = row + DIR_DR[dir]
 	var nc: int = col + DIR_DC[dir]
 	if nr >= 0 and nr < size and nc >= 0 and nc < size:
@@ -124,12 +135,18 @@ static func step(face: int, row: int, col: int, dir: int, size: int) -> Vector4i
 
 ## Returns the clockwise rotation delta (0, 1, 2, or 3) between two directions.
 static func transition_delta_cw(from_dir: int, to_dir: int) -> int:
+	var bridge: AlgorithmBridge = _get_native_bridge()
+	if bridge.available:
+		return bridge.transition_delta_cw(from_dir, to_dir)
 	return posmod(to_dir - from_dir, 4)
 
 
 ## Encodes a 0-indexed (face, row, col) coordinate into CWL algebraic notation.
 ## Example: size=4 -> "R43", size=10 -> "R10,4".
 static func format_move(face: int, row: int, col: int, size: int) -> String:
+	var bridge: AlgorithmBridge = _get_native_bridge()
+	if bridge.available:
+		return bridge.format_move(face, row, col, size)
 	var fn: String = face_to_name(face)
 	if fn.is_empty():
 		return ""
@@ -141,6 +158,9 @@ static func format_move(face: int, row: int, col: int, size: int) -> String:
 ## Parses CWL algebraic notation ("R43" or "R10,4") into 0-indexed Vector3i(face, row, col).
 ## Returns Vector3i(-1, -1, -1) on invalid input.
 static func parse_move(token: String, size: int) -> Vector3i:
+	var bridge: AlgorithmBridge = _get_native_bridge()
+	if bridge.available:
+		return bridge.parse_move(token, size)
 	var s: String = token.strip_edges()
 	if s.length() < 3:
 		return Vector3i(-1, -1, -1)
@@ -169,6 +189,9 @@ static func parse_move(token: String, size: int) -> Vector3i:
 
 ## Parses a sequence of space-separated algebraic moves.
 static func parse_moves(moves_str: String, size: int) -> Array[Vector3i]:
+	var bridge: AlgorithmBridge = _get_native_bridge()
+	if bridge.available:
+		return bridge.parse_moves(moves_str, size)
 	var result: Array[Vector3i] = []
 	for tok in moves_str.split(" ", false):
 		var t: String = tok.strip_edges()
@@ -182,6 +205,9 @@ static func parse_moves(moves_str: String, size: int) -> Array[Vector3i]:
 
 ## Serializes a list of 0-indexed moves into space-separated algebraic notation.
 static func format_moves(moves: Array[Vector3i], size: int) -> String:
+	var bridge: AlgorithmBridge = _get_native_bridge()
+	if bridge.available:
+		return bridge.format_moves(moves, size)
 	var parts: PackedStringArray = PackedStringArray()
 	parts.resize(moves.size())
 	for i in moves.size():

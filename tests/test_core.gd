@@ -12,7 +12,7 @@ func _init() -> void:
 	_test_topology()
 	_test_cwl_loader()
 	_test_single_object_push_and_pipes()
-	_test_undo_budget_and_stars()
+	_test_undo_and_stars()
 	_test_six_face_loops_and_rotations()
 	_test_save_manager()
 	_test_oracle_if_present()
@@ -172,7 +172,7 @@ r $ _ .
 	_assert(bs.is_solved(), "contract must leave crate on goal")
 
 
-func _test_undo_budget_and_stars() -> void:
+func _test_undo_and_stars() -> void:
 	var cwl: String = """
 format = "cwl/1"
 size = 4
@@ -186,24 +186,23 @@ $ . # #
 \"\"\"
 """
 	var b: BoardState = BoardState.new()
-	b.load_level(CwlLoader.parse_single(cwl), true)
+	b.load_level(CwlLoader.parse_single(cwl))
 	# Make 6 valid moves (toggle extend/contract)
 	for _i in 6:
 		_assert(bool(b.apply_move(CubeTopology.FACE_F, 0, 0).get("ok", false)), "toggle move failed")
 	_assert(b.moves_count == 6, "moves_count should be 6")
-	_assert(b.undo_remaining() == 5, "undo budget should cap at 5")
-
-	for _i in 5:
-		_assert(b.undo(), "undo within budget failed")
-	_assert(b.moves_count == 1, "moves_count should be 1 after 5 undos")
-	_assert(not b.can_undo(), "6th consecutive undo must be blocked by budget")
-	_assert(b.undo_remaining() == 0, "undo_remaining should be 0")
-
-	# Doing 1 new valid move recovers 1 undo slot
-	_assert(bool(b.apply_move(CubeTopology.FACE_F, 0, 0).get("ok", false)), "recovery move failed")
-	_assert(b.undo_remaining() == 1, "1 move should recover 1 undo slot")
-	_assert(b.undo(), "recovered undo should succeed")
+	for _i in 6:
+		_assert(b.undo(), "unlimited undo failed")
+	_assert(b.moves_count == 0, "moves_count should be 0 after 6 undos")
+	_assert(not b.can_undo(), "no undo should be available at start")
 	_assert(b.redo(), "redo should succeed")
+	_assert(b.moves_count == 1, "moves_count should be 1 after redo")
+	_assert(b.redo(), "second redo should succeed")
+	_assert(b.moves_count == 2, "moves_count should be 2 after second redo")
+	for _i in 4:
+		_assert(b.redo(), "remaining redo failed")
+	_assert(b.moves_count == 6, "moves_count should be 6 after all redos")
+	_assert(not b.redo(), "redo should stop at latest move")
 
 	# Star calculation (3D float thresholds: >=0.9 -> 3, >=0.5 -> 2, else 1)
 	_assert(BoardState.compute_stars(9, 10) == 3, "9/10 should be 3 stars")
@@ -296,7 +295,7 @@ func _test_save_manager() -> void:
 	_assert(not sm.record_challenge_clear("pm3d-01-001", 6), "worse clear should not overwrite")
 	_assert(sm.record_challenge_clear("pm3d-01-001", 4), "better clear should overwrite")
 	sm.mark_relax_passed("01_practice", "pm3d-01-002")
-	sm.save_active_session(SaveManager.MODE_CHALLENGE, "pm3d-12-001", "U12 U12", 1)
+	sm.save_active_session(SaveManager.MODE_CHALLENGE, "pm3d-12-001", "U12 U12")
 	_assert(sm.save_to_disk() == OK, "save_to_disk failed")
 
 	var sm2: SaveManager = SaveManager.new(path)
@@ -306,14 +305,14 @@ func _test_save_manager() -> void:
 	_assert(sm2.is_relax_passed("01_practice", "pm3d-01-002"), "relax passed reload mismatch")
 	_assert(not sm2.is_relax_passed("01_practice", "pm3d-01-001"), "challenge/relax isolation failed")
 	var sess: Dictionary = sm2.get_active_session()
-	_assert(str(sess.get("moves", "")) == "U12 U12" and int(sess.get("undo_used", 0)) == 1, "active session mismatch")
+	_assert(str(sess.get("moves", "")) == "U12 U12", "active session mismatch")
 
 	# Replay restoration into BoardState
 	var lv: Dictionary = CwlLoader.load_level_from_pack("res://levels/pm3d_packs/12_impossible.cwl", 1)
 	var b: BoardState = BoardState.new()
 	b.load_level(lv)
-	_assert(b.replay_moves(str(sess["moves"]), int(sess["undo_used"])), "replay_moves failed")
-	_assert(b.moves_count == 2 and b.undo_used == 1, "replayed moves/undo mismatch")
+	_assert(b.replay_moves(str(sess["moves"])), "replay_moves failed")
+	_assert(b.moves_count == 2, "replayed moves mismatch")
 
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -341,7 +340,7 @@ func _test_oracle_if_present() -> void:
 		var idx: int = int(entry["index"]) - 1
 		var lv: Dictionary = pack_levels[idx]
 		var b: BoardState = BoardState.new()
-		_assert(b.load_level(lv, false), "oracle load failed for %s #%d" % [entry["pack"], idx + 1])
+		_assert(b.load_level(lv), "oracle load failed for %s #%d" % [entry["pack"], idx + 1])
 
 		for step_data in entry["steps"]:
 			var head: Array = step_data["head"]

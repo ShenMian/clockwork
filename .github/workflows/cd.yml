@@ -21,7 +21,7 @@ jobs:
   export-linux:
     name: Linux Export
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     container:
       image: barichello/godot-ci:4.8
 
@@ -33,7 +33,18 @@ jobs:
           persist-credentials: false
 
       - name: Install system dependencies
-        run: apt-get update && apt-get install -y zstd
+        run: apt-get update && apt-get install -y build-essential curl zstd
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
+      - name: Build GDExtension
+        run: cargo build --manifest-path rust/Cargo.toml --locked --release -p clockwork-gdextension
 
       - name: Setup Godot
         run: |
@@ -61,7 +72,7 @@ jobs:
   export-windows:
     name: Windows Export
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     container:
       image: barichello/godot-ci:4.8
 
@@ -73,7 +84,23 @@ jobs:
           persist-credentials: false
 
       - name: Install system dependencies
-        run: apt-get update && apt-get install -y p7zip-full
+        run: apt-get update && apt-get install -y build-essential curl g++-mingw-w64-x86-64 p7zip-full
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
+      - name: Build GDExtension
+        run: |
+          cargo build --manifest-path rust/Cargo.toml --locked --release -p clockwork-gdextension --target x86_64-pc-windows-gnu
+          mkdir -p rust/target/release
+          cp rust/target/x86_64-pc-windows-gnu/release/clockwork_gdextension.dll rust/target/release/clockwork_gdextension.dll
 
       - name: Setup Godot
         run: |
@@ -102,10 +129,8 @@ jobs:
 
   export-macos:
     name: macOS Export
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    container:
-      image: barichello/godot-ci:4.8
+    runs-on: macos-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
@@ -114,18 +139,53 @@ jobs:
           lfs: true
           persist-credentials: false
 
-      - name: Setup Godot
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
+      - name: Build universal GDExtension
         run: |
-          mkdir -v -p ~/.local/share/godot/export_templates/
-          mv /root/.local/share/godot/export_templates/4.8.stable ~/.local/share/godot/export_templates/4.8.stable
+          cargo build --manifest-path rust/Cargo.toml --locked --release -p clockwork-gdextension --target aarch64-apple-darwin
+          cargo build --manifest-path rust/Cargo.toml --locked --release -p clockwork-gdextension --target x86_64-apple-darwin
+          mkdir -p rust/target/release
+          lipo -create \
+            rust/target/aarch64-apple-darwin/release/libclockwork_gdextension.dylib \
+            rust/target/x86_64-apple-darwin/release/libclockwork_gdextension.dylib \
+            -output rust/target/release/libclockwork_gdextension.dylib
+          lipo -info rust/target/release/libclockwork_gdextension.dylib
+
+      - name: Install Godot and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$(uname -m)" = "arm64" ]; then
+            GODOT_ZIP="Godot_v4.8-stable_macos.arm64.zip"
+          else
+            GODOT_ZIP="Godot_v4.8-stable_macos.x86_64.zip"
+          fi
+          curl -fL -o godot.zip "https://github.com/godotengine/godot/releases/download/4.8-stable/$GODOT_ZIP"
+          unzip -q godot.zip -d godot
+          curl -fL -o templates.tpz "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
+          unzip -q templates.tpz -d templates
+          cp -R templates/templates/. "$HOME/Library/Application Support/Godot/export_templates/4.8.stable/"
+          GODOT_BIN="$(pwd)/godot/Godot.app/Contents/MacOS/Godot"
+          chmod +x "$GODOT_BIN"
+          echo "$GODOT_BIN" >> "$GITHUB_PATH"
 
       - name: Import resources
         run: godot --headless --import
 
       - name: Export
         run: |
-          mkdir -v -p builds/macos
-          EXPORT_DIR="$(readlink -f builds)"
+          mkdir -p builds/macos
+          EXPORT_DIR="$(pwd)/builds"
           godot --headless --verbose --export-release "macOS" "$EXPORT_DIR/macos/$ARCHIVE_PREFIX-macos-universal.zip"
 
       - name: Upload artifact
@@ -137,7 +197,7 @@ jobs:
   export-android:
     name: Android Export
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     container:
       image: barichello/godot-ci:4.8
 
@@ -149,7 +209,7 @@ jobs:
           persist-credentials: false
 
       - name: Install system dependencies
-        run: apt-get update && apt-get install -y unzip
+        run: apt-get update && apt-get install -y build-essential curl unzip
 
       # Godot 4.8 requires SDK build-tools 36.1.0 and platform android-36; the
       # image only ships build-tools 33.0.2 and platform android-33.
@@ -157,6 +217,27 @@ jobs:
         run: |
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "build-tools;36.1.0" "platforms;android-36"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+          cache-directories: ~/.rustup
+
+      - name: Install cargo-ndk
+        run: command -v cargo-ndk >/dev/null 2>&1 || cargo install cargo-ndk --locked --force
+
+      - name: Build GDExtension
+        env:
+          ANDROID_NDK_HOME: /usr/lib/android-sdk/ndk/25.2.9519653
+        run: |
+          cd rust
+          cargo ndk --target arm64-v8a build --locked --release -p clockwork-gdextension --features godot/experimental-threads
 
       - name: Setup Godot
         run: |
@@ -192,7 +273,7 @@ jobs:
   export-web:
     name: Web Export
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     container:
       image: barichello/godot-ci:4.8
     permissions:
@@ -214,7 +295,37 @@ jobs:
           persist-credentials: false
 
       - name: Install system dependencies
-        run: apt-get update && apt-get install -y p7zip-full python3
+        run: apt-get update && apt-get install -y build-essential curl p7zip-full python3
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-12-28
+          targets: wasm32-unknown-emscripten
+          components: rust-src
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+          cache-directories: ~/.rustup
+
+      - name: Setup Emscripten
+        run: |
+          git clone https://github.com/emscripten-core/emsdk.git /opt/emsdk --depth 1
+          cd /opt/emsdk
+          ./emsdk install 7.0.5
+          ./emsdk activate 7.0.5
+
+      - name: Build GDExtension
+        shell: bash
+        run: |
+          . /opt/emsdk/emsdk_env.sh
+          export EMMAKEN_CFLAGS="-sWASM_EXCEPTIONS=0"
+          # Run from the workspace so rust/.cargo/config.toml is picked up;
+          # --manifest-path would bypass that config and drop the WASM flags.
+          cd rust
+          cargo +nightly-2026-12-28 build --locked -Zbuild-std=std,panic_abort --target wasm32-unknown-emscripten --release -p clockwork-gdextension --features godot/experimental-wasm,godot/lazy-function-tables
 
       - name: Setup Godot
         run: |

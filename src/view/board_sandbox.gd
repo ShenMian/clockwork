@@ -20,7 +20,7 @@ func load_level(path: String, index_1based: int) -> void:
 	if not bool(lv.get("ok", false)):
 		push_error("Failed to load level: %s" % str(lv.get("error", "")))
 		return
-	_board.load_level(lv, true)
+	_board.load_level(lv)
 	_camera_rig.set_board_size(_board.size)
 	_board_view.bind_board(_board)
 

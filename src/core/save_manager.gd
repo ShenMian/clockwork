@@ -185,11 +185,10 @@ func mark_relax_passed(pack_name: String, level_id: String) -> void:
 
 # --- Active Session (Algebraic Replay) ---
 
-func save_active_session(mode: String, level_id: String, moves: String, undo_used: int) -> void:
+func save_active_session(mode: String, level_id: String, moves: String) -> void:
 	_cfg.set_value("active_session", "mode", mode)
 	_cfg.set_value("active_session", "level_id", level_id)
 	_cfg.set_value("active_session", "moves", moves)
-	_cfg.set_value("active_session", "undo_used", undo_used)
 
 
 func has_active_session() -> bool:
@@ -205,7 +204,6 @@ func get_active_session() -> Dictionary:
 		"mode": str(_cfg.get_value("active_session", "mode", MODE_CHALLENGE)),
 		"level_id": str(_cfg.get_value("active_session", "level_id", "")),
 		"moves": str(_cfg.get_value("active_session", "moves", "")),
-		"undo_used": int(_cfg.get_value("active_session", "undo_used", 0)),
 	}
 
 

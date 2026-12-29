@@ -14,6 +14,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  rust:
+    name: Rust Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+
+      - name: Run tests
+        run: |
+          cargo test --locked --workspace --all-features --lib --tests
+          cargo test --locked --workspace --all-features --doc
+
   test:
     name: Import & Headless Tests
     runs-on: ubuntu-latest
@@ -28,6 +59,20 @@ jobs:
           lfs: true
           persist-credentials: false
 
+      - name: Install build dependencies
+        run: apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates curl
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
+      - name: Build GDExtension
+        run: cargo build --locked --release --manifest-path rust/Cargo.toml -p clockwork-gdextension
+
       - name: Import resources
         run: godot --headless --import
 
@@ -36,3 +81,8 @@ jobs:
 
       - name: Run view math tests
         run: godot --headless --path . --script res://tests/test_view_math.gd --quit
+
+      - name: Run algorithm bridge tests
+        env:
+          CLOCKWORK_REQUIRE_GDEXTENSION: "1"
+        run: godot --headless --path . --script res://tests/test_algorithm_bridge.gd --quit

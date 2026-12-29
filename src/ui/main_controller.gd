@@ -700,9 +700,8 @@ func _on_continue_pressed() -> void:
 	_selected_diff = parsed["diff"]
 	_load_level(_selected_diff, int(parsed["index"]), false)
 	var moves_str: String = str(sess.get("moves", ""))
-	var saved_undo: int = int(sess.get("undo_used", 0))
 	if not moves_str.is_empty():
-		_board.replay_moves(moves_str, saved_undo)
+		_board.replay_moves(moves_str)
 		_board_view.rebuild_dynamic()
 		_prev_satisfied_count = _count_satisfied_targets()
 	_show_screen(Screen.GAMEPLAY)
@@ -720,7 +719,7 @@ func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
 	_current_level_index = index_1based
 	_victory_shown = false
 
-	_board.load_level(lv, false)
+	_board.load_level(lv)
 	_camera_rig.set_board_size(_board.size)
 	_board_view.bind_board(_board)
 	_prev_satisfied_count = _count_satisfied_targets()
@@ -874,9 +873,7 @@ func _persist_session() -> void:
 	if _board.is_solved():
 		_save.clear_active_session()
 	else:
-		_save.save_active_session(
-			_current_mode, _board.level_id, _board.get_moves_notation(), _board.undo_used
-		)
+		_save.save_active_session(_current_mode, _board.level_id, _board.get_moves_notation())
 	_save_dirty = true
 	if _save_timer != null:
 		_save_timer.start()

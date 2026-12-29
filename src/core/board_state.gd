@@ -1,6 +1,6 @@
 class_name BoardState
 extends RefCounted
-## Pure GDScript deterministic state machine for 6-face Clockwork cube puzzles.
+## Deterministic state machine for 6-face Clockwork cube puzzles.
 ##
 ## Rules aligned with classic 3D cube pusher mechanics (Pushing Machine 3D):
 ## - Single-object push limit: one extend pushes AT MOST 1 crate or 1 retracted pusher.
@@ -8,7 +8,6 @@ extends RefCounted
 ## - Strict same-direction pipe matching for `is_expanded` and `contract`.
 ## - Retract clears contiguous matching-direction pipes and does NOT pull objects back.
 ## - `L == 0` clicks are ignored (no move increment, no undo push).
-## - Dynamic undo budget: `undo_limit = 5`, each undo uses 1 slot, each new valid move recovers 1.
 
 const CELL_EMPTY: int = CwlLoader.CELL_EMPTY
 const CELL_CRATE: int = CwlLoader.CELL_CRATE
@@ -16,7 +15,7 @@ const CELL_WALL: int = CwlLoader.CELL_WALL
 const CELL_PUSHER_BASE: int = CwlLoader.CELL_PUSHER_BASE
 const CELL_PIPE_BASE: int = CwlLoader.CELL_PIPE_BASE
 
-const UNDO_LIMIT: int = 5
+static var _rules_bridge: AlgorithmBridge = null
 
 var level_id: String = ""
 var title: String = ""
@@ -30,16 +29,33 @@ var cells: PackedByteArray = PackedByteArray()
 var initial_cells: PackedByteArray = PackedByteArray()
 
 var moves_count: int = 0
-var undo_used: int = 0
-var enforce_undo_limit: bool = false
 
 # Algebraic history and snapshot stack (cursor == moves_count)
 var _move_history: Array[Vector3i] = []
 var _snapshots: Array[PackedByteArray] = []
 var _cursor: int = 0
+var _native: Variant = null
+var _use_native: bool = false
 
 
-func load_level(level_data: Dictionary, use_undo_limit: bool = false) -> bool:
+func _init() -> void:
+	if ClassDB.class_exists("ClockworkSession"):
+		_native = ClassDB.instantiate("ClockworkSession")
+		_use_native = _native != null
+
+
+static func _get_rules_bridge() -> AlgorithmBridge:
+	if _rules_bridge == null:
+		_rules_bridge = AlgorithmBridge.new()
+	return _rules_bridge
+
+
+func _sync_native() -> void:
+	cells = _native.cells()
+	moves_count = int(_native.moves_count())
+
+
+func load_level(level_data: Dictionary) -> bool:
 	if not bool(level_data.get("ok", false)):
 		return false
 	level_id = str(level_data.get("id", ""))
@@ -50,15 +66,22 @@ func load_level(level_data: Dictionary, use_undo_limit: bool = false) -> bool:
 	par = int(level_data.get("par", 0))
 	dest = (level_data["dest"] as PackedByteArray).duplicate()
 	initial_cells = (level_data["cells"] as PackedByteArray).duplicate()
-	enforce_undo_limit = use_undo_limit
+	if _use_native:
+		if not bool(_native.load_level(size, initial_cells, dest)):
+			return false
+		_sync_native()
+		return true
 	reset()
 	return true
 
 
 func reset() -> void:
+	if _use_native:
+		_native.reset()
+		_sync_native()
+		return
 	cells = initial_cells.duplicate()
 	moves_count = 0
-	undo_used = 0
 	_move_history.clear()
 	_snapshots.clear()
 	_snapshots.append(cells.duplicate())
@@ -82,6 +105,8 @@ static func is_pipe_value(v: int) -> bool:
 
 
 func is_expanded(face: int, row: int, col: int) -> bool:
+	if _use_native:
+		return bool(_native.is_expanded(face, row, col))
 	var v: int = get_cell(face, row, col)
 	if not is_pusher_value(v):
 		return false
@@ -91,6 +116,8 @@ func is_expanded(face: int, row: int, col: int) -> bool:
 
 
 func is_pushable(face: int, row: int, col: int) -> bool:
+	if _use_native:
+		return bool(_native.is_pushable(face, row, col))
 	var v: int = get_cell(face, row, col)
 	if v == CELL_CRATE:
 		return true
@@ -103,6 +130,8 @@ func is_pushable(face: int, row: int, col: int) -> bool:
 ## Useful for enlarging touch hitboxes on mobile without altering core rules.
 ## Returns Vector3i(face, row, col) or Vector3i(-1, -1, -1) if not found.
 func find_owner_pusher(face: int, row: int, col: int) -> Vector3i:
+	if _use_native:
+		return _native.find_owner_pusher(face, row, col)
 	var v: int = get_cell(face, row, col)
 	if is_pusher_value(v):
 		return Vector3i(face, row, col)
@@ -142,6 +171,10 @@ func find_owner_pusher(face: int, row: int, col: int) -> Vector3i:
 ##   {"ok": true, "type": "expand"|"contract", "head": Vector3i, "length": int,
 ##    "pipes": Array[Vector4i], "pushed": Dictionary (optional), "solved": bool}
 func apply_move(face: int, row: int, col: int, record_history: bool = true) -> Dictionary:
+	if _use_native:
+		var native_event: Dictionary = _native.apply_move(face, row, col, record_history)
+		_sync_native()
+		return native_event
 	var v: int = get_cell(face, row, col)
 	if not is_pusher_value(v):
 		return {"ok": false}
@@ -164,7 +197,6 @@ func apply_move(face: int, row: int, col: int, record_history: bool = true) -> D
 		_snapshots.append(cells.duplicate())
 		_cursor += 1
 		moves_count = _cursor
-		undo_used = maxi(0, undo_used - 1)
 
 	event["solved"] = is_solved()
 	return event
@@ -312,44 +344,48 @@ func _apply_contract(face: int, row: int, col: int) -> Dictionary:
 
 
 func can_undo() -> bool:
-	if _cursor <= 0:
-		return false
-	if enforce_undo_limit and undo_used >= UNDO_LIMIT:
-		return false
-	return true
-
-
-func undo_remaining() -> int:
-	if not enforce_undo_limit:
-		return _cursor
-	return mini(_cursor, maxi(0, UNDO_LIMIT - undo_used))
+	if _use_native:
+		return bool(_native.can_undo())
+	return _cursor > 0
 
 
 func undo() -> bool:
+	if _use_native:
+		var undone: bool = bool(_native.undo())
+		if undone:
+			_sync_native()
+		return undone
 	if not can_undo():
 		return false
 	_cursor -= 1
 	cells = _snapshots[_cursor].duplicate()
 	moves_count = _cursor
-	undo_used += 1
 	return true
 
 
 func can_redo() -> bool:
+	if _use_native:
+		return bool(_native.can_redo())
 	return _cursor < _move_history.size()
 
 
 func redo() -> bool:
+	if _use_native:
+		var redone: bool = bool(_native.redo())
+		if redone:
+			_sync_native()
+		return redone
 	if not can_redo():
 		return false
 	_cursor += 1
 	cells = _snapshots[_cursor].duplicate()
 	moves_count = _cursor
-	undo_used = maxi(0, undo_used - 1)
 	return true
 
 
 func is_solved() -> bool:
+	if _use_native:
+		return bool(_native.is_solved())
 	for i in dest.size():
 		if dest[i] == 1 and cells[i] != CELL_CRATE:
 			return false
@@ -358,6 +394,8 @@ func is_solved() -> bool:
 
 ## Returns current history up to cursor as space-separated CWL algebraic moves.
 func get_moves_notation() -> String:
+	if _use_native:
+		return str(_native.moves_notation())
 	var sub: Array[Vector3i] = []
 	sub.resize(_cursor)
 	for i in _cursor:
@@ -366,20 +404,26 @@ func get_moves_notation() -> String:
 
 
 ## Restores state by replaying algebraic notation from initial state.
-func replay_moves(moves_str: String, saved_undo_used: int = 0) -> bool:
+func replay_moves(moves_str: String) -> bool:
+	if _use_native:
+		var replayed: bool = bool(_native.replay_moves(moves_str))
+		_sync_native()
+		return replayed
 	reset()
 	var parsed: Array[Vector3i] = CubeTopology.parse_moves(moves_str, size)
 	for mv in parsed:
 		var ev: Dictionary = apply_move(mv.x, mv.y, mv.z, true)
 		if not bool(ev.get("ok", false)):
 			return false
-	undo_used = clampi(saved_undo_used, 0, UNDO_LIMIT)
 	return true
 
 
 ## 3D Challenge mode star formula (32-bit float ratio matching original Unity code).
 ## >= 0.9 -> 3 stars ("Perfect!"), >= 0.5 -> 2 stars ("Well done!"), else 1 star ("Good!").
 static func compute_stars(par_moves: int, actual_moves: int) -> int:
+	var bridge: AlgorithmBridge = _get_rules_bridge()
+	if bridge.available:
+		return bridge.compute_stars(par_moves, actual_moves)
 	if actual_moves <= 0 or par_moves <= 0:
 		return 0
 	var ratio: float = float(par_moves) / float(actual_moves)
@@ -399,6 +443,9 @@ static func star_message(stars: int) -> String:
 
 
 static func star_message_key(stars: int) -> String:
+	var bridge: AlgorithmBridge = _get_rules_bridge()
+	if bridge.available:
+		return bridge.star_message_key(stars)
 	match stars:
 		3: return "UI_VICTORY_PERFECT"
 		2: return "UI_VICTORY_WELL_DONE"

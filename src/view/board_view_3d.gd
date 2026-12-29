@@ -76,6 +76,9 @@ var _entity_nodes: Dictionary = {} # cell_idx -> Node3D (crate or pusher)
 var _pipe_nodes: Array[Node3D] = []
 var _pusher_pipes: Dictionary = {} # base_idx -> Array[Node3D]
 var _hovered_pusher_idx: int = -1
+var _active_pusher_indices: Dictionary = {}
+var _active_pushers_available: bool = false
+var _algorithm_bridge: AlgorithmBridge = null
 var _is_animating: bool = false
 var _active_tween: Tween = null
 
@@ -319,6 +322,7 @@ func rebuild_dynamic() -> void:
 
 	_rebuild_all_pipes()
 	_update_target_highlights()
+	_update_active_pushers()
 	_apply_hover_outline(_hovered_pusher_idx, true)
 
 
@@ -609,10 +613,32 @@ func set_hovered_pusher(owner_head: Vector3i) -> void:
 		_apply_hover_outline(_hovered_pusher_idx, true)
 
 
+func _update_active_pushers() -> void:
+	_active_pusher_indices.clear()
+	_active_pushers_available = false
+	if _board == null:
+		return
+	if _algorithm_bridge == null:
+		_algorithm_bridge = AlgorithmBridge.new()
+	if not _algorithm_bridge.available:
+		return
+	var analysis: Dictionary = _algorithm_bridge.active_pushers(
+		_board.size, _board.cells, _board.dest
+	)
+	if not bool(analysis.get("ok", false)):
+		return
+	_active_pushers_available = true
+	for p in analysis.get("active_pushers", []):
+		_active_pusher_indices[CubeTopology.cell_index(p.x, p.y, p.z, _board.size)] = true
+
+
 func _apply_hover_outline(base_idx: int, enabled: bool) -> void:
 	if base_idx < 0:
 		return
-	var mat: Material = OUTLINE_MAT if enabled else null
+	var allow_outline: bool = (
+		not _active_pushers_available or _active_pusher_indices.has(base_idx)
+	)
+	var mat: Material = OUTLINE_MAT if enabled and allow_outline else null
 	var piston_node: Node3D = _entity_nodes.get(base_idx)
 	if piston_node != null and is_instance_valid(piston_node):
 		_set_material_overlay_recursive(piston_node, mat)

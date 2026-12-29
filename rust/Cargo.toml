@@ -1,0 +1,4 @@
+﻿[workspace]
+members = ["crates/clockwork", "crates/clockwork-gdextension"]
+resolver = "3"
+
