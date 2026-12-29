@@ -30,6 +30,7 @@ const PITCH_MAX_RAD: float = deg_to_rad(80.0)
 			_lmb_dragging = false
 			_touches.clear()
 			_prev_pinch_dist = 0.0
+			_last_hover_screen_pos = Vector2(-1.0, -1.0)
 			_update_hover(Vector2(-1.0, -1.0))
 @export var orbit_sensitivity: float = 1.0
 @export var orbit_smoothing: float = 18.0
@@ -59,6 +60,7 @@ var _prev_pinch_dist: float = 0.0
 
 var _click_queue: Array[Vector3i] = []
 var _last_hovered: Vector3i = Vector3i(-1, -1, -1)
+var _last_hover_screen_pos: Vector2 = Vector2(-1.0, -1.0)
 
 
 func _ready() -> void:
@@ -160,6 +162,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.device == InputEvent.DEVICE_ID_EMULATION:
 			return
+		_last_hover_screen_pos = mb.position
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_lmb_down = true
@@ -180,6 +183,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		if mm.device == InputEvent.DEVICE_ID_EMULATION:
 			return
+		_last_hover_screen_pos = mm.position
 		if _lmb_down:
 			if not _lmb_dragging and mm.position.distance_to(_press_pos) >= TAP_MAX_DIST_PX:
 				_lmb_dragging = true
@@ -229,6 +233,21 @@ func _current_pinch_dist() -> float:
 		return 0.0
 	var vals: Array = _touches.values()
 	return (vals[0] as Vector2).distance_to(vals[1] as Vector2)
+
+
+func refresh_hover() -> void:
+	if not interaction_enabled or _lmb_dragging:
+		_update_hover(Vector2(-1.0, -1.0))
+		return
+	var screen_pos: Vector2 = _last_hover_screen_pos
+	if screen_pos.x < 0.0 or screen_pos.y < 0.0:
+		screen_pos = get_viewport().get_mouse_position()
+	var visible_rect: Rect2 = get_viewport().get_visible_rect()
+	if not visible_rect.has_point(screen_pos):
+		_update_hover(Vector2(-1.0, -1.0))
+		return
+	_last_hovered = Vector3i(-1, -1, -1)
+	_update_hover(screen_pos)
 
 
 func _update_hover(screen_pos: Vector2) -> void:

@@ -34,6 +34,7 @@ const AMBIENT_KEYS: Array[String] = ["UI_FOLLOW_QUALITY", "UI_AMBIENT_SKY", "UI_
 var _save_timer: Timer = null
 var _save_dirty: bool = false
 var _web_flush_cb: Variant = null
+var _hover_refresh_pending: bool = false
 
 @onready var _camera_rig: OrbitCameraRig = $World/OrbitCameraRig
 @onready var _board_view: BoardView3D = $World/BoardView3D
@@ -757,6 +758,20 @@ func _on_animation_finished() -> void:
 	var queued: Vector3i = _camera_rig.pop_queued_click()
 	if queued.x >= 0:
 		_try_activate(queued.x, queued.y, queued.z)
+		if _board_view.is_animating():
+			return
+	_schedule_hover_refresh()
+
+
+func _schedule_hover_refresh() -> void:
+	if _hover_refresh_pending:
+		return
+	_hover_refresh_pending = true
+	await get_tree().physics_frame
+	_hover_refresh_pending = false
+	if not is_inside_tree() or _board_view.is_animating():
+		return
+	_camera_rig.refresh_hover()
 
 
 func _try_activate(face: int, row: int, col: int) -> void:
