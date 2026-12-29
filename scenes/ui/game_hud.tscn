@@ -141,15 +141,15 @@ layout_mode = 2
 theme_override_constants/separation = 4
 alignment = 1
 
-[node name="BtnPrev" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=2073470090]
+[node name="BtnReset" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=523209781]
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
-tooltip_text = "UI_HUD_PREV"
+tooltip_text = "UI_HUD_RESET"
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
-icon = ExtResource("3_prev")
+icon = ExtResource("6_reset")
 icon_alignment = 1
 expand_icon = true
 
@@ -183,23 +183,23 @@ icon = ExtResource("5_redo")
 icon_alignment = 1
 expand_icon = true
 
-[node name="BtnReset" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=523209781]
-custom_minimum_size = Vector2(40, 40)
-layout_mode = 2
-tooltip_text = "UI_HUD_RESET"
-theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
-theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
-icon = ExtResource("6_reset")
-icon_alignment = 1
-expand_icon = true
-
 [node name="SepRight" type="VSeparator" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=1890926239]
 custom_minimum_size = Vector2(1, 20)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
+
+[node name="BtnPrev" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=2073470090]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "UI_HUD_PREV"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+icon = ExtResource("3_prev")
+icon_alignment = 1
+expand_icon = true
 
 [node name="BtnNext" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=446787912]
 custom_minimum_size = Vector2(40, 40)
