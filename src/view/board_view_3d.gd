@@ -17,6 +17,7 @@ const PIPE_ELBOW_SCENE: PackedScene = preload("res://scenes/board/pipe_elbow.tsc
 
 const CRATE_SCENE: PackedScene = preload("res://scenes/board/crate.tscn")
 const CRATE_DUST_SCENE: PackedScene = preload("res://scenes/vfx/crate_dust.tscn")
+const PISTON_EXHAUST_SCENE: PackedScene = preload("res://scenes/vfx/piston_exhaust.tscn")
 const PISTON_SCENE: PackedScene = preload("res://scenes/board/piston.tscn")
 const TARGET_SCENE: PackedScene = preload("res://scenes/board/target_zone.tscn")
 
@@ -533,6 +534,15 @@ func play_move_event(event: Dictionary) -> void:
 			if is_crate_obj:
 				var to_v: Vector3i = pushed["to"]
 				_spawn_crate_dust(CubeTransform.cell_transform(to_v.x, to_v.y, to_v.z, n))
+			var completed_piston: Node3D = _entity_nodes.get(head_idx) as Node3D
+			if _is_piston_node(completed_piston):
+				_spawn_piston_exhaust(completed_piston.transform)
+			if is_expand and is_pusher_obj:
+				var to_v: Vector3i = pushed["to"]
+				var to_idx: int = CubeTopology.cell_index(to_v.x, to_v.y, to_v.z, n)
+				var pushed_piston: Node3D = _entity_nodes.get(to_idx) as Node3D
+				if pushed_piston != completed_piston and _is_piston_node(pushed_piston):
+					_spawn_piston_exhaust(pushed_piston.transform)
 			animation_finished.emit()
 		)
 		return
@@ -546,6 +556,25 @@ func _spawn_crate_dust(crate_xf: Transform3D) -> void:
 	if fx == null:
 		return
 	fx.transform = crate_xf
+	_vfx_root.add_child(fx)
+	var particles: CPUParticles3D = fx.get_node_or_null("Particles") as CPUParticles3D
+	if particles == null:
+		fx.queue_free()
+		return
+	particles.one_shot = true
+	particles.finished.connect(fx.queue_free)
+	particles.emitting = true
+
+
+func _is_piston_node(node: Node3D) -> bool:
+	return node != null and is_instance_valid(node) and node.get_node_or_null("HeadPivot") != null
+
+
+func _spawn_piston_exhaust(piston_xf: Transform3D) -> void:
+	var fx: Node3D = PISTON_EXHAUST_SCENE.instantiate() as Node3D
+	if fx == null:
+		return
+	fx.transform = piston_xf
 	_vfx_root.add_child(fx)
 	var particles: CPUParticles3D = fx.get_node_or_null("Particles") as CPUParticles3D
 	if particles == null:
