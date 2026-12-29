@@ -30,8 +30,10 @@ builds, run Cargo from inside `rust/` (do not pass `--manifest-path`) so
 - `parse_move(token, size)`, `parse_moves(text, size)`
 - `format_move(face, row, col, size)`, `format_moves(moves, size)`
 - `compute_stars(par_moves, actual_moves)`, `star_message_key(stars)`
-- `analyze_state(size, cells, dest)`
-- `active_pushers(size, cells, dest)`
+- `dead_cells(size, cells, dest)` computes level-scoped dead cells once per level
+- `dead_crates(size, cells, dest, dead_cells)` derives state-scoped dead crates
+  from cached `dead_cells`
+- `active_pushers(size, cells, dest)` computes state-scoped movable pushers
 - `solve_from_state(size, cells, dest, options)`
 - `crate_waypoints(size, cells, dest, crate_cell, options)`
 - `start_solve(size, cells, dest, options)`

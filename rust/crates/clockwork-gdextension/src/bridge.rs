@@ -261,44 +261,58 @@ impl Drop for ClockworkBridge {
 #[godot_api]
 impl ClockworkBridge {
     #[func]
-    fn analyze_state(
+    fn dead_cells(
         &self,
         size: i32,
         cells: PackedByteArray,
         dest: PackedByteArray,
     ) -> VarDictionary {
-        let (level, state) = match make_level_and_state(size, &cells, &dest) {
+        let (level, _) = match make_level_and_state(size, &cells, &dest) {
             Ok(pair) => pair,
             Err(error) => return error_result(&error),
         };
-        let dead_flags = analysis::dead_cells(&level);
-        let topology = state.topology();
-        let dead_crates: Vec<Move> = state
-            .cells()
-            .iter()
-            .zip(&dead_flags)
-            .enumerate()
-            .filter(|&(_, (&value, &dead))| value == CELL_CRATE && dead)
-            .map(|(index, _)| {
-                let (face, row, col) = topology.coord(index);
-                Move::new(face, row, col)
-            })
-            .collect();
-        let dead_cells: PackedByteArray = dead_flags
+        let dead_cells: PackedByteArray = analysis::dead_cells(&level)
             .into_iter()
             .map(u8::from)
             .collect::<Vec<u8>>()
             .into();
         let mut result = VarDictionary::new();
         set_value(&mut result, "ok", true);
-        set_value(
-            &mut result,
-            "active_pushers",
-            moves_array(&analysis::active_pushers(&state)),
-        );
-        set_value(&mut result, "dead_crates", moves_array(&dead_crates));
         set_value(&mut result, "dead_cells", dead_cells);
-        set_value(&mut result, "solved", state.is_solved());
+        result
+    }
+
+    #[func]
+    fn dead_crates(
+        &self,
+        size: i32,
+        cells: PackedByteArray,
+        dest: PackedByteArray,
+        dead_cells: PackedByteArray,
+    ) -> VarDictionary {
+        let (_, state) = match make_level_and_state(size, &cells, &dest) {
+            Ok(pair) => pair,
+            Err(error) => return error_result(&error),
+        };
+        let dead_flags = dead_cells.to_vec();
+        if dead_flags.len() != state.cells().len() {
+            return error_result("invalid_dead_cells");
+        }
+        let topology = state.topology();
+        let dead_crates: Vec<Move> = state
+            .cells()
+            .iter()
+            .zip(&dead_flags)
+            .enumerate()
+            .filter(|&(_, (&value, &dead))| value == CELL_CRATE && dead != 0)
+            .map(|(index, _)| {
+                let (face, row, col) = topology.coord(index);
+                Move::new(face, row, col)
+            })
+            .collect();
+        let mut result = VarDictionary::new();
+        set_value(&mut result, "ok", true);
+        set_value(&mut result, "dead_crates", moves_array(&dead_crates));
         result
     }
 

@@ -179,18 +179,46 @@ r $ _ .
 func _test_analyze_and_solve(bridge: AlgorithmBridge) -> void:
 	var data := _load_state()
 	var board: BoardState = data["board"]
-	var analysis: Dictionary = bridge.analyze_state(board.size, board.cells, board.dest)
-	_assert(bool(analysis.get("ok", false)), "analyze_state should succeed: %s" % str(analysis))
-	_assert(int(analysis.get("dead_cells", PackedByteArray()).size()) == 96, "dead_cells size should be 96")
+	var level_analysis: Dictionary = bridge.dead_cells(
+		board.size, board.initial_cells, board.dest
+	)
 	_assert(
-		analysis.get("active_pushers", []) == [Vector3i(2, 0, 0), Vector3i(2, 1, 0)],
-		"active pushers should match expected practice #1 values"
+		bool(level_analysis.get("ok", false)),
+		"dead_cells should succeed: %s" % str(level_analysis)
+	)
+	_assert(
+		int(level_analysis.get("dead_cells", PackedByteArray()).size()) == 96,
+		"dead_cells size should be 96"
+	)
+	_assert(
+		not level_analysis.has("active_pushers") and not level_analysis.has("dead_crates"),
+		"dead_cells should only contain level-scoped data"
+	)
+	var dead_cells: PackedByteArray = level_analysis.get("dead_cells", PackedByteArray())
+	var crate_analysis: Dictionary = bridge.dead_crates(
+		board.size, board.cells, board.dest, dead_cells
+	)
+	_assert(
+		bool(crate_analysis.get("ok", false)),
+		"dead_crates should succeed: %s" % str(crate_analysis)
+	)
+	_assert(crate_analysis.get("dead_crates", []) is Array, "dead_crates should be an array")
+	_assert(
+		not crate_analysis.has("dead_cells") and not crate_analysis.has("active_pushers"),
+		"dead_crates should only contain state-scoped dead crates"
+	)
+	var bad_state: Dictionary = bridge.dead_crates(
+		board.size, board.cells, board.dest, PackedByteArray()
+	)
+	_assert(
+		not bool(bad_state.get("ok", true)) and str(bad_state.get("error", "")) == "invalid_dead_cells",
+		"dead_crates should reject missing dead_cells"
 	)
 	var active: Dictionary = bridge.active_pushers(board.size, board.cells, board.dest)
 	_assert(bool(active.get("ok", false)), "active_pushers should succeed: %s" % str(active))
 	_assert(
 		active.get("active_pushers", []) == [Vector3i(2, 0, 0), Vector3i(2, 1, 0)],
-		"active_pushers endpoint should match analyze_state"
+		"active pushers should match expected practice #1 values"
 	)
 
 	var solved: Dictionary = bridge.solve_from_state(board.size, board.cells, board.dest, {})

@@ -12,10 +12,18 @@ func _init() -> void:
 		available = _bridge != null
 
 
-func analyze_state(size: int, cells: PackedByteArray, dest: PackedByteArray) -> Dictionary:
+func dead_cells(size: int, cells: PackedByteArray, dest: PackedByteArray) -> Dictionary:
 	if not available:
 		return {"ok": false, "error": "extension_unavailable"}
-	return _bridge.analyze_state(size, cells, dest)
+	return _bridge.dead_cells(size, cells, dest)
+
+
+func dead_crates(
+	size: int, cells: PackedByteArray, dest: PackedByteArray, dead_cells: PackedByteArray
+) -> Dictionary:
+	if not available:
+		return {"ok": false, "error": "extension_unavailable"}
+	return _bridge.dead_crates(size, cells, dest, dead_cells)
 
 
 func active_pushers(size: int, cells: PackedByteArray, dest: PackedByteArray) -> Dictionary:
