@@ -1,12 +1,11 @@
 class_name LevelThumbnailRenderer
 extends Node
 ## Shared offscreen 3D thumbnail renderer for Levels browser cards.
-## Uses a single SubViewport with own_world_3d, pooled meshes, an LRU ImageTexture cache,
-## and a 1-per-frame time-sliced render queue so scrolling stays smooth.
+## Uses a single stage World3D and a pool of SubViewports (ViewportTexture) with
+## UPDATE_ONCE and LRU recycling — completely eliminating GPU->CPU get_image() readbacks.
 
 signal thumbnail_ready(key: String, texture: Texture2D)
 
-const MAX_CACHE: int = 200
 const BOARD_SIZE: int = 4
 const CAMERA_DIST: float = 10.6
 
@@ -17,7 +16,7 @@ const PISTON_SCENE: PackedScene = preload("res://scenes/board/piston.tscn")
 const TARGET_SCENE: PackedScene = preload("res://scenes/board/target_zone.tscn")
 const GLOW_AMBER_MAT: Material = preload("res://assets/materials/mat_glow_amber.tres")
 
-@onready var _viewport: SubViewport = $Viewport
+@onready var _stage_vp: SubViewport = $Viewport
 @onready var _camera_rig: Node3D = $Viewport/CameraRig
 @onready var _camera: Camera3D = $Viewport/CameraRig/Camera3D
 @onready var _board_root: Node3D = $Viewport/BoardRoot
@@ -28,12 +27,20 @@ var _crate_pool: Array[Node3D] = []
 var _piston_pool: Array[Node3D] = []
 var _target_pool: Array[Node3D] = []
 
-var _cache: Dictionary = {}        # key -> ImageTexture
+var _thumb_size: int = 160
+var _max_pool_size: int = 36
+var _throttle_frames: int = 1
+var _frame_skip_counter: int = 0
+
+var _slot_vps: Array[SubViewport] = []
+var _slot_free: Array[SubViewport] = []
+var _cache: Dictionary = {}        # key -> SubViewport
 var _lru_order: Array[String] = [] # oldest at 0, newest at end
 
 var _queue: Array[Dictionary] = [] # [{"key": String, "grid": String}]
 var _queued_keys: Dictionary = {}  # key -> true
 var _pending_key: String = ""
+var _pending_slot: SubViewport = null
 var _waiting_frame: bool = false
 
 
@@ -42,12 +49,23 @@ func _ready() -> void:
 	set_process(false)
 
 
+func apply_quality_tier(tier: int) -> void:
+	var new_size: int = QualityManager.get_thumbnail_size(tier)
+	var new_pool: int = QualityManager.get_thumbnail_pool_size(tier)
+	_throttle_frames = QualityManager.get_thumbnail_throttle_frames(tier)
+	if new_size != _thumb_size:
+		_thumb_size = new_size
+		for vp in _slot_vps:
+			vp.size = Vector2i(_thumb_size, _thumb_size)
+	_max_pool_size = new_pool
+
+
 func _ensure_stage() -> void:
 	if _initialized:
 		return
 	_initialized = true
-	if _viewport == null:
-		_viewport = $Viewport
+	if _stage_vp == null:
+		_stage_vp = $Viewport
 		_camera_rig = $Viewport/CameraRig
 		_camera = $Viewport/CameraRig/Camera3D
 		_board_root = $Viewport/BoardRoot
@@ -60,7 +78,46 @@ func _ensure_stage() -> void:
 
 	_build_static_core_and_back_walls()
 	_build_front_walls_multimesh()
-	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# Stage viewport only hosts the shared World3D and lights; never renders directly.
+	_stage_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+func _acquire_slot() -> SubViewport:
+	if not _slot_free.is_empty():
+		var reused: SubViewport = _slot_free.pop_back()
+		reused.size = Vector2i(_thumb_size, _thumb_size)
+		return reused
+
+	if _slot_vps.size() < _max_pool_size:
+		var slot := SubViewport.new()
+		slot.own_world_3d = false
+		slot.world_3d = _stage_vp.find_world_3d()
+		slot.transparent_bg = true
+		slot.msaa_3d = Viewport.MSAA_DISABLED
+		slot.size = Vector2i(_thumb_size, _thumb_size)
+		slot.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		slot.gui_disable_input = true
+
+		var cam := Camera3D.new()
+		cam.fov = _camera.fov
+		cam.transform = _camera_rig.transform * _camera.transform
+		cam.current = true
+		slot.add_child(cam)
+
+		add_child(slot)
+		_slot_vps.append(slot)
+		return slot
+
+	# Pool full: evict oldest LRU entry and reuse its SubViewport.
+	if not _lru_order.is_empty():
+		var evict_key: String = _lru_order.pop_front()
+		var evicted_vp: SubViewport = _cache.get(evict_key)
+		_cache.erase(evict_key)
+		if evicted_vp != null:
+			evicted_vp.size = Vector2i(_thumb_size, _thumb_size)
+			return evicted_vp
+
+	return _slot_vps[0]
 
 
 func get_cached(key: String) -> Texture2D:
@@ -70,18 +127,16 @@ func get_cached(key: String) -> Texture2D:
 	if idx >= 0 and idx != _lru_order.size() - 1:
 		_lru_order.remove_at(idx)
 		_lru_order.append(key)
-	return _cache[key]
+	var vp: SubViewport = _cache[key]
+	return vp.get_texture() if vp != null else null
 
 
-func _put_cache(key: String, tex: ImageTexture) -> void:
+func _put_cache(key: String, vp: SubViewport) -> void:
 	var existing_idx: int = _lru_order.find(key)
 	if existing_idx >= 0:
 		_lru_order.remove_at(existing_idx)
 	_lru_order.append(key)
-	_cache[key] = tex
-	while _lru_order.size() > MAX_CACHE:
-		var evict: String = _lru_order.pop_front()
-		_cache.erase(evict)
+	_cache[key] = vp
 
 
 func request(key: String, grid_48: String) -> void:
@@ -112,37 +167,44 @@ func prune_requests(visible_keys: Dictionary) -> void:
 func cancel_all() -> void:
 	_queue.clear()
 	_queued_keys.clear()
+	if _pending_slot != null:
+		_pending_slot.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if not _slot_free.has(_pending_slot):
+			_slot_free.append(_pending_slot)
 	_pending_key = ""
+	_pending_slot = null
 	_waiting_frame = false
-	if _viewport != null:
-		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_frame_skip_counter = 0
 	set_process(false)
 
 
 func _process(_delta: float) -> void:
 	if _waiting_frame:
 		_waiting_frame = false
-		if DisplayServer.get_name() != "headless":
-			var tex_vp: ViewportTexture = _viewport.get_texture()
-			if tex_vp != null:
-				var img: Image = tex_vp.get_image()
-				if img != null and not img.is_empty():
-					var itex: ImageTexture = ImageTexture.create_from_image(img)
-					_put_cache(_pending_key, itex)
-					thumbnail_ready.emit(_pending_key, itex)
+		if _pending_slot != null and not _pending_key.is_empty():
+			_pending_slot.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			_put_cache(_pending_key, _pending_slot)
+			thumbnail_ready.emit(_pending_key, _pending_slot.get_texture())
 		_pending_key = ""
+		_pending_slot = null
 
 	if _queue.is_empty():
-		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		set_process(false)
 		return
+
+	if _throttle_frames > 1:
+		_frame_skip_counter = (_frame_skip_counter + 1) % _throttle_frames
+		if _frame_skip_counter != 0:
+			return
 
 	var item: Dictionary = _queue.pop_front()
 	var key: String = item["key"]
 	_queued_keys.erase(key)
+	var slot: SubViewport = _acquire_slot()
 	_pending_key = key
+	_pending_slot = slot
 	apply_grid_to_stage(item["grid"])
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	slot.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_waiting_frame = true
 
 

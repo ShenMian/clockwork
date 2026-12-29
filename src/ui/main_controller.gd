@@ -22,6 +22,18 @@ var _diff_normal_style: StyleBoxFlat = null
 var _diff_hover_style: StyleBoxFlat = null
 var _diff_active_style: StyleBoxFlat = null
 
+const SAVE_DEBOUNCE_SEC: float = 1.5
+const QUALITY_VALUES: Array[String] = ["auto", "low", "medium", "high"]
+const QUALITY_LABELS: Array[String] = ["Auto", "Low", "Medium", "High"]
+const SHADOWS_VALUES: Array[String] = ["auto", "on", "off"]
+const SHADOWS_LABELS: Array[String] = ["Follow Quality", "On", "Off"]
+const AMBIENT_VALUES: Array[String] = ["auto", "sky", "color"]
+const AMBIENT_LABELS: Array[String] = ["Follow Quality", "Standard (Sky)", "Simplified (Color)"]
+
+var _save_timer: Timer = null
+var _save_dirty: bool = false
+var _web_flush_cb: Variant = null
+
 @onready var _camera_rig: OrbitCameraRig = $World/OrbitCameraRig
 @onready var _board_view: BoardView3D = $World/BoardView3D
 @onready var _sfx: SfxPlayer = $SfxPlayer
@@ -38,6 +50,7 @@ var _diff_active_style: StyleBoxFlat = null
 
 
 func _ready() -> void:
+	_setup_save_debounce()
 	_apply_settings()
 	_connect_world()
 	_connect_ui()
@@ -55,9 +68,36 @@ func _ready() -> void:
 	_show_screen(Screen.MAIN_MENU)
 
 
+func _setup_save_debounce() -> void:
+	_save_timer = Timer.new()
+	_save_timer.one_shot = true
+	_save_timer.wait_time = SAVE_DEBOUNCE_SEC
+	_save_timer.timeout.connect(_flush_save)
+	add_child(_save_timer)
+
+	if OS.has_feature("web") and ClassDB.class_exists("JavaScriptBridge"):
+		_web_flush_cb = JavaScriptBridge.create_callback(func(_args: Array) -> void:
+			_flush_save()
+		)
+		var win: JavaScriptObject = JavaScriptBridge.get_interface("window")
+		var doc: JavaScriptObject = JavaScriptBridge.get_interface("document")
+		if win != null:
+			win.addEventListener("pagehide", _web_flush_cb)
+		if doc != null:
+			doc.addEventListener("visibilitychange", _web_flush_cb)
+
+
+func _flush_save() -> void:
+	if _save_timer != null:
+		_save_timer.stop()
+	if _save_dirty:
+		_save_dirty = false
+		_save.save_to_disk()
+
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		_persist_session()
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_flush_save()
 
 
 func _apply_settings() -> void:
@@ -66,8 +106,13 @@ func _apply_settings() -> void:
 	_board_view.animations_enabled = _save.get_animations_enabled()
 	_camera_rig.orbit_sensitivity = _save.get_orbit_sensitivity()
 	var env_node: WorldEnvironment = get_node_or_null("World/WorldEnvironment") as WorldEnvironment
-	if env_node != null and env_node.environment != null:
-		env_node.environment.ssao_enabled = _save.get_ssao_enabled()
+	var key_light: DirectionalLight3D = get_node_or_null("World/OrbitCameraRig/KeyLight") as DirectionalLight3D
+	var env_res: Environment = env_node.environment if env_node != null else null
+	QualityManager.apply_to_scene(_save, env_res, key_light, get_viewport())
+	if _thumb_renderer != null:
+		_thumb_renderer.apply_quality_tier(QualityManager.get_effective_tier(_save))
+	if OS.has_feature("android") or OS.has_feature("web"):
+		Engine.max_fps = 60
 
 
 func _apply_responsive_layout() -> void:
@@ -254,7 +299,9 @@ func _layout_overlays(vp_size: Vector2) -> void:
 func _connect_world() -> void:
 	_camera_rig.cell_clicked.connect(_on_cell_clicked)
 	_camera_rig.cell_hovered.connect(_on_cell_hovered)
+	_camera_rig.camera_moved.connect(_board_view.update_face_culling)
 	_board_view.animation_finished.connect(_on_animation_finished)
+	_board_view.update_face_culling(_camera_rig.get_camera_world_position())
 
 
 func _on_cell_hovered(face: int, row: int, col: int) -> void:
@@ -335,8 +382,24 @@ func _connect_ui() -> void:
 	var sens_slider: HSlider = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/SensSlider")
 	var sens_label: Label = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/Header/SensValue")
 	var sound_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Audio/VBox/SoundRow/SoundToggle")
+	var quality_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/QualityRow/QualityOption")
+	var shadows_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/ShadowsRow/ShadowsOption")
+	var ambient_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/AmbientRow/AmbientOption")
+	var ssao_row: Control = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/SsaoRow")
+	var ssao_sep: Control = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/SsaoSep")
 	var ssao_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/SsaoRow/SsaoToggle")
 	var fs_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/FullscreenRow/FullscreenToggle")
+
+	for lbl in QUALITY_LABELS:
+		quality_opt.add_item(lbl)
+	for lbl in SHADOWS_LABELS:
+		shadows_opt.add_item(lbl)
+	for lbl in AMBIENT_LABELS:
+		ambient_opt.add_item(lbl)
+
+	var show_ssao: bool = QualityManager.is_forward_plus()
+	ssao_row.visible = show_ssao
+	ssao_sep.visible = show_ssao
 
 	sound_toggle.toggled.connect(func(on: bool) -> void:
 		_save.set_sound_enabled(on)
@@ -352,6 +415,21 @@ func _connect_ui() -> void:
 		_save.set_orbit_sensitivity(v)
 		_camera_rig.orbit_sensitivity = v
 		sens_label.text = "%d%%" % int(round(v * 100.0))
+	)
+	quality_opt.item_selected.connect(func(idx: int) -> void:
+		_save.set_quality_tier(QUALITY_VALUES[idx])
+		_apply_settings()
+		_sfx.play_ui_click()
+	)
+	shadows_opt.item_selected.connect(func(idx: int) -> void:
+		_save.set_shadows_mode(SHADOWS_VALUES[idx])
+		_apply_settings()
+		_sfx.play_ui_click()
+	)
+	ambient_opt.item_selected.connect(func(idx: int) -> void:
+		_save.set_ambient_mode(AMBIENT_VALUES[idx])
+		_apply_settings()
+		_sfx.play_ui_click()
 	)
 	ssao_toggle.toggled.connect(func(on: bool) -> void:
 		_save.set_ssao_enabled(on)
@@ -369,12 +447,18 @@ func _connect_ui() -> void:
 		_save.set_sound_enabled(true)
 		_save.set_animations_enabled(true)
 		_save.set_orbit_sensitivity(1.0)
+		_save.set_quality_tier("auto")
+		_save.set_shadows_mode("auto")
+		_save.set_ambient_mode("auto")
 		_save.set_ssao_enabled(true)
 		_apply_settings()
 		_sync_settings_ui()
 	)
 	_settings_overlay.get_node("Center/Card/VBox/Footer/BtnClose").pressed.connect(func() -> void:
 		_sfx.play_ui_back()
+		_save_dirty = false
+		if _save_timer != null:
+			_save_timer.stop()
 		_save.save_to_disk()
 		_settings_overlay.visible = false
 		_sync_camera_interaction()
@@ -386,12 +470,18 @@ func _sync_settings_ui() -> void:
 	var sens_slider: HSlider = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/SensSlider")
 	var sens_label: Label = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/Header/SensValue")
 	var sound_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Audio/VBox/SoundRow/SoundToggle")
+	var quality_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/QualityRow/QualityOption")
+	var shadows_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/ShadowsRow/ShadowsOption")
+	var ambient_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/AmbientRow/AmbientOption")
 	var ssao_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/SsaoRow/SsaoToggle")
 	var fs_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/FullscreenRow/FullscreenToggle")
 	sound_toggle.set_pressed_no_signal(_save.get_sound_enabled())
 	anim_toggle.set_pressed_no_signal(_save.get_animations_enabled())
 	sens_slider.set_value_no_signal(_save.get_orbit_sensitivity())
 	sens_label.text = "%d%%" % int(round(_save.get_orbit_sensitivity() * 100.0))
+	quality_opt.select(maxi(0, QUALITY_VALUES.find(_save.get_quality_tier())))
+	shadows_opt.select(maxi(0, SHADOWS_VALUES.find(_save.get_shadows_mode())))
+	ambient_opt.select(maxi(0, AMBIENT_VALUES.find(_save.get_ambient_mode())))
 	ssao_toggle.set_pressed_no_signal(_save.get_ssao_enabled())
 	fs_toggle.set_pressed_no_signal(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN)
 
@@ -430,6 +520,9 @@ func _show_screen(scr: Screen) -> void:
 	_game_hud.visible = (scr == Screen.GAMEPLAY)
 	_victory_overlay.visible = false
 	_settings_overlay.visible = false
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		vp.disable_3d = (scr == Screen.LEVEL_SELECT)
 	_sync_camera_interaction()
 	if scr != Screen.LEVEL_SELECT and _thumb_renderer != null:
 		_thumb_renderer.cancel_all()
@@ -709,7 +802,11 @@ func _persist_session() -> void:
 		_save.save_active_session(
 			_current_mode, _board.level_id, _board.get_moves_notation(), _board.undo_used
 		)
-	_save.save_to_disk()
+	_save_dirty = true
+	if _save_timer != null:
+		_save_timer.start()
+	else:
+		_flush_save()
 
 
 func _update_hud() -> void:

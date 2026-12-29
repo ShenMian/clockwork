@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 DebugMenu="*res://addons/debug_menu/debug_menu.tscn"
+QualityManager="*res://src/core/quality_manager.gd"
 
 [display]
 
@@ -114,3 +115,11 @@ joypads/ignore_joypad_on_unfocused_application=true
 rendering_device/driver.windows="d3d12"
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/multi_bounce_occlusion/enabled=true
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=1024
+lights_and_shadows/directional_shadow/size.web=1024
+scaling_3d/scale.mobile=0.75
+scaling_3d/scale.web=0.75
+scaling_3d/mode.mobile=1
+mesh_lod/lod_change/threshold_pixels.mobile=2.0
+mesh_lod/lod_change/threshold_pixels.web=2.0

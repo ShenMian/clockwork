@@ -87,6 +87,33 @@ func set_ssao_enabled(enabled: bool) -> void:
 	_cfg.set_value("settings", "ssao_enabled", enabled)
 
 
+func get_quality_tier() -> String:
+	return str(_cfg.get_value("settings", "quality_tier", "auto"))
+
+
+func set_quality_tier(tier: String) -> void:
+	if tier in ["auto", "low", "medium", "high"]:
+		_cfg.set_value("settings", "quality_tier", tier)
+
+
+func get_shadows_mode() -> String:
+	return str(_cfg.get_value("settings", "shadows_mode", "auto"))
+
+
+func set_shadows_mode(mode: String) -> void:
+	if mode in ["auto", "on", "off"]:
+		_cfg.set_value("settings", "shadows_mode", mode)
+
+
+func get_ambient_mode() -> String:
+	return str(_cfg.get_value("settings", "ambient_mode", "auto"))
+
+
+func set_ambient_mode(mode: String) -> void:
+	if mode in ["auto", "sky", "color"]:
+		_cfg.set_value("settings", "ambient_mode", mode)
+
+
 # --- Challenge Mode Records ---
 
 func get_best_moves(level_id: String) -> int:

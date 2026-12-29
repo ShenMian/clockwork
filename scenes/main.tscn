@@ -59,20 +59,23 @@ light_specular = 0.5
 shadow_enabled = true
 shadow_opacity = 0.4
 shadow_blur = 2.0
+sky_mode = 1
 directional_shadow_mode = 0
-directional_shadow_max_distance = 25.0
+directional_shadow_max_distance = 18.0
 
 [node name="FillLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=563642503]
 transform = Transform3D(0.819152, 0.242404, -0.519837, 0, 0.906308, 0.422618, 0.573576, -0.346189, 0.742404, -6, -4, 8)
 light_color = Color(0.84, 0.9, 1, 1)
 light_energy = 0.42
 light_specular = 0.3
+sky_mode = 1
 
 [node name="RimLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=1451026182]
 transform = Transform3D(-0.939693, 0.116978, -0.321394, 0, 0.939693, 0.34202, 0.34202, 0.321394, -0.883022, 4, 6, -10)
 light_color = Color(0.95, 0.92, 0.86, 1)
 light_energy = 0.35
 light_specular = 0.25
+sky_mode = 1
 
 [node name="BoardView3D" type="Node3D" parent="World" unique_id=1321514117]
 script = ExtResource("3_view")

@@ -2,22 +2,13 @@
 
 [ext_resource type="Script" uid="uid://cabqjl44t60te" path="res://src/ui/level_thumbnail_renderer.gd" id="1_renderer"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_bg"]
-sky_top_color = Color(0.38, 0.41, 0.46, 1)
-sky_horizon_color = Color(0.34, 0.37, 0.42, 1)
-ground_bottom_color = Color(0.3, 0.33, 0.38, 1)
-ground_horizon_color = Color(0.32, 0.35, 0.4, 1)
-
-[sub_resource type="Sky" id="Sky_bg"]
-sky_material = SubResource("ProceduralSkyMaterial_bg")
-
 [sub_resource type="Environment" id="Environment_thumb"]
 background_mode = 1
 background_color = Color(0.18, 0.2, 0.24, 0)
-sky = SubResource("Sky_bg")
-ambient_light_source = 3
+ambient_light_source = 2
+ambient_light_color = Color(0.36, 0.39, 0.44, 1)
 ambient_light_energy = 0.72
-reflected_light_source = 2
+reflected_light_source = 1
 tonemap_mode = 4
 tonemap_exposure = 1.05
 adjustment_enabled = true
@@ -30,8 +21,8 @@ script = ExtResource("1_renderer")
 [node name="Viewport" type="SubViewport" parent="." unique_id=906946384]
 own_world_3d = true
 transparent_bg = true
-msaa_3d = 1
-size = Vector2i(192, 192)
+msaa_3d = 0
+size = Vector2i(160, 160)
 render_target_update_mode = 0
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="Viewport" unique_id=1478519481]
@@ -48,22 +39,21 @@ transform = Transform3D(0.906308, -0.211309, 0.365998, 0, 0.866025, 0.5, -0.4226
 light_color = Color(1, 0.97, 0.92, 1)
 light_energy = 1.05
 light_specular = 0.5
-shadow_enabled = true
-shadow_opacity = 0.4
-shadow_blur = 2.0
-directional_shadow_mode = 0
-directional_shadow_max_distance = 25.0
+sky_mode = 1
+shadow_enabled = false
 
 [node name="FillLight" type="DirectionalLight3D" parent="Viewport/CameraRig" unique_id=175955760]
 transform = Transform3D(0.819152, 0.242404, -0.519837, 0, 0.906308, 0.422618, 0.573576, -0.346189, 0.742404, -6, -4, 8)
 light_color = Color(0.84, 0.9, 1, 1)
 light_energy = 0.42
 light_specular = 0.3
+sky_mode = 1
 
 [node name="RimLight" type="DirectionalLight3D" parent="Viewport/CameraRig" unique_id=1811474295]
 transform = Transform3D(-0.939693, 0.116978, -0.321394, 0, 0.939693, 0.34202, 0.34202, 0.321394, -0.883022, 4, 6, -10)
 light_color = Color(0.95, 0.92, 0.86, 1)
 light_energy = 0.35
 light_specular = 0.25
+sky_mode = 1
 
 [node name="BoardRoot" type="Node3D" parent="Viewport" unique_id=873151465]

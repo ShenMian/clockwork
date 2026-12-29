@@ -23,16 +23,33 @@ const GLOW_AMBER_MAT: Material = preload("res://assets/materials/mat_glow_amber.
 const OUTLINE_MAT: Material = preload("res://assets/materials/outline.tres")
 const ELBOW_REVEAL_SHADER: Shader = preload("res://assets/shaders/elbow_reveal.gdshader")
 
+const CORE_FACE_CULL_MARGIN: float = 0.05
+
 @export var animations_enabled: bool = true
 @export var step_duration: float = 0.09
 
-var _core_multimesh: MultiMeshInstance3D
-var _wall_multimesh: MultiMeshInstance3D
+var _core_face_mmis: Array[MultiMeshInstance3D] = []
+var _wall_face_mmis: Array[MultiMeshInstance3D] = []
+var _face_visible: Array[bool] = [true, true, true, true, true, true]
+var _last_cam_pos: Vector3 = Vector3(INF, INF, INF)
 var _core_occluder: Area3D
 var _wall_occluders: Area3D
 var _targets_root: Node3D
 var _entities_root: Node3D
 var _pipes_root: Node3D
+
+var _core_mesh_cache: Mesh = null
+var _wall_mesh_cache: Mesh = null
+var _crate_pool: Array[Node3D] = []
+var _piston_pool: Array[Node3D] = []
+var _target_pool: Array[Node3D] = []
+var _pipe_straight_pool: Array[Node3D] = []
+var _pipe_elbow_pool: Array[Node3D] = []
+var _active_crates: Array[Node3D] = []
+var _active_pistons: Array[Node3D] = []
+var _active_targets: Array[Node3D] = []
+var _active_straight_pipes: Array[Node3D] = []
+var _active_elbow_pipes: Array[Node3D] = []
 
 var _board: BoardState = null
 var _target_nodes: Dictionary = {} # cell_idx -> Node3D
@@ -49,15 +66,18 @@ func _ready() -> void:
 
 
 func _ensure_containers() -> void:
-	if _core_multimesh != null:
+	if not _core_face_mmis.is_empty():
 		return
-	_core_multimesh = MultiMeshInstance3D.new()
-	_core_multimesh.name = "CoreMultiMesh"
-	add_child(_core_multimesh)
+	for f in CubeTopology.FACE_COUNT:
+		var cm := MultiMeshInstance3D.new()
+		cm.name = "CoreFace_%d" % f
+		add_child(cm)
+		_core_face_mmis.append(cm)
 
-	_wall_multimesh = MultiMeshInstance3D.new()
-	_wall_multimesh.name = "WallMultiMesh"
-	add_child(_wall_multimesh)
+		var wm := MultiMeshInstance3D.new()
+		wm.name = "WallFace_%d" % f
+		add_child(wm)
+		_wall_face_mmis.append(wm)
 
 	_core_occluder = Area3D.new()
 	_core_occluder.name = "CoreOccluder"
@@ -102,20 +122,67 @@ func bind_board(board: BoardState) -> void:
 	rebuild_dynamic()
 
 
+func update_face_culling(cam_pos: Vector3) -> void:
+	if _board == null or _core_face_mmis.is_empty():
+		_last_cam_pos = cam_pos
+		return
+	_last_cam_pos = cam_pos
+	var half_extent: float = float(_board.size) * CubeTransform.CELL_SIZE * 0.5
+	for f in CubeTopology.FACE_COUNT:
+		var normal: Vector3 = CubeTransform.face_normal(f)
+		# Core cells sit flush at n·p <= half_extent, so n·cam_pos <= half_extent
+		# guarantees the entire face plane is strictly back-facing (zero popping).
+		var core_vis: bool = normal.dot(cam_pos) > (half_extent - CORE_FACE_CULL_MARGIN)
+		_face_visible[f] = core_vis
+		_core_face_mmis[f].visible = core_vis
+		# Walls protrude 1m past the core silhouette and can peek around edges
+		# from nearly opposite angles, so keep all wall faces visible.
+		_wall_face_mmis[f].visible = true
+
+
+func _acquire_pooled(pool: Array[Node3D], active_list: Array[Node3D], scene: PackedScene, parent: Node) -> Node3D:
+	var node: Node3D
+	if not pool.is_empty():
+		node = pool.pop_back()
+	else:
+		node = scene.instantiate() as Node3D
+		parent.add_child(node)
+	node.visible = true
+	node.scale = Vector3.ONE
+	_set_material_overlay_recursive(node, null)
+	var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
+	if area != null:
+		area.monitorable = true
+		area.input_ray_pickable = true
+	active_list.append(node)
+	return node
+
+
+func _recycle_all(active_list: Array[Node3D], pool: Array[Node3D]) -> void:
+	for node in active_list:
+		if is_instance_valid(node):
+			node.visible = false
+			node.scale = Vector3.ONE
+			_set_material_overlay_recursive(node, null)
+			var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
+			if area != null:
+				area.monitorable = false
+				area.input_ray_pickable = false
+			pool.append(node)
+	active_list.clear()
+
+
 func rebuild_dynamic() -> void:
 	_ensure_containers()
 	_kill_tween()
 	if _board == null:
 		return
 
-	for child in _entities_root.get_children():
-		child.queue_free()
+	_recycle_all(_active_crates, _crate_pool)
+	_recycle_all(_active_pistons, _piston_pool)
 	_entity_nodes.clear()
 
-	for child in _pipes_root.get_children():
-		child.queue_free()
-	_pipe_nodes.clear()
-	_pusher_pipes.clear()
+	_clear_pipe_nodes()
 
 	var n: int = _board.size
 	for f in CubeTopology.FACE_COUNT:
@@ -124,16 +191,17 @@ func rebuild_dynamic() -> void:
 				var idx: int = CubeTopology.cell_index(f, r, c, n)
 				var v: int = _board.cells[idx]
 				if v == BoardState.CELL_CRATE:
-					var crate: Node3D = CRATE_SCENE.instantiate()
+					var crate: Node3D = _acquire_pooled(_crate_pool, _active_crates, CRATE_SCENE, _entities_root)
 					crate.transform = CubeTransform.cell_transform(f, r, c, n)
-					_entities_root.add_child(crate)
 					_entity_nodes[idx] = crate
 				elif BoardState.is_pusher_value(v):
 					var d: int = v - BoardState.CELL_PUSHER_BASE
-					var piston: Node3D = PISTON_SCENE.instantiate()
+					var piston: Node3D = _acquire_pooled(_piston_pool, _active_pistons, PISTON_SCENE, _entities_root)
 					piston.transform = CubeTransform.dir_cell_transform(f, r, c, d, n)
+					var head_pivot: Node3D = piston.get_node_or_null("HeadPivot") as Node3D
+					if head_pivot != null:
+						head_pivot.transform = Transform3D.IDENTITY
 					_set_click_meta(piston, Vector3i(f, r, c))
-					_entities_root.add_child(piston)
 					_entity_nodes[idx] = piston
 
 	_rebuild_all_pipes()
@@ -204,17 +272,15 @@ func play_move_event(event: Dictionary) -> void:
 		for i in length:
 			var p: Vector4i = pipe_path[i]
 			var seg_group: Array[Node3D] = []
-			var seg: Node3D = PIPE_STRAIGHT_SCENE.instantiate()
+			var seg: Node3D = _acquire_pooled(_pipe_straight_pool, _active_straight_pipes, PIPE_STRAIGHT_SCENE, _pipes_root)
 			seg.transform = CubeTransform.dir_cell_transform(p.x, p.y, p.z, p.w, n)
 			seg.visible = not is_expand
-			_pipes_root.add_child(seg)
 			_pipe_nodes.append(seg)
 			seg_group.append(seg)
 			if prev_f != p.x:
-				var elbow: Node3D = PIPE_ELBOW_SCENE.instantiate()
+				var elbow: Node3D = _acquire_pooled(_pipe_elbow_pool, _active_elbow_pipes, PIPE_ELBOW_SCENE, _pipes_root)
 				elbow.transform = CubeTransform.edge_elbow_transform(prev_f, prev_r, prev_c, prev_d, n)
 				elbow.visible = not is_expand
-				_pipes_root.add_child(elbow)
 				_pipe_nodes.append(elbow)
 				seg_group.append(elbow)
 			step_nodes.append(seg_group)
@@ -359,8 +425,14 @@ func _compute_pushed_transform(
 
 
 func _prepare_elbow_reveal_materials(node: Node) -> Array[ShaderMaterial]:
+	if node.has_meta("reveal_mats"):
+		var cached: Array[ShaderMaterial] = node.get_meta("reveal_mats")
+		for sm in cached:
+			sm.set_shader_parameter("progress", 0.0)
+		return cached
 	var result: Array[ShaderMaterial] = []
 	_collect_elbow_reveal_mats(node, result)
+	node.set_meta("reveal_mats", result)
 	return result
 
 
@@ -395,8 +467,8 @@ func _collect_elbow_reveal_mats(node: Node, out: Array[ShaderMaterial]) -> void:
 
 
 func _clear_pipe_nodes() -> void:
-	for child in _pipes_root.get_children():
-		child.queue_free()
+	_recycle_all(_active_straight_pipes, _pipe_straight_pool)
+	_recycle_all(_active_elbow_pipes, _pipe_elbow_pool)
 	_pipe_nodes.clear()
 	_pusher_pipes.clear()
 
@@ -463,24 +535,24 @@ func _find_mesh_recursive(node: Node) -> Mesh:
 
 
 func _build_core_multimesh() -> void:
-	var mesh: Mesh = _extract_first_mesh(CORE_MODEL)
-	if mesh == null:
+	if _core_mesh_cache == null:
+		_core_mesh_cache = _extract_first_mesh(CORE_MODEL)
+	if _core_mesh_cache == null:
 		return
 	var n: int = _board.size
-	var mm: MultiMesh = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	var count: int = CubeTopology.FACE_COUNT * n * n
-	mm.instance_count = count
-	var i: int = 0
 	for f in CubeTopology.FACE_COUNT:
+		var mm: MultiMesh = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _core_mesh_cache
+		mm.instance_count = n * n
 		var b: Basis = CubeTransform.face_basis(f)
+		var i: int = 0
 		for r in n:
 			for c in n:
 				var pos: Vector3 = CubeTransform.core_cell_position(f, r, c, n)
 				mm.set_instance_transform(i, Transform3D(b, pos))
 				i += 1
-	_core_multimesh.multimesh = mm
+		_core_face_mmis[f].multimesh = mm
 
 	for child in _core_occluder.get_children():
 		child.queue_free()
@@ -490,41 +562,48 @@ func _build_core_multimesh() -> void:
 	box.size = Vector3(s, s, s)
 	cs.shape = box
 	_core_occluder.add_child(cs)
+	if _last_cam_pos.is_finite():
+		update_face_culling(_last_cam_pos)
 
 
 func _build_wall_multimesh() -> void:
-	var mesh: Mesh = _extract_first_mesh(OBSTACLE_MODEL)
-	if mesh == null:
+	if _wall_mesh_cache == null:
+		_wall_mesh_cache = _extract_first_mesh(OBSTACLE_MODEL)
+	if _wall_mesh_cache == null:
 		return
 	var n: int = _board.size
-	var transforms: Array[Transform3D] = []
+	var all_transforms: Array[Transform3D] = []
 	for f in CubeTopology.FACE_COUNT:
+		var face_transforms: Array[Transform3D] = []
 		for r in n:
 			for c in n:
 				if _board.get_cell(f, r, c) == BoardState.CELL_WALL:
-					transforms.append(CubeTransform.cell_transform(f, r, c, n))
-	var mm: MultiMesh = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = transforms.size()
-	for i in transforms.size():
-		mm.set_instance_transform(i, transforms[i])
-	_wall_multimesh.multimesh = mm
+					var xf: Transform3D = CubeTransform.cell_transform(f, r, c, n)
+					face_transforms.append(xf)
+					all_transforms.append(xf)
+		var mm: MultiMesh = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _wall_mesh_cache
+		mm.instance_count = face_transforms.size()
+		for i in face_transforms.size():
+			mm.set_instance_transform(i, face_transforms[i])
+		_wall_face_mmis[f].multimesh = mm
 
 	for child in _wall_occluders.get_children():
 		child.queue_free()
 	var wall_box: BoxShape3D = BoxShape3D.new()
 	wall_box.size = Vector3(0.98, 0.98, 0.98)
-	for xf in transforms:
+	for xf in all_transforms:
 		var cs: CollisionShape3D = CollisionShape3D.new()
 		cs.shape = wall_box
 		cs.transform = xf
 		_wall_occluders.add_child(cs)
+	if _last_cam_pos.is_finite():
+		update_face_culling(_last_cam_pos)
 
 
 func _rebuild_targets() -> void:
-	for child in _targets_root.get_children():
-		child.queue_free()
+	_recycle_all(_active_targets, _target_pool)
 	_target_nodes.clear()
 	var n: int = _board.size
 	for f in CubeTopology.FACE_COUNT:
@@ -532,9 +611,8 @@ func _rebuild_targets() -> void:
 			for c in n:
 				if _board.is_dest(f, r, c):
 					var idx: int = CubeTopology.cell_index(f, r, c, n)
-					var node: Node3D = TARGET_SCENE.instantiate()
+					var node: Node3D = _acquire_pooled(_target_pool, _active_targets, TARGET_SCENE, _targets_root)
 					node.transform = CubeTransform.cell_transform(f, r, c, n)
-					_targets_root.add_child(node)
 					_target_nodes[idx] = node
 	_update_target_highlights()
 
@@ -594,18 +672,16 @@ func _rebuild_all_pipes(skip_pusher_idx: int = -1) -> void:
 					if _board.get_cell(nxt.x, nxt.y, nxt.z) != BoardState.CELL_PIPE_BASE + nxt.w:
 						break
 					# Place straight pipe at nxt
-					var seg: Node3D = PIPE_STRAIGHT_SCENE.instantiate()
+					var seg: Node3D = _acquire_pooled(_pipe_straight_pool, _active_straight_pipes, PIPE_STRAIGHT_SCENE, _pipes_root)
 					seg.transform = CubeTransform.dir_cell_transform(nxt.x, nxt.y, nxt.z, nxt.w, n)
 					_set_click_meta(seg, Vector3i(nxt.x, nxt.y, nxt.z))
-					_pipes_root.add_child(seg)
 					_pipe_nodes.append(seg)
 					owned_segs.append(seg)
 					# Cross-edge 90° elbow at shared edge
 					if cf != nxt.x:
-						var elbow: Node3D = PIPE_ELBOW_SCENE.instantiate()
+						var elbow: Node3D = _acquire_pooled(_pipe_elbow_pool, _active_elbow_pipes, PIPE_ELBOW_SCENE, _pipes_root)
 						elbow.transform = CubeTransform.edge_elbow_transform(cf, cr, cc, cd, n)
 						_set_click_meta(elbow, Vector3i(nxt.x, nxt.y, nxt.z))
-						_pipes_root.add_child(elbow)
 						_pipe_nodes.append(elbow)
 						owned_segs.append(elbow)
 					cf = nxt.x

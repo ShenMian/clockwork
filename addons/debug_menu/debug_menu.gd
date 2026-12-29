@@ -166,6 +166,9 @@ func _init() -> void:
 		InputMap.action_add_event("debug_menu_screenshot", event)
 
 func _ready() -> void:
+	if not OS.is_debug_build():
+		queue_free()
+		return
 	if DisplayServer.get_name() == "headless":
 		set_process(false)
 		set_process_input(false)

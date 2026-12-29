@@ -13,6 +13,7 @@ extends Node3D
 
 signal cell_clicked(face: int, row: int, col: int)
 signal cell_hovered(face: int, row: int, col: int)
+signal camera_moved(cam_pos: Vector3)
 
 const TAP_MAX_DIST_PX: float = 10.0
 const TAP_MAX_TIME_MS: int = 250
@@ -135,6 +136,11 @@ func _apply_transform() -> void:
 		return
 	global_basis = Basis.from_euler(Vector3(_pitch, _yaw, 0.0), EULER_ORDER_YXZ)
 	_camera.position = Vector3(0.0, 0.0, distance)
+	camera_moved.emit(_camera.global_position)
+
+
+func get_camera_world_position() -> Vector3:
+	return _camera.global_position if _camera != null else Vector3(8.0, 8.0, 8.0)
 
 
 const MOUSE_ORBIT_SCALE: float = 0.005

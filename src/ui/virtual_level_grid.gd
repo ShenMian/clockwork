@@ -31,6 +31,9 @@ var _card_w: float = MIN_CARD_W
 var _card_h: float = 180.0
 var _row_stride: float = 192.0
 var _total_rows: int = 0
+var _level_ids: PackedStringArray = PackedStringArray()
+var _last_first_idx: int = -1
+var _last_last_idx: int = -1
 
 
 func setup(
@@ -56,6 +59,11 @@ func setup(
 	_save = save
 	_diff_num = diff_num
 	_active_level_id = active_level_id
+
+	_level_ids = PackedStringArray()
+	_level_ids.resize(_previews.size())
+	for i in _previews.size():
+		_level_ids[i] = GameCatalog.level_id(_diff_num, i + 1)
 
 	_release_all()
 	_recompute_layout()
@@ -105,6 +113,8 @@ func _release_all() -> void:
 		_free_pool.append(card)
 	_active_cards.clear()
 	_active_key_to_idx.clear()
+	_last_first_idx = -1
+	_last_last_idx = -1
 
 
 func _recompute_layout() -> void:
@@ -143,6 +153,10 @@ func _update_visible(force_rebind: bool) -> void:
 
 	var first_idx: int = first_row * _cols
 	var last_idx: int = mini(_previews.size() - 1, (last_row + 1) * _cols - 1)
+	if not force_rebind and first_idx == _last_first_idx and last_idx == _last_last_idx:
+		return
+	_last_first_idx = first_idx
+	_last_last_idx = last_idx
 
 	# Recycle out-of-range cards
 	var to_recycle: Array[int] = []
@@ -176,7 +190,7 @@ func _update_visible(force_rebind: bool) -> void:
 		card.position = Vector2(float(col) * (_card_w + GAP), float(row) * _row_stride)
 		card.size = Vector2(_card_w, _card_h)
 
-		var lid: String = GameCatalog.level_id(_diff_num, idx + 1)
+		var lid: String = _level_ids[idx] if idx < _level_ids.size() else GameCatalog.level_id(_diff_num, idx + 1)
 		visible_keys[lid] = true
 		_active_key_to_idx[lid] = idx
 

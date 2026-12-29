@@ -21,6 +21,14 @@ var _next_idx: int = 0
 
 
 func _ready() -> void:
+	if OS.has_feature("web") and AudioServer.has_method("register_stream_as_sample"):
+		for s in [
+			SFX_UI_CLICK, SFX_UI_BACK, SFX_PISTON_EXTEND, SFX_PISTON_RETRACT,
+			SFX_PISTON_BLOCKED, SFX_TARGET_LOCK, SFX_UNDO, SFX_REDO,
+			SFX_RESET, SFX_LEVEL_COMPLETE,
+		]:
+			if s != null:
+				AudioServer.call("register_stream_as_sample", s)
 	for i in 6:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		add_child(p)

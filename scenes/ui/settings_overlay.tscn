@@ -180,6 +180,48 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 14
 
+[node name="QualityRow" type="HBoxContainer" parent="Center/Card/VBox/Tabs/Video/VBox" unique_id=161200031]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Video/VBox/QualityRow" unique_id=181715741]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Quality"
+vertical_alignment = 1
+
+[node name="QualityOption" type="OptionButton" parent="Center/Card/VBox/Tabs/Video/VBox/QualityRow" unique_id=1358535671]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+
+[node name="ShadowsRow" type="HBoxContainer" parent="Center/Card/VBox/Tabs/Video/VBox" unique_id=161200032]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Video/VBox/ShadowsRow" unique_id=181715742]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Shadows"
+vertical_alignment = 1
+
+[node name="ShadowsOption" type="OptionButton" parent="Center/Card/VBox/Tabs/Video/VBox/ShadowsRow" unique_id=1358535672]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+
+[node name="AmbientRow" type="HBoxContainer" parent="Center/Card/VBox/Tabs/Video/VBox" unique_id=161200033]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/Card/VBox/Tabs/Video/VBox/AmbientRow" unique_id=181715743]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Ambient Lighting"
+vertical_alignment = 1
+
+[node name="AmbientOption" type="OptionButton" parent="Center/Card/VBox/Tabs/Video/VBox/AmbientRow" unique_id=1358535673]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+
+[node name="SsaoSep" type="HSeparator" parent="Center/Card/VBox/Tabs/Video/VBox" unique_id=1130231969]
+layout_mode = 2
+
 [node name="SsaoRow" type="HBoxContainer" parent="Center/Card/VBox/Tabs/Video/VBox" unique_id=161200037]
 layout_mode = 2
 
