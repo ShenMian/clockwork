@@ -1,15 +1,9 @@
 extends Node
 ## Centralized quality tier & platform graphics policy.
-## Tiers provide defaults; individual user overrides in SaveManager (shadows, ambient)
-## take precedence over the active tier.
+## The tier is selected automatically from platform/renderer; individual user
+## overrides in SaveManager (shadows, ambient) take precedence.
 
 enum Tier { LOW = 0, MEDIUM = 1, HIGH = 2 }
-
-const TIER_NAMES: Dictionary = {
-	"low": Tier.LOW,
-	"medium": Tier.MEDIUM,
-	"high": Tier.HIGH,
-}
 
 const AMBIENT_FALLBACK_COLOR: Color = Color(0.36, 0.39, 0.44, 1.0)
 
@@ -27,29 +21,20 @@ static func detect_auto_tier() -> int:
 	return Tier.HIGH
 
 
-static func get_effective_tier(save: SaveManager) -> int:
-	var raw: String = save.get_quality_tier() if save != null else "auto"
-	if TIER_NAMES.has(raw):
-		return int(TIER_NAMES[raw])
+static func get_effective_tier(_save: SaveManager = null) -> int:
 	return detect_auto_tier()
 
 
 static func get_effective_shadows(save: SaveManager) -> bool:
-	var raw: String = save.get_shadows_mode() if save != null else "auto"
-	if raw == "on":
-		return true
-	if raw == "off":
-		return false
-	return get_effective_tier(save) != Tier.LOW
+	if save != null:
+		return save.get_shadows_mode() == "on"
+	return detect_auto_tier() != Tier.LOW
 
 
 static func get_effective_ambient_sky(save: SaveManager) -> bool:
-	var raw: String = save.get_ambient_mode() if save != null else "auto"
-	if raw == "sky":
-		return true
-	if raw == "color":
-		return false
-	return get_effective_tier(save) != Tier.LOW
+	if save != null:
+		return save.get_ambient_mode() == "sky"
+	return detect_auto_tier() != Tier.LOW
 
 
 static func get_shadow_atlas_size(tier: int) -> int:

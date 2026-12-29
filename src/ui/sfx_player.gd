@@ -4,6 +4,7 @@ extends Node
 
 const SFX_UI_CLICK: AudioStream = preload("res://assets/audio/sfx/sfx_ui_click.ogg")
 const SFX_UI_BACK: AudioStream = preload("res://assets/audio/sfx/sfx_ui_back.ogg")
+const SFX_UI_HOVER: AudioStream = preload("res://assets/audio/sfx/sfx_ui_hover.ogg")
 const SFX_PISTON_EXTEND: AudioStream = preload("res://assets/audio/sfx/sfx_piston_extend.ogg")
 const SFX_PISTON_RETRACT: AudioStream = preload("res://assets/audio/sfx/sfx_piston_retract.ogg")
 const SFX_PISTON_BLOCKED: AudioStream = preload("res://assets/audio/sfx/sfx_piston_blocked.ogg")
@@ -18,21 +19,44 @@ var animations_enabled: bool = true
 
 var _pool: Array[AudioStreamPlayer] = []
 var _next_idx: int = 0
+var _master_bus: int = 0
+var _sfx_bus: int = 1
 
 
 func _ready() -> void:
 	if OS.has_feature("web") and AudioServer.has_method("register_stream_as_sample"):
 		for s in [
-			SFX_UI_CLICK, SFX_UI_BACK, SFX_PISTON_EXTEND, SFX_PISTON_RETRACT,
+			SFX_UI_CLICK, SFX_UI_BACK, SFX_UI_HOVER, SFX_PISTON_EXTEND, SFX_PISTON_RETRACT,
 			SFX_PISTON_BLOCKED, SFX_TARGET_LOCK, SFX_UNDO, SFX_REDO,
 			SFX_RESET, SFX_LEVEL_COMPLETE,
 		]:
 			if s != null:
 				AudioServer.call("register_stream_as_sample", s)
+	_master_bus = AudioServer.get_bus_index("Master")
+	_sfx_bus = AudioServer.get_bus_index("SFX")
+	if _sfx_bus < 0:
+		_sfx_bus = AudioServer.bus_count
+		AudioServer.add_bus(_sfx_bus)
+		AudioServer.set_bus_name(_sfx_bus, "SFX")
+		AudioServer.set_bus_send(_sfx_bus, "Master")
 	for i in 6:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
+		p.bus = "SFX"
 		add_child(p)
 		_pool.append(p)
+
+
+func apply_audio_settings(master_volume: float, sfx_volume: float) -> void:
+	if _master_bus >= 0:
+		AudioServer.set_bus_volume_db(_master_bus, _volume_to_db(master_volume))
+	if _sfx_bus >= 0 and _sfx_bus < AudioServer.bus_count:
+		AudioServer.set_bus_volume_db(_sfx_bus, _volume_to_db(sfx_volume))
+
+
+func _volume_to_db(volume: float) -> float:
+	if volume <= 0.001:
+		return -80.0
+	return linear_to_db(volume)
 
 
 func _play(stream: AudioStream, pitch: float = 1.0, volume_db: float = 0.0) -> void:
@@ -52,6 +76,10 @@ func play_ui_click() -> void:
 
 func play_ui_back() -> void:
 	_play(SFX_UI_BACK, 1.0, -4.0)
+
+
+func play_ui_hover() -> void:
+	_play(SFX_UI_HOVER, 1.0, -14.0)
 
 
 ## Original PM3D pitch formula: ((L - 4.0) / 12.0 + 1.0) * 1.1

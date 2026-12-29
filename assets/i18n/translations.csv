@@ -31,18 +31,73 @@ UI_SETTINGS_TITLE,SETTINGS,设置
 UI_TAB_GAMEPLAY,Gameplay,玩法
 UI_TAB_AUDIO,Audio,音频
 UI_TAB_VIDEO,Video,画面
+UI_TAB_CONTROLS,Controls,按键
 UI_SETTINGS_ANIMATIONS,Animations,动画效果
+UI_SETTINGS_ANIMATION_SPEED,Animation Speed,动画速度
 UI_SETTINGS_WALL_FADE,Auto-Fade Side Walls,侧面墙体自动半透明
 UI_SETTINGS_LANGUAGE,Language,语言
 UI_SETTINGS_SENSITIVITY,Orbit Sensitivity,视角旋转灵敏度
+UI_SETTINGS_HOVER_HIGHLIGHT,Highlight Hovered Pushers,悬停高亮活塞
 UI_SETTINGS_SOUND,Sound Effects,音效
+UI_SETTINGS_MASTER_VOLUME,Master Volume,主音量
+UI_SETTINGS_SFX_VOLUME,SFX Volume,音效音量
+UI_SETTINGS_MUTE_UNFOCUSED,Mute When Unfocused,失去焦点时静音
 UI_SETTINGS_QUALITY,Quality,画质
 UI_SETTINGS_SHADOWS,Shadows,阴影
 UI_SETTINGS_AMBIENT,Ambient Lighting,环境光
 UI_SETTINGS_SSAO,Ambient Occlusion (SSAO),环境光遮蔽 (SSAO)
+UI_SETTINGS_MSAA,MSAA,MSAA 抗锯齿
+UI_SETTINGS_WINDOW_MODE,Window Mode,窗口模式
+UI_SETTINGS_VSYNC,VSync,垂直同步
+UI_SETTINGS_FPS_LIMIT,Frame Rate Limit,帧率限制
 UI_SETTINGS_FULLSCREEN,Fullscreen,全屏
 UI_SETTINGS_DEFAULTS,Restore Defaults,恢复默认
 UI_SETTINGS_DONE,Done,完成
+UI_SETTINGS_HINTS,"R  Restore defaults   ·   Esc  Close","R  恢复默认   ·   Esc  关闭"
+UI_SETTINGS_TIP_DEFAULT,Hover over an option to see what it does.,将鼠标移到选项上可查看说明。
+UI_SETTINGS_SEC_GENERAL,General,常规
+UI_SETTINGS_SEC_BOARD,Camera & Board,视角与棋盘
+UI_SETTINGS_SEC_DISPLAY,Display,显示
+UI_SETTINGS_SEC_GRAPHICS,Graphics,图形
+UI_SETTINGS_SEC_AUDIO,Volume,音量
+UI_SETTINGS_SEC_OUTPUT,Output,输出
+UI_SETTINGS_SEC_CONTROLS,Key Bindings,按键绑定
+UI_SETTINGS_LANGUAGE_DESC,Select the interface language.,选择界面语言。
+UI_SETTINGS_ANIMATION_SPEED_DESC,"Choose how fast moves animate. Instant skips animations.","选择移动动画的速度。瞬间将跳过动画。"
+UI_SETTINGS_SENSITIVITY_DESC,Adjust how quickly the camera orbits when dragging.,调整拖动时视角旋转的速度。
+UI_SETTINGS_WALL_FADE_DESC,Fade side walls that block the puzzle from view.,半透明显示遮挡棋盘的侧面墙体。
+UI_SETTINGS_HOVER_HIGHLIGHT_DESC,Outline the movable pusher under the cursor.,为光标下可操作的活塞显示描边。
+UI_SETTINGS_WINDOW_MODE_DESC,Choose how the game window is displayed.,选择游戏窗口的显示方式。
+UI_SETTINGS_VSYNC_DESC,Synchronize frames with your display refresh rate.,将画面刷新与显示器同步。
+UI_SETTINGS_FPS_LIMIT_DESC,Cap the frame rate to save power.,限制帧率以降低功耗。
+UI_SETTINGS_QUALITY_DESC,Select a quality preset. Auto adapts to your device.,选择画质预设。自动会根据设备调整。
+UI_SETTINGS_SHADOWS_DESC,Enable or disable dynamic shadows.,开启或关闭动态阴影。
+UI_SETTINGS_AMBIENT_DESC,Standard uses sky lighting; Simplified uses flat color.,标准使用天空光，简化使用纯色光。
+UI_SETTINGS_SSAO_DESC,Add contact shadows in corners and crevices.,在角落和缝隙中添加接触阴影。
+UI_SETTINGS_MSAA_DESC,Reduce jagged edges on 3D geometry.,减少 3D 几何体边缘的锯齿。
+UI_SETTINGS_MASTER_VOLUME_DESC,Overall volume of all game audio.,所有游戏音频的总音量。
+UI_SETTINGS_SOUND_DESC,Turn sound effects on or off.,开启或关闭音效。
+UI_SETTINGS_SFX_VOLUME_DESC,Volume of sound effects.,音效的播放音量。
+UI_SETTINGS_MUTE_UNFOCUSED_DESC,Mute audio while the window is in the background.,窗口在后台时自动静音。
+UI_ACTION_UNDO,Undo,撤销
+UI_ACTION_REDO,Redo,重做
+UI_ACTION_RESET,Reset Level,重置关卡
+UI_ACTION_OPEN_MENU,Open Menu,打开菜单
+UI_ACTION_TOGGLE_FULLSCREEN,Toggle Fullscreen,切换全屏
+UI_ACTION_UNDO_DESC,Undo the last move.,撤销上一步操作。
+UI_ACTION_REDO_DESC,Redo the undone move.,恢复被撤销的操作。
+UI_ACTION_RESET_DESC,Restart the current level.,重新开始当前关卡。
+UI_ACTION_OPEN_MENU_DESC,Return to the main menu.,返回主菜单。
+UI_ACTION_TOGGLE_FULLSCREEN_DESC,Toggle between windowed and fullscreen.,在窗口和全屏之间切换。
+UI_BIND_TITLE,Press a Key,按下按键
+UI_BIND_NONE,Unbound,未绑定
+UI_BIND_HINT,"Press a key, then confirm.","请按下新的按键，然后确认。"
+UI_BIND_CONFLICT,Already bound to %s,已绑定到“%s”
+UI_BIND_UNCHANGED,Already bound to this action,已绑定到当前操作
+UI_BIND_CANCEL,Cancel,取消
+UI_BIND_CLEAR,Clear,清除
+UI_BIND_CONFIRM,Confirm,确认
+UI_FPS_UNLIMITED,Unlimited,不限制
 UI_LANG_AUTO,System Default,跟随系统
 UI_QUALITY_AUTO,Auto,自动
 UI_QUALITY_LOW,Low,低
@@ -53,6 +108,17 @@ UI_ON,On,开启
 UI_OFF,Off,关闭
 UI_AMBIENT_SKY,Standard (Sky),标准（天空）
 UI_AMBIENT_COLOR,Simplified (Color),简化（纯色）
+UI_ANIM_SLOW,Slow,慢
+UI_ANIM_NORMAL,Normal,标准
+UI_ANIM_FAST,Fast,快
+UI_ANIM_INSTANT,Instant,瞬间
+UI_WINDOWED,Windowed,窗口
+UI_MAXIMIZED,Maximized,最大化
+UI_BORDERLESS_FULLSCREEN,Borderless Fullscreen,无边框全屏
+UI_EXCLUSIVE_FULLSCREEN,Exclusive Fullscreen,独占全屏
+UI_MSAA_2X,2x,2x
+UI_MSAA_4X,4x,4x
+UI_MSAA_8X,8x,8x
 DIFF_PRACTICE,Practice,练习
 DIFF_BEGINNER,Beginner,入门
 DIFF_AMATEUR,Amateur,业余

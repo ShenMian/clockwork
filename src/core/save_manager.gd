@@ -9,6 +9,11 @@ const SAVE_FORMAT: String = "clockwork-save/1"
 const MODE_CHALLENGE: String = "challenge"
 const MODE_RELAX: String = "relax"
 
+const ANIMATION_SPEEDS: Array[String] = ["slow", "normal", "fast", "instant"]
+const WINDOW_MODES: Array[String] = ["windowed", "maximized", "fullscreen", "exclusive_fullscreen"]
+const MSAA_MODES: Array[String] = ["off", "2x", "4x", "8x"]
+const BINDABLE_ACTIONS: Array[String] = ["undo", "redo", "reset", "open_menu", "toggle_fullscreen"]
+
 var file_path: String = DEFAULT_PATH
 var _cfg: ConfigFile = ConfigFile.new()
 
@@ -20,13 +25,42 @@ func _init(custom_path: String = DEFAULT_PATH) -> void:
 
 func load_from_disk() -> void:
 	_cfg = ConfigFile.new()
-	if FileAccess.file_exists(file_path):
+	var existed: bool = FileAccess.file_exists(file_path)
+	if existed:
 		var err: Error = _cfg.load(file_path)
 		if err != OK:
 			_cfg = ConfigFile.new()
 	if not _cfg.has_section_key("meta", "format"):
 		_cfg.set_value("meta", "format", SAVE_FORMAT)
 	_migrate_legacy_session()
+	var settings_migrated: bool = _migrate_device_defaults()
+	if not existed or settings_migrated:
+		save_to_disk()
+
+
+func _migrate_device_defaults() -> bool:
+	var changed: bool = false
+	var shadows: String = str(_cfg.get_value("settings", "shadows_mode", ""))
+	if shadows not in ["on", "off"]:
+		_cfg.set_value("settings", "shadows_mode", _default_shadows_mode())
+		changed = true
+	var ambient: String = str(_cfg.get_value("settings", "ambient_mode", ""))
+	if ambient not in ["sky", "color"]:
+		_cfg.set_value("settings", "ambient_mode", _default_ambient_mode())
+		changed = true
+	return changed
+
+
+func _is_low_end_device() -> bool:
+	return OS.has_feature("android") and RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+
+func _default_shadows_mode() -> String:
+	return "off" if _is_low_end_device() else "on"
+
+
+func _default_ambient_mode() -> String:
+	return "color" if _is_low_end_device() else "sky"
 
 
 func _migrate_legacy_session() -> void:
@@ -80,11 +114,43 @@ func set_sound_enabled(enabled: bool) -> void:
 
 
 func get_animations_enabled() -> bool:
-	return bool(_cfg.get_value("settings", "animations_enabled", true))
+	return get_animation_speed() != "instant"
 
 
 func set_animations_enabled(enabled: bool) -> void:
 	_cfg.set_value("settings", "animations_enabled", enabled)
+	_cfg.set_value("settings", "animation_speed", "normal" if enabled else "instant")
+
+
+func get_animation_speed() -> String:
+	var speed: String = str(_cfg.get_value("settings", "animation_speed", ""))
+	if speed in ANIMATION_SPEEDS:
+		return speed
+	if not bool(_cfg.get_value("settings", "animations_enabled", true)):
+		return "instant"
+	return "normal"
+
+
+func set_animation_speed(speed: String) -> void:
+	if speed in ANIMATION_SPEEDS:
+		_cfg.set_value("settings", "animation_speed", speed)
+		_cfg.set_value("settings", "animations_enabled", speed != "instant")
+
+
+func get_animation_duration_scale() -> float:
+	match get_animation_speed():
+		"slow": return 1.6
+		"fast": return 0.55
+		"instant": return 0.0
+		_: return 1.0
+
+
+func get_hover_highlight_enabled() -> bool:
+	return bool(_cfg.get_value("settings", "hover_highlight_enabled", true))
+
+
+func set_hover_highlight_enabled(enabled: bool) -> void:
+	_cfg.set_value("settings", "hover_highlight_enabled", enabled)
 
 
 func get_wall_fade_enabled() -> bool:
@@ -123,31 +189,166 @@ func set_ssao_enabled(enabled: bool) -> void:
 	_cfg.set_value("settings", "ssao_enabled", enabled)
 
 
-func get_quality_tier() -> String:
-	return str(_cfg.get_value("settings", "quality_tier", "auto"))
-
-
-func set_quality_tier(tier: String) -> void:
-	if tier in ["auto", "low", "medium", "high"]:
-		_cfg.set_value("settings", "quality_tier", tier)
-
-
 func get_shadows_mode() -> String:
-	return str(_cfg.get_value("settings", "shadows_mode", "auto"))
+	var mode: String = str(_cfg.get_value("settings", "shadows_mode", _default_shadows_mode()))
+	if mode in ["on", "off"]:
+		return mode
+	return _default_shadows_mode()
 
 
 func set_shadows_mode(mode: String) -> void:
-	if mode in ["auto", "on", "off"]:
+	if mode in ["on", "off"]:
 		_cfg.set_value("settings", "shadows_mode", mode)
 
 
 func get_ambient_mode() -> String:
-	return str(_cfg.get_value("settings", "ambient_mode", "auto"))
+	var mode: String = str(_cfg.get_value("settings", "ambient_mode", _default_ambient_mode()))
+	if mode in ["sky", "color"]:
+		return mode
+	return _default_ambient_mode()
 
 
 func set_ambient_mode(mode: String) -> void:
-	if mode in ["auto", "sky", "color"]:
+	if mode in ["sky", "color"]:
 		_cfg.set_value("settings", "ambient_mode", mode)
+
+
+func get_msaa() -> String:
+	var mode: String = str(_cfg.get_value("settings", "msaa", "off"))
+	if mode in MSAA_MODES:
+		return mode
+	return "off"
+
+
+func set_msaa(mode: String) -> void:
+	if mode in MSAA_MODES:
+		_cfg.set_value("settings", "msaa", mode)
+
+
+func get_window_mode() -> String:
+	var mode: String = str(_cfg.get_value("settings", "window_mode", ""))
+	if mode in WINDOW_MODES:
+		return mode
+	return "fullscreen" if _is_mobile() else "windowed"
+
+
+func set_window_mode(mode: String) -> void:
+	if mode in WINDOW_MODES:
+		_cfg.set_value("settings", "window_mode", mode)
+
+
+func get_vsync_enabled() -> bool:
+	return bool(_cfg.get_value("settings", "vsync_enabled", true))
+
+
+func set_vsync_enabled(enabled: bool) -> void:
+	_cfg.set_value("settings", "vsync_enabled", enabled)
+
+
+func get_frame_rate_limit() -> int:
+	return maxi(0, int(_cfg.get_value("settings", "frame_rate_limit", _default_frame_rate_limit())))
+
+
+func set_frame_rate_limit(limit: int) -> void:
+	_cfg.set_value("settings", "frame_rate_limit", maxi(0, limit))
+
+
+func get_master_volume() -> float:
+	return clampf(float(_cfg.get_value("settings", "master_volume", 1.0)), 0.0, 1.0)
+
+
+func set_master_volume(volume: float) -> void:
+	_cfg.set_value("settings", "master_volume", clampf(volume, 0.0, 1.0))
+
+
+func get_sfx_volume() -> float:
+	return clampf(float(_cfg.get_value("settings", "sfx_volume", 1.0)), 0.0, 1.0)
+
+
+func set_sfx_volume(volume: float) -> void:
+	_cfg.set_value("settings", "sfx_volume", clampf(volume, 0.0, 1.0))
+
+
+func get_mute_on_unfocused() -> bool:
+	return bool(_cfg.get_value("settings", "mute_on_unfocused", true))
+
+
+func set_mute_on_unfocused(enabled: bool) -> void:
+	_cfg.set_value("settings", "mute_on_unfocused", enabled)
+
+
+func reset_settings_section(section: String) -> void:
+	match section:
+		"gameplay":
+			set_language("auto")
+			set_animation_speed("normal")
+			set_wall_fade_enabled(true)
+			set_orbit_sensitivity(1.0)
+			set_hover_highlight_enabled(true)
+		"video":
+			set_shadows_mode(_default_shadows_mode())
+			set_ambient_mode(_default_ambient_mode())
+			set_ssao_enabled(true)
+			set_msaa("off")
+			set_vsync_enabled(true)
+			set_frame_rate_limit(_default_frame_rate_limit())
+			set_window_mode("fullscreen" if _is_mobile() else "windowed")
+		"audio":
+			set_sound_enabled(true)
+			set_master_volume(1.0)
+			set_sfx_volume(1.0)
+			set_mute_on_unfocused(true)
+		"controls":
+			reset_bindings()
+
+
+# --- Input Bindings ---
+
+func get_binding_events(action: String) -> Array[InputEvent]:
+	var out: Array[InputEvent] = []
+	var raw: Variant = _cfg.get_value("bindings", action, [])
+	if raw is Array:
+		for ev in raw:
+			if ev is InputEvent:
+				out.append(ev)
+	return out
+
+
+func set_binding_events(action: String, events: Array[InputEvent]) -> void:
+	var stored: Array = []
+	for ev in events:
+		if ev != null:
+			stored.append(ev)
+	_cfg.set_value("bindings", action, stored)
+
+
+func has_binding(action: String) -> bool:
+	return _cfg.has_section_key("bindings", action)
+
+
+func reset_bindings() -> void:
+	if _cfg.has_section("bindings"):
+		_cfg.erase_section("bindings")
+
+
+func apply_bindings() -> void:
+	if not _cfg.has_section("bindings"):
+		return
+	for action in _cfg.get_section_keys("bindings"):
+		if not InputMap.has_action(action):
+			continue
+		var events: Array[InputEvent] = get_binding_events(action)
+		InputMap.action_erase_events(action)
+		for ev in events:
+			InputMap.action_add_event(action, ev)
+
+
+func _is_mobile() -> bool:
+	return OS.has_feature("android") or OS.has_feature("ios")
+
+
+func _default_frame_rate_limit() -> int:
+	return 60 if (OS.has_feature("android") or OS.has_feature("web")) else 0
 
 
 # --- Challenge Mode Records ---

@@ -23,18 +23,26 @@ var _diff_hover_style: StyleBoxFlat = null
 var _diff_active_style: StyleBoxFlat = null
 
 const SAVE_DEBOUNCE_SEC: float = 1.5
-const LANGUAGE_VALUES: Array[String] = ["auto", "en", "zh_CN"]
-const QUALITY_VALUES: Array[String] = ["auto", "low", "medium", "high"]
-const QUALITY_KEYS: Array[String] = ["UI_QUALITY_AUTO", "UI_QUALITY_LOW", "UI_QUALITY_MEDIUM", "UI_QUALITY_HIGH"]
-const SHADOWS_VALUES: Array[String] = ["auto", "on", "off"]
-const SHADOWS_KEYS: Array[String] = ["UI_FOLLOW_QUALITY", "UI_ON", "UI_OFF"]
-const AMBIENT_VALUES: Array[String] = ["auto", "sky", "color"]
-const AMBIENT_KEYS: Array[String] = ["UI_FOLLOW_QUALITY", "UI_AMBIENT_SKY", "UI_AMBIENT_COLOR"]
+const BASE_STEP_DURATION: float = 0.09
+const WINDOW_MODE_DISPLAY: Dictionary = {
+	"windowed": DisplayServer.WINDOW_MODE_WINDOWED,
+	"maximized": DisplayServer.WINDOW_MODE_MAXIMIZED,
+	"fullscreen": DisplayServer.WINDOW_MODE_FULLSCREEN,
+	"exclusive_fullscreen": DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
+}
+const MSAA_DISPLAY: Dictionary = {
+	"off": Viewport.MSAA_DISABLED,
+	"2x": Viewport.MSAA_2X,
+	"4x": Viewport.MSAA_4X,
+	"8x": Viewport.MSAA_8X,
+}
 
 var _save_timer: Timer = null
 var _save_dirty: bool = false
 var _web_flush_cb: Variant = null
 var _hover_refresh_pending: bool = false
+var _applied_window_mode: String = ""
+var _focus_muted: bool = false
 
 @onready var _camera_rig: OrbitCameraRig = $World/OrbitCameraRig
 @onready var _board_view: BoardView3D = $World/BoardView3D
@@ -48,11 +56,14 @@ var _hover_refresh_pending: bool = false
 @onready var _thumb_renderer: LevelThumbnailRenderer = $UI/LevelSelect/ThumbnailRenderer
 @onready var _hud: Control = $UI/Hud
 @onready var _victory_overlay: Control = $UI/VictoryOverlay
-@onready var _settings_overlay: Control = $UI/SettingsOverlay
+@onready var _settings_overlay: SettingsOverlay = $UI/SettingsOverlay
 
 
 func _ready() -> void:
 	_setup_save_debounce()
+	_settings_overlay.setup(_save, _sfx)
+	_settings_overlay.settings_changed.connect(_on_settings_changed)
+	_settings_overlay.close_requested.connect(_close_settings)
 	_apply_settings()
 	_connect_world()
 	_connect_ui()
@@ -98,8 +109,21 @@ func _flush_save() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_flush_save()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_flush_save()
+		if _save.get_mute_on_unfocused() and not _focus_muted:
+			_focus_muted = true
+			var master_bus: int = AudioServer.get_bus_index("Master")
+			if master_bus >= 0:
+				AudioServer.set_bus_mute(master_bus, true)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		if _focus_muted:
+			_focus_muted = false
+			var master_bus: int = AudioServer.get_bus_index("Master")
+			if master_bus >= 0:
+				AudioServer.set_bus_mute(master_bus, false)
 
 
 func _apply_language() -> void:
@@ -114,32 +138,8 @@ func _apply_language() -> void:
 
 
 func _refresh_localized_ui() -> void:
-	var tabs: TabContainer = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs") as TabContainer
-	if tabs != null and tabs.get_tab_count() >= 3:
-		tabs.set_tab_title(0, tr("UI_TAB_GAMEPLAY"))
-		tabs.set_tab_title(1, tr("UI_TAB_AUDIO"))
-		tabs.set_tab_title(2, tr("UI_TAB_VIDEO"))
-
-	var lang_opt: OptionButton = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs/Gameplay/VBox/LanguageRow/LanguageOption") as OptionButton
-	if lang_opt != null and lang_opt.item_count >= 3:
-		lang_opt.set_item_text(0, tr("UI_LANG_AUTO"))
-		lang_opt.set_item_text(1, "English")
-		lang_opt.set_item_text(2, "简体中文")
-
-	var quality_opt: OptionButton = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs/Video/VBox/QualityRow/QualityOption") as OptionButton
-	if quality_opt != null and quality_opt.item_count == QUALITY_KEYS.size():
-		for i in QUALITY_KEYS.size():
-			quality_opt.set_item_text(i, tr(QUALITY_KEYS[i]))
-
-	var shadows_opt: OptionButton = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs/Video/VBox/ShadowsRow/ShadowsOption") as OptionButton
-	if shadows_opt != null and shadows_opt.item_count == SHADOWS_KEYS.size():
-		for i in SHADOWS_KEYS.size():
-			shadows_opt.set_item_text(i, tr(SHADOWS_KEYS[i]))
-
-	var ambient_opt: OptionButton = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs/Video/VBox/AmbientRow/AmbientOption") as OptionButton
-	if ambient_opt != null and ambient_opt.item_count == AMBIENT_KEYS.size():
-		for i in AMBIENT_KEYS.size():
-			ambient_opt.set_item_text(i, tr(AMBIENT_KEYS[i]))
+	if _settings_overlay != null:
+		_settings_overlay.refresh_translations()
 
 	for i in _diff_buttons.size():
 		if i < GameCatalog.DIFFICULTIES.size():
@@ -154,19 +154,88 @@ func _refresh_localized_ui() -> void:
 
 func _apply_settings() -> void:
 	_apply_language()
-	_sfx.sound_enabled = _save.get_sound_enabled()
-	_sfx.animations_enabled = _save.get_animations_enabled()
-	_board_view.animations_enabled = _save.get_animations_enabled()
+	_save.apply_bindings()
+	_apply_gameplay_settings()
+	_apply_audio_settings()
+	_apply_video_settings()
+	_apply_window_mode()
+
+
+func _apply_gameplay_settings() -> void:
+	var animations_on: bool = _save.get_animations_enabled()
+	_sfx.animations_enabled = animations_on
+	_board_view.animations_enabled = animations_on
+	_board_view.step_duration = clampf(
+		BASE_STEP_DURATION * _save.get_animation_duration_scale(), 0.01, 1.0
+	)
 	_board_view.wall_fade_enabled = _save.get_wall_fade_enabled()
+	_board_view.hover_highlight_enabled = _save.get_hover_highlight_enabled()
 	_camera_rig.orbit_sensitivity = _save.get_orbit_sensitivity()
+
+
+func _apply_audio_settings() -> void:
+	_sfx.sound_enabled = _save.get_sound_enabled()
+	_sfx.apply_audio_settings(_save.get_master_volume(), _save.get_sfx_volume())
+
+
+func _apply_video_settings() -> void:
 	var env_node: WorldEnvironment = get_node_or_null("World/WorldEnvironment") as WorldEnvironment
 	var key_light: DirectionalLight3D = get_node_or_null("World/OrbitCameraRig/KeyLight") as DirectionalLight3D
 	var env_res: Environment = env_node.environment if env_node != null else null
-	QualityManager.apply_to_scene(_save, env_res, key_light, get_viewport())
+	var vp: Viewport = get_viewport()
+	QualityManager.apply_to_scene(_save, env_res, key_light, vp)
 	if _thumb_renderer != null:
 		_thumb_renderer.apply_quality_tier(QualityManager.get_effective_tier(_save))
-	if OS.has_feature("android") or OS.has_feature("web"):
-		Engine.max_fps = 60
+	if vp != null:
+		var msaa_mode: int = int(MSAA_DISPLAY.get(_save.get_msaa(), Viewport.MSAA_DISABLED))
+		if vp.msaa_3d != msaa_mode:
+			vp.msaa_3d = msaa_mode
+	if DisplayServer.get_name() != "headless":
+		var vsync_mode: int = (
+			DisplayServer.VSYNC_ENABLED if _save.get_vsync_enabled() else DisplayServer.VSYNC_DISABLED
+		)
+		if DisplayServer.window_get_vsync_mode() != vsync_mode:
+			DisplayServer.window_set_vsync_mode(vsync_mode)
+	var fps_limit: int = _save.get_frame_rate_limit()
+	if Engine.max_fps != fps_limit:
+		Engine.max_fps = fps_limit
+
+
+func _apply_window_mode() -> void:
+	var desired: String = _save.get_window_mode()
+	if desired == _applied_window_mode:
+		return
+	_applied_window_mode = desired
+	if OS.has_feature("android") or OS.has_feature("ios"):
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_mode(int(WINDOW_MODE_DISPLAY.get(desired, DisplayServer.WINDOW_MODE_WINDOWED)))
+
+
+func _mark_save_dirty() -> void:
+	_save_dirty = true
+	if _save_timer != null:
+		_save_timer.start()
+	else:
+		_flush_save()
+
+
+func _on_settings_changed(section: String) -> void:
+	match section:
+		"language":
+			_apply_language()
+		"gameplay":
+			_apply_gameplay_settings()
+		"video":
+			_apply_video_settings()
+		"window_mode":
+			_apply_window_mode()
+		"audio":
+			_apply_audio_settings()
+		"bindings":
+			_save.apply_bindings()
+	_mark_save_dirty()
 
 
 func _apply_responsive_layout() -> void:
@@ -337,20 +406,11 @@ func _layout_level_select(is_portrait: bool, inset_top: int, inset_bottom: int, 
 
 
 func _layout_overlays(vp_size: Vector2) -> void:
-	var settings_card: PanelContainer = _settings_overlay.get_node_or_null("Center/Card") as PanelContainer
-	if settings_card != null:
-		settings_card.custom_minimum_size.x = minf(480.0, vp_size.x - 28.0)
 	var victory_card: PanelContainer = _victory_overlay.get_node_or_null("Center/Card") as PanelContainer
 	if victory_card != null:
 		victory_card.custom_minimum_size.x = minf(340.0, vp_size.x - 32.0)
-
-	var is_mobile_os: bool = OS.has_feature("android") or OS.has_feature("ios")
-	var fs_row: Control = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs/Video/VBox/FullscreenRow") as Control
-	var fs_sep: Control = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs/Video/VBox/Sep1") as Control
-	if fs_row != null:
-		fs_row.visible = not is_mobile_os
-	if fs_sep != null:
-		fs_sep.visible = not is_mobile_os
+	if _settings_overlay != null:
+		_settings_overlay.update_layout()
 
 
 func _connect_world() -> void:
@@ -434,140 +494,22 @@ func _connect_ui() -> void:
 		_show_screen(Screen.LEVEL_SELECT)
 	)
 
-	# Settings Overlay
-	var anim_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/AnimRow/AnimToggle")
-	var wall_fade_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/WallFadeRow/WallFadeToggle")
-	var lang_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/LanguageRow/LanguageOption")
-	var sens_slider: HSlider = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/SensSlider")
-	var sens_label: Label = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/Header/SensValue")
-	var sound_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Audio/VBox/SoundRow/SoundToggle")
-	var quality_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/QualityRow/QualityOption")
-	var shadows_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/ShadowsRow/ShadowsOption")
-	var ambient_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/AmbientRow/AmbientOption")
-	var ssao_row: Control = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/SsaoRow")
-	var ssao_sep: Control = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/SsaoSep")
-	var ssao_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/SsaoRow/SsaoToggle")
-	var fs_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/FullscreenRow/FullscreenToggle")
-
-	lang_opt.add_item(tr("UI_LANG_AUTO"))
-	lang_opt.add_item("English")
-	lang_opt.add_item("简体中文")
-	for key in QUALITY_KEYS:
-		quality_opt.add_item(tr(key))
-	for key in SHADOWS_KEYS:
-		shadows_opt.add_item(tr(key))
-	for key in AMBIENT_KEYS:
-		ambient_opt.add_item(tr(key))
-	_refresh_localized_ui()
-
-	var show_ssao: bool = QualityManager.is_forward_plus()
-	ssao_row.visible = show_ssao
-	ssao_sep.visible = show_ssao
-
-	sound_toggle.toggled.connect(func(on: bool) -> void:
-		_save.set_sound_enabled(on)
-		_apply_settings()
-		_sfx.play_ui_click()
-	)
-	anim_toggle.toggled.connect(func(on: bool) -> void:
-		_save.set_animations_enabled(on)
-		_apply_settings()
-		_sfx.play_ui_click()
-	)
-	wall_fade_toggle.toggled.connect(func(on: bool) -> void:
-		_save.set_wall_fade_enabled(on)
-		_apply_settings()
-		_sfx.play_ui_click()
-	)
-	lang_opt.item_selected.connect(func(idx: int) -> void:
-		_save.set_language(LANGUAGE_VALUES[idx])
-		_apply_language()
-		_sfx.play_ui_click()
-	)
-	sens_slider.value_changed.connect(func(v: float) -> void:
-		_save.set_orbit_sensitivity(v)
-		_camera_rig.orbit_sensitivity = v
-		sens_label.text = "%d%%" % int(round(v * 100.0))
-	)
-	quality_opt.item_selected.connect(func(idx: int) -> void:
-		_save.set_quality_tier(QUALITY_VALUES[idx])
-		_apply_settings()
-		_sfx.play_ui_click()
-	)
-	shadows_opt.item_selected.connect(func(idx: int) -> void:
-		_save.set_shadows_mode(SHADOWS_VALUES[idx])
-		_apply_settings()
-		_sfx.play_ui_click()
-	)
-	ambient_opt.item_selected.connect(func(idx: int) -> void:
-		_save.set_ambient_mode(AMBIENT_VALUES[idx])
-		_apply_settings()
-		_sfx.play_ui_click()
-	)
-	ssao_toggle.toggled.connect(func(on: bool) -> void:
-		_save.set_ssao_enabled(on)
-		_apply_settings()
-		_sfx.play_ui_click()
-	)
-	fs_toggle.toggled.connect(func(on: bool) -> void:
-		DisplayServer.window_set_mode(
-			DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED
-		)
-		_sfx.play_ui_click()
-	)
-	_settings_overlay.get_node("Center/Card/VBox/Footer/BtnDefaults").pressed.connect(func() -> void:
-		_sfx.play_ui_click()
-		_save.set_sound_enabled(true)
-		_save.set_animations_enabled(true)
-		_save.set_wall_fade_enabled(true)
-		_save.set_language("auto")
-		_save.set_orbit_sensitivity(1.0)
-		_save.set_quality_tier("auto")
-		_save.set_shadows_mode("auto")
-		_save.set_ambient_mode("auto")
-		_save.set_ssao_enabled(true)
-		_apply_settings()
-		_sync_settings_ui()
-	)
-	_settings_overlay.get_node("Center/Card/VBox/Footer/BtnClose").pressed.connect(func() -> void:
-		_sfx.play_ui_back()
-		_save_dirty = false
-		if _save_timer != null:
-			_save_timer.stop()
-		_save.save_to_disk()
-		_settings_overlay.visible = false
-		_sync_camera_interaction()
-	)
-
-
-func _sync_settings_ui() -> void:
-	var anim_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/AnimRow/AnimToggle")
-	var wall_fade_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/WallFadeRow/WallFadeToggle")
-	var lang_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/LanguageRow/LanguageOption")
-	var sens_slider: HSlider = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/SensSlider")
-	var sens_label: Label = _settings_overlay.get_node("Center/Card/VBox/Tabs/Gameplay/VBox/SensRow/Header/SensValue")
-	var sound_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Audio/VBox/SoundRow/SoundToggle")
-	var quality_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/QualityRow/QualityOption")
-	var shadows_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/ShadowsRow/ShadowsOption")
-	var ambient_opt: OptionButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/AmbientRow/AmbientOption")
-	var ssao_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/SsaoRow/SsaoToggle")
-	var fs_toggle: CheckButton = _settings_overlay.get_node("Center/Card/VBox/Tabs/Video/VBox/FullscreenRow/FullscreenToggle")
-	sound_toggle.set_pressed_no_signal(_save.get_sound_enabled())
-	anim_toggle.set_pressed_no_signal(_save.get_animations_enabled())
-	wall_fade_toggle.set_pressed_no_signal(_save.get_wall_fade_enabled())
-	lang_opt.select(maxi(0, LANGUAGE_VALUES.find(_save.get_language())))
-	sens_slider.set_value_no_signal(_save.get_orbit_sensitivity())
-	sens_label.text = "%d%%" % int(round(_save.get_orbit_sensitivity() * 100.0))
-	quality_opt.select(maxi(0, QUALITY_VALUES.find(_save.get_quality_tier())))
-	shadows_opt.select(maxi(0, SHADOWS_VALUES.find(_save.get_shadows_mode())))
-	ambient_opt.select(maxi(0, AMBIENT_VALUES.find(_save.get_ambient_mode())))
-	ssao_toggle.set_pressed_no_signal(_save.get_ssao_enabled())
-	fs_toggle.set_pressed_no_signal(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN)
+	# Settings Overlay is self-contained in SettingsOverlay.
 
 
 func _open_settings() -> void:
-	_sync_settings_ui()
+	_settings_overlay.sync_from_save()
+	_settings_overlay.update_layout()
 	_animate_overlay_in(_settings_overlay)
+	_sync_camera_interaction()
+
+
+func _close_settings() -> void:
+	_save_dirty = false
+	if _save_timer != null:
+		_save_timer.stop()
+	_save.save_to_disk()
+	_settings_overlay.visible = false
 	_sync_camera_interaction()
 
 
@@ -905,11 +847,7 @@ func _persist_session() -> void:
 			_save.clear_active_session()
 	else:
 		_save.save_active_session(_current_mode, _board.level_id, _board.get_moves_notation())
-	_save_dirty = true
-	if _save_timer != null:
-		_save_timer.start()
-	else:
-		_flush_save()
+	_mark_save_dirty()
 
 
 func _update_hud() -> void:
@@ -951,14 +889,15 @@ func _quit_game() -> void:
 
 
 func _toggle_fullscreen() -> void:
-	var is_fs: bool = (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN)
-	DisplayServer.window_set_mode(
-		DisplayServer.WINDOW_MODE_WINDOWED if is_fs else DisplayServer.WINDOW_MODE_FULLSCREEN
+	var mode: int = DisplayServer.window_get_mode()
+	var is_fs: bool = (
+		mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 	)
+	_save.set_window_mode("windowed" if is_fs else "fullscreen")
+	_apply_window_mode()
+	_mark_save_dirty()
 	if _settings_overlay.visible:
-		var fs_toggle: CheckButton = _settings_overlay.get_node_or_null("Center/Card/VBox/Tabs/Video/VBox/FullscreenRow/FullscreenToggle") as CheckButton
-		if fs_toggle != null:
-			fs_toggle.set_pressed_no_signal(not is_fs)
+		_settings_overlay.sync_from_save()
 
 
 func _unhandled_input(event: InputEvent) -> void:

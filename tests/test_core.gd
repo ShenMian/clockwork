@@ -15,6 +15,7 @@ func _init() -> void:
 	_test_undo_and_stars()
 	_test_six_face_loops_and_rotations()
 	_test_save_manager()
+	_test_settings_manager()
 	_test_oracle_if_present()
 
 	if _failures == 0:
@@ -316,6 +317,125 @@ func _test_save_manager() -> void:
 
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _test_settings_manager() -> void:
+	var path: String = "user://test_clockwork_settings.cfg"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+	var low_end: bool = OS.has_feature("android") and RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	var expected_shadows: String = "off" if low_end else "on"
+	var expected_ambient: String = "color" if low_end else "sky"
+	var sm: SaveManager = SaveManager.new(path)
+	_assert(FileAccess.file_exists(path), "first launch should persist default settings")
+	_assert(sm.get_shadows_mode() == expected_shadows, "device default shadows mismatch")
+	_assert(sm.get_ambient_mode() == expected_ambient, "device default ambient mismatch")
+	_assert(sm.get_animation_speed() == "normal", "default animation speed mismatch")
+	_assert(sm.get_animations_enabled(), "default animations_enabled mismatch")
+	sm.set_animations_enabled(false)
+	_assert(sm.get_animation_speed() == "instant", "animations off should map to instant speed")
+	_assert(not sm.get_animations_enabled(), "instant speed should disable animations")
+	sm.set_animation_speed("fast")
+	_assert(sm.get_animations_enabled(), "fast speed should enable animations")
+	_assert(is_equal_approx(sm.get_animation_duration_scale(), 0.55), "fast duration scale mismatch")
+	sm.set_master_volume(0.35)
+	sm.set_sfx_volume(1.7)
+	_assert(is_equal_approx(sm.get_master_volume(), 0.35), "master volume mismatch")
+	_assert(is_equal_approx(sm.get_sfx_volume(), 1.0), "sfx volume clamp mismatch")
+	sm.set_frame_rate_limit(-5)
+	_assert(sm.get_frame_rate_limit() == 0, "negative fps limit should clamp to unlimited")
+	sm.set_frame_rate_limit(144)
+	sm.set_msaa("4x")
+	sm.set_window_mode("maximized")
+	sm.set_shadows_mode("off")
+	sm.set_ambient_mode("color")
+	sm.set_shadows_mode("auto")
+	sm.set_ambient_mode("auto")
+	sm.set_vsync_enabled(false)
+	sm.set_mute_on_unfocused(false)
+	sm.set_hover_highlight_enabled(false)
+	sm.set_orbit_sensitivity(9.0)
+	_assert(is_equal_approx(sm.get_orbit_sensitivity(), 3.0), "sensitivity clamp mismatch")
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_Q
+	var arr: Array[InputEvent] = [ev]
+	sm.set_binding_events("undo", arr)
+	_assert(sm.has_binding("undo") and sm.get_binding_events("undo").size() == 1, "binding store mismatch")
+	_assert(sm.save_to_disk() == OK, "settings save_to_disk failed")
+
+	var sm2: SaveManager = SaveManager.new(path)
+	_assert(sm2.get_animation_speed() == "fast", "animation speed reload mismatch")
+	_assert(is_equal_approx(sm2.get_master_volume(), 0.35), "master volume reload mismatch")
+	_assert(sm2.get_frame_rate_limit() == 144, "fps limit reload mismatch")
+	_assert(sm2.get_msaa() == "4x", "msaa reload mismatch")
+	_assert(sm2.get_window_mode() == "maximized", "window mode reload mismatch")
+	_assert(sm2.get_shadows_mode() == "off", "shadows reload mismatch")
+	_assert(sm2.get_ambient_mode() == "color", "ambient reload mismatch")
+	_assert(not sm2.get_vsync_enabled(), "vsync reload mismatch")
+	_assert(not sm2.get_mute_on_unfocused(), "mute_on_unfocused reload mismatch")
+	_assert(not sm2.get_hover_highlight_enabled(), "hover highlight reload mismatch")
+	var loaded: Array[InputEvent] = sm2.get_binding_events("undo")
+	_assert(
+		loaded.size() == 1 and loaded[0] is InputEventKey
+		and (loaded[0] as InputEventKey).physical_keycode == KEY_Q,
+		"binding reload mismatch"
+	)
+	sm2.apply_bindings()
+	var undo_events: Array[InputEvent] = InputMap.action_get_events("undo")
+	_assert(
+		undo_events.size() == 1 and undo_events[0] is InputEventKey
+		and (undo_events[0] as InputEventKey).physical_keycode == KEY_Q,
+		"apply_bindings mismatch"
+	)
+	sm2.reset_settings_section("gameplay")
+	_assert(
+		sm2.get_animation_speed() == "normal" and sm2.get_language() == "auto"
+		and is_equal_approx(sm2.get_orbit_sensitivity(), 1.0) and sm2.get_hover_highlight_enabled(),
+		"gameplay reset mismatch"
+	)
+	sm2.reset_settings_section("audio")
+	_assert(
+		is_equal_approx(sm2.get_master_volume(), 1.0) and is_equal_approx(sm2.get_sfx_volume(), 1.0)
+		and sm2.get_mute_on_unfocused() and sm2.get_sound_enabled(),
+		"audio reset mismatch"
+	)
+	sm2.reset_settings_section("video")
+	_assert(
+		sm2.get_msaa() == "off" and sm2.get_vsync_enabled()
+		and sm2.get_shadows_mode() == expected_shadows
+		and sm2.get_ambient_mode() == expected_ambient,
+		"video reset mismatch"
+	)
+	sm2.reset_settings_section("controls")
+	_assert(not sm2.has_binding("undo"), "controls reset mismatch")
+	InputMap.load_from_project_settings()
+
+	var legacy_path: String = "user://test_clockwork_settings_legacy.cfg"
+	if FileAccess.file_exists(legacy_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(legacy_path))
+	var legacy_cfg := ConfigFile.new()
+	legacy_cfg.set_value("settings", "shadows_mode", "auto")
+	legacy_cfg.set_value("settings", "ambient_mode", "auto")
+	legacy_cfg.save(legacy_path)
+	var legacy_sm: SaveManager = SaveManager.new(legacy_path)
+	_assert(
+		legacy_sm.get_shadows_mode() == expected_shadows
+		and legacy_sm.get_ambient_mode() == expected_ambient,
+		"legacy auto shadows/ambient migration mismatch"
+	)
+	var migrated_cfg := ConfigFile.new()
+	_assert(migrated_cfg.load(legacy_path) == OK, "migrated settings file reload failed")
+	_assert(
+		str(migrated_cfg.get_value("settings", "shadows_mode", "")) == expected_shadows
+		and str(migrated_cfg.get_value("settings", "ambient_mode", "")) == expected_ambient,
+		"migrated device defaults were not persisted"
+	)
+
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if FileAccess.file_exists(legacy_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(legacy_path))
 
 
 func _test_oracle_if_present() -> void:

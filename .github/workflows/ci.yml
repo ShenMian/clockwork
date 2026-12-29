@@ -82,6 +82,9 @@ jobs:
       - name: Run view math tests
         run: godot --headless --path . --script res://tests/test_view_math.gd --quit
 
+      - name: Run settings UI tests
+        run: godot --headless --path . --script res://tests/test_settings_ui.gd
+
       - name: Run algorithm bridge tests
         env:
           CLOCKWORK_REQUIRE_GDEXTENSION: "1"

@@ -39,6 +39,11 @@ const WALL_FADE_MIN_ALPHA: float = 0.25
 const WALL_FADE_EPSILON: float = 0.01
 
 @export var animations_enabled: bool = true
+@export var hover_highlight_enabled: bool = true:
+	set(value):
+		hover_highlight_enabled = value
+		if not hover_highlight_enabled:
+			set_hovered_pusher(Vector3i(-1, -1, -1))
 @export var outline_overlay_path: NodePath = ^"../../ScreenSpaceOutline"
 @export var wall_fade_enabled: bool = true:
 	set(value):
@@ -655,7 +660,7 @@ func _clear_pipe_nodes() -> void:
 ## layer. Pass Vector3i(-1, -1, -1) to clear.
 func set_hovered_pusher(owner_head: Vector3i) -> void:
 	var new_idx: int = -1
-	if _board != null and owner_head.x >= 0:
+	if _board != null and owner_head.x >= 0 and hover_highlight_enabled:
 		new_idx = CubeTopology.cell_index(owner_head.x, owner_head.y, owner_head.z, _board.size)
 	if new_idx == _hovered_pusher_idx:
 		return
