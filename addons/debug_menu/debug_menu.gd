@@ -53,6 +53,8 @@ enum Style {
 var style := Style.HIDDEN:
 	set(value):
 		style = value
+		if is_inside_tree():
+			RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), style != Style.HIDDEN)
 		match style:
 			Style.HIDDEN:
 				visible = false
@@ -166,7 +168,7 @@ func _init() -> void:
 		InputMap.action_add_event("debug_menu_screenshot", event)
 
 func _ready() -> void:
-	if not OS.is_debug_build():
+	if OS.has_feature("web") and not OS.is_debug_build():
 		queue_free()
 		return
 	if DisplayServer.get_name() == "headless":
@@ -217,9 +219,8 @@ func _ready() -> void:
 			if Engine.get_version_info()["hex"] >= 0x040100:
 				Callable(Thread, "set_thread_safety_checks_enabled").call(false)
 
-			# Enable required time measurements to display CPU/GPU frame time information.
-			# These lines are time-consuming operations, so run them in a separate thread.
-			RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+			# Measure render time lazily only when DebugMenu is visible (see `style` setter)
+			# so hidden mode incurs zero per-frame GPU/CPU timestamp overhead.
 			update_information_label()
 			update_settings_label()
 	)
