@@ -119,3 +119,9 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 text = "UI_MENU_SETTINGS"
 alignment = 0
+
+[node name="BtnQuit" type="Button" parent="ActionsBox" unique_id=1842937516]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "UI_MENU_QUIT"
+alignment = 0

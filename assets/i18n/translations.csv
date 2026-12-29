@@ -3,6 +3,7 @@ UI_GAME_TITLE,CLOCKWORK,CLOCKWORK
 UI_MENU_CONTINUE,Continue,继续游戏
 UI_MENU_LEVELS,Levels,选择关卡
 UI_MENU_SETTINGS,Settings,设置
+UI_MENU_QUIT,Quit,退出
 UI_HUD_MENU,Menu,菜单
 UI_HUD_PREV,Previous Level,上一关
 UI_HUD_UNDO,Undo,撤销

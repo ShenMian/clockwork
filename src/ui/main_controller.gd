@@ -217,6 +217,8 @@ func _layout_main_menu(is_portrait: bool, inset_top: int, inset_bottom: int) -> 
 	var btn_cont: Button = actions.get_node("BtnContinue") as Button
 	var btn_levels: Button = actions.get_node("BtnLevels") as Button
 	var btn_settings: Button = actions.get_node("BtnSettings") as Button
+	var btn_quit: Button = actions.get_node("BtnQuit") as Button
+	btn_quit.visible = not OS.has_feature("web")
 
 	if is_portrait:
 		header.anchor_left = 0.0
@@ -239,10 +241,10 @@ func _layout_main_menu(is_portrait: bool, inset_top: int, inset_bottom: int) -> 
 		actions.offset_right = -24.0
 		var bot_pad: float = float(maxi(28, inset_bottom + 20))
 		actions.offset_bottom = -bot_pad
-		actions.offset_top = -bot_pad - 180.0
+		actions.offset_top = -bot_pad - 244.0
 		actions.alignment = BoxContainer.ALIGNMENT_END
 		actions.add_theme_constant_override("separation", 12)
-		for btn in [btn_cont, btn_levels, btn_settings]:
+		for btn in [btn_cont, btn_levels, btn_settings, btn_quit]:
 			btn.custom_minimum_size.y = 52.0
 			btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:
@@ -265,13 +267,14 @@ func _layout_main_menu(is_portrait: bool, inset_top: int, inset_bottom: int) -> 
 		actions.offset_left = 48.0
 		actions.offset_right = 272.0
 		actions.offset_top = -32.0
-		actions.offset_bottom = 132.0
+		actions.offset_bottom = 178.0
 		actions.alignment = BoxContainer.ALIGNMENT_BEGIN
 		actions.add_theme_constant_override("separation", 10)
 		btn_cont.custom_minimum_size.y = 46.0
 		btn_levels.custom_minimum_size.y = 46.0
 		btn_settings.custom_minimum_size.y = 44.0
-		for btn in [btn_cont, btn_levels, btn_settings]:
+		btn_quit.custom_minimum_size.y = 44.0
+		for btn in [btn_cont, btn_levels, btn_settings, btn_quit]:
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 
@@ -380,6 +383,10 @@ func _connect_ui() -> void:
 	_main_menu.get_node("ActionsBox/BtnSettings").pressed.connect(func() -> void:
 		_sfx.play_ui_click()
 		_open_settings()
+	)
+	_main_menu.get_node("ActionsBox/BtnQuit").pressed.connect(func() -> void:
+		_sfx.play_ui_back()
+		_quit_game()
 	)
 
 	# Level Select (Unified virtualized preview browser)
@@ -936,6 +943,11 @@ func _open_main_menu() -> void:
 	_sfx.play_ui_back()
 	_persist_session()
 	_show_screen(Screen.MAIN_MENU)
+
+
+func _quit_game() -> void:
+	_flush_save()
+	get_tree().quit()
 
 
 func _toggle_fullscreen() -> void:
