@@ -509,10 +509,6 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not _connected or _popup.visible:
 		return
-	if event.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		_on_close_pressed()
-		return
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if (

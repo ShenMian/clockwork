@@ -901,20 +901,6 @@ func _toggle_fullscreen() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("open_menu"):
-		if _screen == Screen.GAMEPLAY and not _victory_overlay.visible and not _settings_overlay.visible:
-			_open_main_menu()
-			get_viewport().set_input_as_handled()
-		return
 	if event.is_action_pressed("toggle_fullscreen"):
 		_toggle_fullscreen()
 		get_viewport().set_input_as_handled()
-		return
-	if _screen != Screen.GAMEPLAY:
-		return
-	if event.is_action_pressed("undo"):
-		_do_undo()
-	elif event.is_action_pressed("redo"):
-		_do_redo()
-	elif event.is_action_pressed("reset"):
-		_do_reset()

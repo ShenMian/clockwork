@@ -52,6 +52,34 @@ corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
+[sub_resource type="InputEventAction" id="InputEventAction_open_menu"]
+action = &"open_menu"
+pressed = true
+
+[sub_resource type="Shortcut" id="Shortcut_open_menu"]
+events = [SubResource("InputEventAction_open_menu")]
+
+[sub_resource type="InputEventAction" id="InputEventAction_reset"]
+action = &"reset"
+pressed = true
+
+[sub_resource type="Shortcut" id="Shortcut_reset"]
+events = [SubResource("InputEventAction_reset")]
+
+[sub_resource type="InputEventAction" id="InputEventAction_undo"]
+action = &"undo"
+pressed = true
+
+[sub_resource type="Shortcut" id="Shortcut_undo"]
+events = [SubResource("InputEventAction_undo")]
+
+[sub_resource type="InputEventAction" id="InputEventAction_redo"]
+action = &"redo"
+pressed = true
+
+[sub_resource type="Shortcut" id="Shortcut_redo"]
+events = [SubResource("InputEventAction_redo")]
+
 [node name="Hud" type="Control" unique_id=974107119]
 layout_mode = 3
 anchors_preset = 15
@@ -91,6 +119,7 @@ custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 size_flags_vertical = 4
 tooltip_text = "UI_HUD_MENU"
+shortcut = SubResource("Shortcut_open_menu")
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
@@ -145,6 +174,7 @@ alignment = 1
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 tooltip_text = "UI_HUD_RESET"
+shortcut = SubResource("Shortcut_reset")
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
@@ -163,6 +193,7 @@ mouse_filter = 2
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 tooltip_text = "UI_HUD_UNDO"
+shortcut = SubResource("Shortcut_undo")
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
@@ -175,6 +206,7 @@ expand_icon = true
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 tooltip_text = "UI_HUD_REDO"
+shortcut = SubResource("Shortcut_redo")
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
