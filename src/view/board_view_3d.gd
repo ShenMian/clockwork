@@ -26,12 +26,17 @@ const CRATE_DUST_SCENE: PackedScene = preload("res://scenes/vfx/crate_dust.tscn"
 const PISTON_EXHAUST_SCENE: PackedScene = preload("res://scenes/vfx/piston_exhaust.tscn")
 const PISTON_SCENE: PackedScene = preload("res://scenes/board/piston.tscn")
 const TARGET_SCENE: PackedScene = preload("res://scenes/board/target_zone.tscn")
+const WAYPOINT_MARKER_SCENE: PackedScene = preload("res://scenes/board/waypoint_marker.tscn")
 
 const GLOW_AMBER_MAT: Material = preload("res://assets/materials/mat_glow_amber.tres")
 const OutlineLayer = preload("res://src/view/outline_layer.gd")
 const ELBOW_REVEAL_SHADER: Shader = preload("res://assets/shaders/elbow_reveal.gdshader")
 const WALL_DITHER_SHADER: Shader = preload("res://assets/shaders/wall_dither.gdshader")
 const HAZARD_OVERLAY_SHADER: Shader = preload("res://assets/shaders/hazard_overlay.gdshader")
+const WAYPOINT_MARKER_SHADER: Shader = preload("res://assets/shaders/waypoint_marker.gdshader")
+
+const WAYPOINT_RESTORABLE_COLOR: Color = Color(0.24, 0.86, 0.78)
+const WAYPOINT_MUTATING_COLOR: Color = Color(1.0, 0.56, 0.18)
 
 const CORE_FACE_CULL_MARGIN: float = 0.05
 const CORE_OCCLUDER_INSET: float = 0.12
@@ -71,6 +76,7 @@ var _core_occluder: Area3D
 var _targets_root: Node3D
 var _entities_root: Node3D
 var _pipes_root: Node3D
+var _waypoints_root: Node3D
 var _vfx_root: Node3D
 
 var _core_mesh_cache: Mesh = null
@@ -80,18 +86,24 @@ var _piston_pool: Array[Node3D] = []
 var _target_pool: Array[Node3D] = []
 var _pipe_straight_pool: Array[Node3D] = []
 var _pipe_elbow_pool: Array[Node3D] = []
+var _waypoint_pool: Array[Node3D] = []
 var _active_crates: Array[Node3D] = []
 var _active_pistons: Array[Node3D] = []
 var _active_targets: Array[Node3D] = []
 var _active_straight_pipes: Array[Node3D] = []
 var _active_elbow_pipes: Array[Node3D] = []
+var _active_waypoints: Array[Node3D] = []
 
 var _board: BoardState = null
 var _target_nodes: Dictionary = {} # cell_idx -> Node3D
 var _entity_nodes: Dictionary = {} # cell_idx -> Node3D (crate or pusher)
 var _pipe_nodes: Array[Node3D] = []
 var _pusher_pipes: Dictionary = {} # base_idx -> Array[Node3D]
+var _waypoint_nodes: Dictionary = {} # cell_idx -> {"node": Node3D, "mutating": bool}
+var _waypoint_mats: Dictionary = {} # key -> ShaderMaterial
 var _hovered_pusher_idx: int = -1
+var _selected_crate_idx: int = -1
+var _hovered_waypoint_idx: int = -1
 var _outline_overlay: Node = null
 var _active_pusher_indices: Dictionary = {}
 var _active_pushers_available: bool = false
@@ -144,6 +156,10 @@ func _ensure_containers() -> void:
 	_pipes_root.name = "Pipes"
 	add_child(_pipes_root)
 
+	_waypoints_root = Node3D.new()
+	_waypoints_root.name = "Waypoints"
+	add_child(_waypoints_root)
+
 	_vfx_root = Node3D.new()
 	_vfx_root.name = "Effects"
 	add_child(_vfx_root)
@@ -157,6 +173,7 @@ func is_animating() -> bool:
 func bind_board(board: BoardState) -> void:
 	_ensure_containers()
 	_kill_tween()
+	clear_crate_selection()
 	_board = board
 	if _board == null:
 		return
@@ -332,6 +349,7 @@ func rebuild_dynamic() -> void:
 				if v == BoardState.CELL_CRATE:
 					var crate: Node3D = _acquire_pooled(_crate_pool, _active_crates, CRATE_SCENE, _entities_root)
 					crate.transform = CubeTransform.cell_transform(f, r, c, n)
+					_set_click_meta(crate, Vector3i(f, r, c))
 					_entity_nodes[idx] = crate
 				elif BoardState.is_pusher_value(v):
 					var d: int = v - BoardState.CELL_PUSHER_BASE
@@ -348,6 +366,8 @@ func rebuild_dynamic() -> void:
 	_update_active_pushers()
 	_update_dead_crates()
 	_apply_hover_outline(_hovered_pusher_idx, true)
+	_apply_selected_crate_outline(_selected_crate_idx, true)
+	_refresh_outline_pass_active()
 
 
 ## Animates or snaps a single BoardState move event returned by `BoardState.apply_move`.
@@ -691,6 +711,111 @@ func set_hovered_pusher(owner_head: Vector3i) -> void:
 	_hovered_pusher_idx = new_idx
 	if _hovered_pusher_idx >= 0:
 		_apply_hover_outline(_hovered_pusher_idx, true)
+	_refresh_outline_pass_active()
+
+
+## Highlights the selected crate on the outline layer. Pass Vector3i(-1, -1, -1) to clear.
+func set_selected_crate(cell: Vector3i) -> void:
+	var new_idx: int = -1
+	if _board != null and cell.x >= 0:
+		new_idx = CubeTopology.cell_index(cell.x, cell.y, cell.z, _board.size)
+	if new_idx == _selected_crate_idx:
+		return
+	if _selected_crate_idx >= 0:
+		_apply_selected_crate_outline(_selected_crate_idx, false)
+	_selected_crate_idx = new_idx
+	if _selected_crate_idx >= 0:
+		_apply_selected_crate_outline(_selected_crate_idx, true)
+	_refresh_outline_pass_active()
+
+
+## Renders clickable waypoint markers for reachable crate positions.
+## Expects arrays of cell Vector3i (or Dictionaries containing a "cell" Vector3i).
+func set_waypoints(restorable: Array, mutating: Array) -> void:
+	_ensure_containers()
+	clear_waypoints()
+	if _board == null:
+		return
+	var n: int = _board.size
+	for entry in restorable:
+		var cell: Vector3i = entry["cell"] if entry is Dictionary else (entry as Vector3i)
+		_spawn_waypoint_marker(cell, false, n)
+	for entry in mutating:
+		var cell: Vector3i = entry["cell"] if entry is Dictionary else (entry as Vector3i)
+		_spawn_waypoint_marker(cell, true, n)
+
+
+func clear_waypoints() -> void:
+	_hovered_waypoint_idx = -1
+	_waypoint_nodes.clear()
+	if not _active_waypoints.is_empty():
+		_recycle_all(_active_waypoints, _waypoint_pool)
+
+
+func set_hovered_waypoint(cell: Vector3i) -> void:
+	var new_idx: int = -1
+	if _board != null and cell.x >= 0:
+		var idx: int = CubeTopology.cell_index(cell.x, cell.y, cell.z, _board.size)
+		if _waypoint_nodes.has(idx):
+			new_idx = idx
+	if new_idx == _hovered_waypoint_idx:
+		return
+	if _hovered_waypoint_idx >= 0 and _waypoint_nodes.has(_hovered_waypoint_idx):
+		var old_entry: Dictionary = _waypoint_nodes[_hovered_waypoint_idx]
+		_apply_waypoint_material(old_entry["node"] as Node3D, bool(old_entry["mutating"]), false)
+	_hovered_waypoint_idx = new_idx
+	if _hovered_waypoint_idx >= 0 and _waypoint_nodes.has(_hovered_waypoint_idx):
+		var new_entry: Dictionary = _waypoint_nodes[_hovered_waypoint_idx]
+		_apply_waypoint_material(new_entry["node"] as Node3D, bool(new_entry["mutating"]), true)
+
+
+func clear_crate_selection() -> void:
+	clear_waypoints()
+	set_selected_crate(Vector3i(-1, -1, -1))
+
+
+func _spawn_waypoint_marker(cell: Vector3i, is_mutating: bool, n: int) -> void:
+	if cell.x < 0 or cell.y < 0 or cell.z < 0:
+		return
+	var idx: int = CubeTopology.cell_index(cell.x, cell.y, cell.z, n)
+	if _waypoint_nodes.has(idx):
+		return
+	var marker: Node3D = _acquire_pooled(
+		_waypoint_pool, _active_waypoints, WAYPOINT_MARKER_SCENE, _waypoints_root
+	)
+	marker.transform = CubeTransform.cell_transform(cell.x, cell.y, cell.z, n)
+	_set_click_meta(marker, cell)
+	_apply_waypoint_material(marker, is_mutating, false)
+	_waypoint_nodes[idx] = {"node": marker, "mutating": is_mutating}
+
+
+func _get_waypoint_material(is_mutating: bool, is_pad: bool, hovered: bool) -> ShaderMaterial:
+	var key: String = "%d_%d_%d" % [int(is_mutating), int(is_pad), int(hovered)]
+	if _waypoint_mats.has(key):
+		return _waypoint_mats[key] as ShaderMaterial
+	var sm := ShaderMaterial.new()
+	sm.shader = WAYPOINT_MARKER_SHADER
+	sm.set_shader_parameter(
+		"marker_color", WAYPOINT_MUTATING_COLOR if is_mutating else WAYPOINT_RESTORABLE_COLOR
+	)
+	sm.set_shader_parameter(
+		"box_half", Vector3(0.40, 0.02, 0.40) if is_pad else Vector3(0.45, 0.45, 0.45)
+	)
+	sm.set_shader_parameter("is_pad", 1.0 if is_pad else 0.0)
+	sm.set_shader_parameter("hovered", 1.0 if hovered else 0.0)
+	_waypoint_mats[key] = sm
+	return sm
+
+
+func _apply_waypoint_material(marker: Node3D, is_mutating: bool, hovered: bool) -> void:
+	if marker == null or not is_instance_valid(marker):
+		return
+	var shell: MeshInstance3D = marker.get_node_or_null("Shell") as MeshInstance3D
+	if shell != null:
+		shell.material_override = _get_waypoint_material(is_mutating, false, hovered)
+	var pad: MeshInstance3D = marker.get_node_or_null("Pad") as MeshInstance3D
+	if pad != null:
+		pad.material_override = _get_waypoint_material(is_mutating, true, hovered)
 
 
 func _update_active_pushers() -> void:
@@ -744,17 +869,37 @@ func _apply_hover_outline(base_idx: int, enabled: bool) -> void:
 		not _active_pushers_available or _active_pusher_indices.has(base_idx)
 	)
 	var show: bool = enabled and allow_outline
-	var has_target: bool = false
 	var piston_node: Node3D = _entity_nodes.get(base_idx)
 	if piston_node != null and is_instance_valid(piston_node):
 		OutlineLayer.set_recursive(piston_node, show)
-		has_target = true
 	if _pusher_pipes.has(base_idx):
 		for seg in _pusher_pipes[base_idx]:
 			if is_instance_valid(seg):
 				OutlineLayer.set_recursive(seg, show)
-				has_target = true
-	_set_outline_pass_active(show and has_target)
+
+
+func _apply_selected_crate_outline(crate_idx: int, enabled: bool) -> void:
+	if crate_idx < 0:
+		return
+	var crate_node: Node3D = _entity_nodes.get(crate_idx)
+	if crate_node != null and is_instance_valid(crate_node):
+		OutlineLayer.set_recursive(crate_node, enabled)
+
+
+func _refresh_outline_pass_active() -> void:
+	var pusher_active: bool = (
+		_hovered_pusher_idx >= 0
+		and (not _active_pushers_available or _active_pusher_indices.has(_hovered_pusher_idx))
+		and (
+			is_instance_valid(_entity_nodes.get(_hovered_pusher_idx))
+			or _pusher_pipes.has(_hovered_pusher_idx)
+		)
+	)
+	var crate_active: bool = (
+		_selected_crate_idx >= 0
+		and is_instance_valid(_entity_nodes.get(_selected_crate_idx))
+	)
+	_set_outline_pass_active(pusher_active or crate_active)
 
 
 func _set_outline_pass_active(active: bool) -> void:

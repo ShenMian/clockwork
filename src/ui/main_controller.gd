@@ -24,6 +24,7 @@ var _diff_active_style: StyleBoxFlat = null
 
 const SAVE_DEBOUNCE_SEC: float = 1.5
 const BASE_STEP_DURATION: float = 0.09
+const WAYPOINT_MAX_STATES: int = 50000
 const WEB_FONT_PATH: String = "res://assets/fonts/Sarasa-1.0.33/SarasaUiSC-Regular.woff2"
 const WINDOW_MODE_DISPLAY: Dictionary = {
 	"windowed": DisplayServer.WINDOW_MODE_WINDOWED,
@@ -48,10 +49,13 @@ var _focus_muted: bool = false
 var _solver: AlgorithmBridge = AlgorithmBridge.new()
 var _solver_running: bool = false
 var _solver_autoplay: bool = false
+var _autoplay_from_solver: bool = false
 var _autoplay_moves: Array[Vector3i] = []
 var _autoplay_index: int = 0
 var _autoplay_stepping: bool = false
 var _solve_tween: Tween = null
+var _selected_crate: Vector3i = Vector3i(-1, -1, -1)
+var _waypoint_moves: Dictionary = {} # Vector3i -> Array[Vector3i]
 
 @onready var _camera_rig: OrbitCameraRig = $World/OrbitCameraRig
 @onready var _board_view: BoardView3D = $World/BoardView3D
@@ -483,9 +487,20 @@ func _on_cell_hovered(face: int, row: int, col: int) -> void:
 		_screen != Screen.GAMEPLAY or _victory_overlay.visible or _settings_overlay.visible
 		or _solver_running or _solver_autoplay
 	):
+		_board_view.set_hovered_waypoint(Vector3i(-1, -1, -1))
 		_board_view.set_hovered_pusher(Vector3i(-1, -1, -1))
 		return
 	if face < 0 or _board_view.is_animating():
+		_board_view.set_hovered_waypoint(Vector3i(-1, -1, -1))
+		_board_view.set_hovered_pusher(Vector3i(-1, -1, -1))
+		return
+	var hovered := Vector3i(face, row, col)
+	if _waypoint_moves.has(hovered):
+		_board_view.set_hovered_pusher(Vector3i(-1, -1, -1))
+		_board_view.set_hovered_waypoint(hovered)
+		return
+	_board_view.set_hovered_waypoint(Vector3i(-1, -1, -1))
+	if _board.get_cell(face, row, col) == BoardState.CELL_CRATE:
 		_board_view.set_hovered_pusher(Vector3i(-1, -1, -1))
 		return
 	var owner: Vector3i = _board.find_owner_pusher(face, row, col)
@@ -597,6 +612,7 @@ func _animate_overlay_in(overlay: Control) -> void:
 
 func _show_screen(scr: Screen) -> void:
 	if scr != Screen.GAMEPLAY:
+		_clear_crate_selection()
 		_stop_solver()
 		_solver_panel.close()
 	_screen = scr
@@ -723,6 +739,7 @@ func _on_continue_pressed() -> void:
 
 
 func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
+	_clear_crate_selection()
 	_stop_solver()
 	_solver_panel.close()
 	var pack_name: String = str(diff["pack"])
@@ -813,6 +830,7 @@ func _on_solve_pressed() -> void:
 		or _board.is_solved()
 	):
 		return
+	_clear_crate_selection()
 	_clear_click_queue()
 	var algorithm: String = _save.get_solver_algorithm()
 	var strategy: String = _save.get_solver_strategy()
@@ -833,19 +851,20 @@ func _on_solve_pressed() -> void:
 
 
 func _stop_solver() -> void:
-	var was_active: bool = _solver_running or _solver_autoplay
+	var notify_panel: bool = _solver_running or (_solver_autoplay and _autoplay_from_solver)
 	_solver_running = false
 	if _solver.available:
 		_solver.stop_solve()
 	_finish_autoplay()
 	_stop_solve_pulse()
-	if was_active:
+	if notify_panel:
 		_solver_panel.finish("IDLE")
 	_update_hud()
 
 
-func _start_autoplay(moves: Array) -> void:
+func _start_autoplay(moves: Array, from_solver: bool = true) -> void:
 	_solver_autoplay = true
+	_autoplay_from_solver = from_solver
 	_autoplay_moves.clear()
 	for mv in moves:
 		if mv is Vector3i:
@@ -860,6 +879,7 @@ func _start_autoplay(moves: Array) -> void:
 
 func _finish_autoplay() -> void:
 	_solver_autoplay = false
+	_autoplay_from_solver = false
 	_autoplay_moves.clear()
 	_autoplay_index = 0
 	_autoplay_stepping = false
@@ -889,6 +909,64 @@ func _autoplay_step() -> void:
 		call_deferred("_autoplay_step")
 
 
+func _select_crate(crate_cell: Vector3i) -> void:
+	_clear_crate_selection()
+	if not _solver.available:
+		return
+	var result: Dictionary = _solver.crate_waypoints(
+		_board.size, _board.cells, _board.dest, crate_cell, {"max_states": WAYPOINT_MAX_STATES}
+	)
+	if not bool(result.get("ok", false)):
+		var err: String = str(result.get("error", ""))
+		if err != "extension_unavailable":
+			_sfx.play_blocked()
+		return
+
+	var restorable_cells: Array[Vector3i] = []
+	var mutating_cells: Array[Vector3i] = []
+	_collect_waypoints(result.get("restorable", []), crate_cell, restorable_cells)
+	_collect_waypoints(result.get("mutating", []), crate_cell, mutating_cells)
+
+	if restorable_cells.is_empty() and mutating_cells.is_empty():
+		_sfx.play_blocked()
+		return
+
+	_selected_crate = crate_cell
+	_board_view.set_selected_crate(crate_cell)
+	_board_view.set_waypoints(restorable_cells, mutating_cells)
+	_sfx.play_ui_click()
+
+
+func _collect_waypoints(entries: Array, crate_cell: Vector3i, out_cells: Array[Vector3i]) -> void:
+	for entry in entries:
+		if not (entry is Dictionary):
+			continue
+		var dict: Dictionary = entry as Dictionary
+		var cell: Variant = dict.get("cell", Vector3i(-1, -1, -1))
+		if not (cell is Vector3i):
+			continue
+		var target_cell: Vector3i = cell as Vector3i
+		var raw_moves: Array = dict.get("moves", [])
+		if target_cell == crate_cell or raw_moves.is_empty():
+			continue
+		var typed_moves: Array[Vector3i] = []
+		for mv in raw_moves:
+			if mv is Vector3i:
+				typed_moves.append(mv as Vector3i)
+		if typed_moves.is_empty():
+			continue
+		_waypoint_moves[target_cell] = typed_moves
+		out_cells.append(target_cell)
+
+
+func _clear_crate_selection() -> void:
+	var had_selection: bool = _selected_crate.x >= 0 or not _waypoint_moves.is_empty()
+	_selected_crate = Vector3i(-1, -1, -1)
+	_waypoint_moves.clear()
+	if had_selection and _board_view != null:
+		_board_view.clear_crate_selection()
+
+
 func _on_cell_clicked(face: int, row: int, col: int) -> void:
 	if (
 		_screen != Screen.GAMEPLAY or _victory_overlay.visible or _settings_overlay.visible
@@ -896,8 +974,28 @@ func _on_cell_clicked(face: int, row: int, col: int) -> void:
 	):
 		return
 	if _board_view.is_animating():
-		_camera_rig.enqueue_click(face, row, col)
+		_clear_crate_selection()
+		if face >= 0:
+			_camera_rig.enqueue_click(face, row, col)
 		return
+	if face < 0:
+		_clear_crate_selection()
+		return
+	var clicked := Vector3i(face, row, col)
+	if _waypoint_moves.has(clicked):
+		var moves: Array = _waypoint_moves[clicked]
+		_clear_crate_selection()
+		_sfx.play_ui_click()
+		_start_autoplay(moves, false)
+		return
+	if _board.get_cell(face, row, col) == BoardState.CELL_CRATE:
+		if clicked == _selected_crate:
+			_clear_crate_selection()
+			_sfx.play_ui_back()
+		else:
+			_select_crate(clicked)
+		return
+	_clear_crate_selection()
 	_try_activate(face, row, col)
 
 
@@ -960,6 +1058,7 @@ func _try_activate(face: int, row: int, col: int) -> void:
 
 
 func _on_level_solved() -> void:
+	_clear_crate_selection()
 	_victory_shown = true
 	_sfx.play_level_complete()
 	var title: Label = _victory_overlay.get_node("Center/Card/VBox/Title")
@@ -1007,6 +1106,7 @@ func _on_level_solved() -> void:
 func _do_undo() -> void:
 	if _screen != Screen.GAMEPLAY or _victory_overlay.visible:
 		return
+	_clear_crate_selection()
 	if _solver_running or _solver_autoplay:
 		_stop_solver()
 	_clear_click_queue()
@@ -1021,6 +1121,7 @@ func _do_undo() -> void:
 func _do_redo() -> void:
 	if _screen != Screen.GAMEPLAY or _victory_overlay.visible:
 		return
+	_clear_crate_selection()
 	if _solver_running or _solver_autoplay:
 		_stop_solver()
 	_clear_click_queue()
@@ -1035,6 +1136,7 @@ func _do_redo() -> void:
 func _do_reset() -> void:
 	if _screen != Screen.GAMEPLAY:
 		return
+	_clear_crate_selection()
 	if _solver_running or _solver_autoplay:
 		_stop_solver()
 	_clear_click_queue()

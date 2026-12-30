@@ -2,6 +2,8 @@ extends SceneTree
 ## Headless verification for the solver panel and solve-to-autoplay flow.
 ## Run: godot --headless --path . --script res://tests/test_solver_flow.gd --quit
 
+const OutlineLayer = preload("res://src/view/outline_layer.gd")
+
 var _checks: int = 0
 var _failures: int = 0
 
@@ -104,6 +106,7 @@ func _test_controller_flow() -> void:
 	_assert(panel.status == "IDLE", "cancelled solve should show idle")
 
 	await _test_dead_crate_feedback(main, sm)
+	await _test_crate_waypoints_flow(main)
 
 	get_root().remove_child(main)
 	main.free()
@@ -175,4 +178,162 @@ r $ _ .
 	_assert(
 		live_crate != null and not _has_overlay_material(live_crate),
 		"pooled crate should clear the hazard overlay"
+	)
+
+
+func _has_outline_layer(node: Node) -> bool:
+	if node is VisualInstance3D and ((node as VisualInstance3D).layers & OutlineLayer.LAYER_MASK) != 0:
+		return true
+	for child in node.get_children():
+		if _has_outline_layer(child):
+			return true
+	return false
+
+
+func _test_crate_waypoints_flow(main: Node) -> void:
+	var bridge := AlgorithmBridge.new()
+	_assert(bridge.available, "crate waypoints flow test needs the bridge")
+	if not bridge.available:
+		return
+	var board: BoardState = main.get("_board") as BoardState
+	var view: BoardView3D = main.get("_board_view") as BoardView3D
+	var panel: SolverPanel = main.get_node("UI/SolverPanel") as SolverPanel
+	var wp_cwl: String = """
+format = "cwl/1"
+id = "waypoint-flow"
+size = 4
+par = 2
+default_face = "wall"
+[faces]
+F = \"\"\"
+r $ _ .
+# # # #
+# # # #
+# # # #
+\"\"\"
+"""
+	var parsed: Dictionary = bridge.parse_level(wp_cwl)
+	_assert(bool(parsed.get("ok", false)), "waypoint flow level should parse")
+	_assert(board.load_level(parsed), "waypoint flow level should load")
+	view.bind_board(board)
+	main.set("_victory_shown", false)
+	main.call("_sync_camera_interaction")
+	await process_frame
+
+	var crate_cell := Vector3i(CubeTopology.FACE_F, 0, 1)
+	var dest_cell := Vector3i(CubeTopology.FACE_F, 0, 3)
+	var crate_idx: int = CubeTopology.cell_index(crate_cell.x, crate_cell.y, crate_cell.z, board.size)
+	var entities: Dictionary = view.get("_entity_nodes") as Dictionary
+	var crate_node: Node3D = entities.get(crate_idx) as Node3D
+	var crate_area: Area3D = crate_node.get_node_or_null("ClickArea") as Area3D if crate_node != null else null
+	_assert(
+		crate_area != null and crate_area.has_meta("cell") and crate_area.get_meta("cell") == crate_cell,
+		"crate ClickArea should expose its cell metadata"
+	)
+
+	# Click crate -> shows waypoint marker (excluding crate's current cell) and outlines crate
+	main.call("_on_cell_clicked", crate_cell.x, crate_cell.y, crate_cell.z)
+	var waypoints: Dictionary = main.get("_waypoint_moves") as Dictionary
+	_assert(main.get("_selected_crate") == crate_cell, "clicking crate should select it")
+	_assert(not waypoints.has(crate_cell), "current crate cell should not be a waypoint marker")
+	_assert(waypoints.has(dest_cell), "destination cell should be a reachable waypoint")
+	var wp_nodes: Dictionary = view.get("_waypoint_nodes") as Dictionary
+	var dest_idx: int = CubeTopology.cell_index(dest_cell.x, dest_cell.y, dest_cell.z, board.size)
+	_assert(wp_nodes.has(dest_idx), "view should spawn waypoint marker at destination")
+	var marker_node: Node3D = (wp_nodes[dest_idx] as Dictionary)["node"] as Node3D
+	var marker_area: Area3D = marker_node.get_node_or_null("ClickArea") as Area3D if marker_node != null else null
+	_assert(
+		marker_area != null and marker_area.has_meta("cell") and marker_area.get_meta("cell") == dest_cell,
+		"waypoint marker ClickArea should expose destination cell metadata"
+	)
+	_assert(_has_outline_layer(crate_node), "selected crate should be placed on OutlineLayer")
+
+	# Hovering a waypoint marker should swap to the hovered material
+	var shell: MeshInstance3D = marker_node.get_node_or_null("Shell") as MeshInstance3D
+	var normal_mat: Material = shell.material_override
+	main.call("_on_cell_hovered", dest_cell.x, dest_cell.y, dest_cell.z)
+	_assert(shell.material_override != normal_mat, "hovering waypoint marker should update material")
+	main.call("_on_cell_hovered", -1, -1, -1)
+	_assert(shell.material_override == normal_mat, "unhovering waypoint marker should restore material")
+
+	# Clicking same crate toggles selection off
+	main.call("_on_cell_clicked", crate_cell.x, crate_cell.y, crate_cell.z)
+	_assert(main.get("_selected_crate") == Vector3i(-1, -1, -1), "clicking selected crate should deselect")
+	_assert((view.get("_waypoint_nodes") as Dictionary).is_empty(), "deselect should clear waypoint markers")
+	_assert(not _has_outline_layer(crate_node), "deselect should clear crate outline")
+
+	# Clicking empty space also clears selection
+	main.call("_on_cell_clicked", crate_cell.x, crate_cell.y, crate_cell.z)
+	_assert(main.get("_selected_crate") == crate_cell, "re-selecting crate should show markers")
+	main.call("_on_cell_clicked", -1, -1, -1)
+	_assert(main.get("_selected_crate") == Vector3i(-1, -1, -1), "clicking empty space should deselect")
+	_assert((view.get("_waypoint_nodes") as Dictionary).is_empty(), "empty click should clear markers")
+
+	# Re-select crate and click destination marker -> auto-executes returned moves and solves level
+	panel.close()
+	main.call("_on_cell_clicked", crate_cell.x, crate_cell.y, crate_cell.z)
+	main.call("_on_cell_clicked", dest_cell.x, dest_cell.y, dest_cell.z)
+	_assert(main.get("_selected_crate") == Vector3i(-1, -1, -1), "clicking marker should clear selection")
+	_assert((view.get("_waypoint_nodes") as Dictionary).is_empty(), "clicking marker should clear markers")
+	var pushed: bool = false
+	for _i in 60:
+		if board.get_cell(dest_cell.x, dest_cell.y, dest_cell.z) == BoardState.CELL_CRATE:
+			pushed = true
+			break
+		await process_frame
+	_assert(pushed, "clicking waypoint marker should push crate to destination")
+	_assert(board.is_solved(), "pushing crate to target waypoint should solve the level")
+	_assert(not panel.visible, "waypoint autoplay should not open the solver panel")
+	_assert(board.moves_count == 1, "solving on push move 1 should finish immediately (got %d)" % board.moves_count)
+
+	# Verify restorable vs mutating markers and full move replay on built-in practice #1
+	var victory_overlay: Control = main.get_node("UI/VictoryOverlay") as Control
+	victory_overlay.visible = false
+	var practice_lv: Dictionary = CwlLoader.load_level_from_pack(
+		GameCatalog.pack_file_path("01_practice"), 1
+	)
+	_assert(bool(practice_lv.get("ok", false)), "practice #1 should load")
+	_assert(board.load_level(practice_lv), "practice #1 should bind to board")
+	view.bind_board(board)
+	main.set("_victory_shown", false)
+	main.call("_sync_camera_interaction")
+	await process_frame
+
+	var p1_crate := Vector3i(CubeTopology.FACE_F, 0, 3)
+	main.call("_on_cell_clicked", p1_crate.x, p1_crate.y, p1_crate.z)
+	var p1_wp_nodes: Dictionary = view.get("_waypoint_nodes") as Dictionary
+	_assert(p1_wp_nodes.size() == 2, "practice #1 should show 1 restorable + 1 mutating marker")
+	var has_restorable: bool = false
+	var has_mutating: bool = false
+	for entry in p1_wp_nodes.values():
+		if bool((entry as Dictionary)["mutating"]):
+			has_mutating = true
+		else:
+			has_restorable = true
+	_assert(has_restorable and has_mutating, "practice #1 should distinguish restorable and mutating markers")
+
+	var p1_waypoints: Dictionary = main.get("_waypoint_moves") as Dictionary
+	var chosen_cell := Vector3i(-1, -1, -1)
+	var chosen_moves: Array = []
+	for cell_key in p1_waypoints.keys():
+		var candidate_cell: Vector3i = cell_key as Vector3i
+		if not board.is_dest(candidate_cell.x, candidate_cell.y, candidate_cell.z):
+			chosen_cell = candidate_cell
+			chosen_moves = p1_waypoints[candidate_cell] as Array
+			break
+	_assert(chosen_cell.x >= 0 and not chosen_moves.is_empty(), "should find a non-target waypoint on practice #1")
+	main.call("_on_cell_clicked", chosen_cell.x, chosen_cell.y, chosen_cell.z)
+	var replayed: bool = false
+	for _i in 60:
+		if (
+			not bool(main.get("_solver_autoplay"))
+			and board.get_cell(chosen_cell.x, chosen_cell.y, chosen_cell.z) == BoardState.CELL_CRATE
+		):
+			replayed = true
+			break
+		await process_frame
+	_assert(replayed, "non-target waypoint should replay full move sequence to destination")
+	_assert(
+		board.moves_count == chosen_moves.size(),
+		"full waypoint replay should record %d moves (got %d)" % [chosen_moves.size(), board.moves_count]
 	)

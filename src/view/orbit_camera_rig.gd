@@ -281,5 +281,4 @@ func _raycast_cell(screen_pos: Vector2) -> Vector3i:
 
 func _pick_cell(screen_pos: Vector2) -> void:
 	var c: Vector3i = _raycast_cell(screen_pos)
-	if c.x >= 0:
-		cell_clicked.emit(c.x, c.y, c.z)
+	cell_clicked.emit(c.x, c.y, c.z)
