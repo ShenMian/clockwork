@@ -453,6 +453,9 @@ func _connect_world() -> void:
 	_camera_rig.cell_hovered.connect(_on_cell_hovered)
 	_camera_rig.camera_moved.connect(_board_view.update_face_culling)
 	_board_view.animation_finished.connect(_on_animation_finished)
+	_board_view.crate_slide_started.connect(_sfx.play_crate_slide)
+	_board_view.edge_flip_started.connect(_sfx.play_edge_flip)
+	_board_view.crate_stopped.connect(_sfx.play_impact_stop)
 	_board_view.update_face_culling(_camera_rig.get_camera_world_position())
 
 
@@ -920,8 +923,11 @@ func _try_activate(face: int, row: int, col: int) -> void:
 		_sfx.play_retract(length)
 
 	var new_sat: int = _count_satisfied_targets()
-	if new_sat > _prev_satisfied_count and not _board.is_solved():
-		_sfx.play_target_lock()
+	if new_sat > _prev_satisfied_count:
+		if not _board.is_solved():
+			_sfx.play_target_lock()
+	elif new_sat < _prev_satisfied_count:
+		_sfx.play_target_leave()
 	_prev_satisfied_count = new_sat
 
 	_persist_session()
@@ -943,6 +949,8 @@ func _on_level_solved() -> void:
 		detail.text = tr("UI_VICTORY_MOVES") % _board.moves_count
 	else:
 		var stars: int = BoardState.compute_stars(_board.par, _board.moves_count)
+		if _board.moves_count <= _board.par:
+			_sfx.play_par_bonus()
 		_save.record_challenge_clear(_board.level_id, _board.moves_count)
 		var best: int = _save.get_best_moves(_board.level_id)
 		title.text = tr(BoardState.star_message_key(stars))
