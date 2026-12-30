@@ -51,6 +51,21 @@ fn check_waypoint_replay(
 ) {
     let topology = initial.topology();
     let dest_index = topology.cell_index(waypoint.cell.face, waypoint.cell.row, waypoint.cell.col);
+    let (start_face, start_row, start_col) = topology.coord(selected_crate);
+    assert_eq!(
+        waypoint.trajectory.first(),
+        Some(&Move::new(start_face, start_row, start_col))
+    );
+    assert_eq!(waypoint.trajectory.last(), Some(&waypoint.cell));
+    for pair in waypoint.trajectory.windows(2) {
+        let from = topology.cell_index(pair[0].face, pair[0].row, pair[0].col);
+        let to = topology.cell_index(pair[1].face, pair[1].row, pair[1].col);
+        let adjacent = (0..4).any(|dir| {
+            let dir = Dir::from_index(dir).unwrap();
+            topology.step_index(from, dir).0 == to
+        });
+        assert!(adjacent, "trajectory step must move to an adjacent cell");
+    }
     let mut state = initial.clone();
     state.apply_solution(&waypoint.path).unwrap();
     assert_eq!(state.cells()[dest_index], CELL_CRATE);
@@ -81,8 +96,14 @@ fn simple_waypoints_are_restorable() {
     let target = Move::new(Face::F, 0, 3);
     assert_eq!(result.restorable[0].cell, start);
     assert!(result.restorable[0].path.is_empty());
+    assert_eq!(result.restorable[0].trajectory, vec![start]);
     assert_eq!(result.restorable[1].cell, target);
     assert_eq!(result.restorable[1].path, solution);
+    assert_eq!(
+        result.restorable[1].trajectory,
+        vec![start, Move::new(Face::F, 0, 2), Move::new(Face::F, 0, 3)],
+        "single push should record every traversed cell"
+    );
     for waypoint in &result.restorable {
         check_waypoint_replay(&state, start_idx, waypoint, true);
     }

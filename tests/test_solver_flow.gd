@@ -405,9 +405,19 @@ r $ _ .
 	_assert(main.get("_selected_crate") == crate_cell, "clicking crate should select it")
 	_assert(not waypoints.has(crate_cell), "current crate cell should not be a waypoint marker")
 	_assert(waypoints.has(dest_cell), "destination cell should be a reachable waypoint")
+	var trajectories: Dictionary = main.get("_waypoint_trajectories") as Dictionary
+	_assert(trajectories.has(dest_cell), "waypoint should expose crate trajectory")
+	_assert(
+		trajectories.get(dest_cell, []).size() == 3,
+		"single push trajectory should include every traversed cell"
+	)
 	var wp_nodes: Dictionary = view.get("_waypoint_nodes") as Dictionary
 	var dest_idx: int = CubeTopology.cell_index(dest_cell.x, dest_cell.y, dest_cell.z, board.size)
 	_assert(wp_nodes.has(dest_idx), "view should spawn waypoint marker at destination")
+	_assert(
+		(wp_nodes[dest_idx] as Dictionary).get("trajectory", []).size() == 3,
+		"waypoint marker should retain its crate trajectory"
+	)
 	var marker_node: Node3D = (wp_nodes[dest_idx] as Dictionary)["node"] as Node3D
 	var marker_area: Area3D = marker_node.get_node_or_null("ClickArea") as Area3D if marker_node != null else null
 	_assert(
@@ -419,10 +429,16 @@ r $ _ .
 	# Hovering a waypoint marker should swap to the hovered material
 	var shell: MeshInstance3D = marker_node.get_node_or_null("Shell") as MeshInstance3D
 	var normal_mat: Material = shell.material_override
+	var preview: MeshInstance3D = view.get("_path_preview") as MeshInstance3D
+	_assert(preview != null, "board view should own a waypoint path preview")
+	_assert(preview.mesh == null, "path preview should start hidden")
 	main.call("_on_cell_hovered", dest_cell.x, dest_cell.y, dest_cell.z)
 	_assert(shell.material_override != normal_mat, "hovering waypoint marker should update material")
+	_assert(preview.mesh != null and preview.visible, "hovering waypoint should show trajectory preview")
+	_assert(preview.material_override is ShaderMaterial, "trajectory preview should use its shader material")
 	main.call("_on_cell_hovered", -1, -1, -1)
 	_assert(shell.material_override == normal_mat, "unhovering waypoint marker should restore material")
+	_assert(preview.mesh == null and not preview.visible, "unhovering waypoint should clear trajectory preview")
 
 	# Hovering a selected crate keeps outline when unhovered, and deselecting while hovered keeps it until unhovered
 	main.call("_on_cell_hovered", crate_cell.x, crate_cell.y, crate_cell.z)
@@ -432,6 +448,8 @@ r $ _ .
 	main.call("_on_cell_clicked", crate_cell.x, crate_cell.y, crate_cell.z)
 	_assert(main.get("_selected_crate") == Vector3i(-1, -1, -1), "clicking selected crate should deselect")
 	_assert((view.get("_waypoint_nodes") as Dictionary).is_empty(), "deselect should clear waypoint markers")
+	_assert(preview.mesh == null, "deselect should clear trajectory preview")
+	_assert((trajectories as Dictionary).is_empty(), "deselect should clear waypoint trajectories")
 	_assert(_has_outline_layer(crate_node), "deselecting while still hovered should keep hover outline")
 	main.call("_on_cell_hovered", -1, -1, -1)
 	_assert(not _has_outline_layer(crate_node), "unhovering after deselect should clear crate outline")

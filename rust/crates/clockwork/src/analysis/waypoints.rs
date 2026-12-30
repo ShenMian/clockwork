@@ -5,7 +5,9 @@ use std::collections::VecDeque;
 use thiserror::Error;
 
 use crate::FxHashSet;
-use crate::board::{BoardState, CELL_CRATE, FastApply, Level, apply_move_fast, is_pusher_value};
+use crate::board::{
+    BoardState, CELL_CRATE, FastApply, Level, MoveEvent, apply_move_fast, is_pusher_value,
+};
 use crate::notation::{Move, Solution};
 use crate::solver::StateKey;
 use crate::topology::Topology;
@@ -19,6 +21,10 @@ pub struct CrateWaypoint {
     pub cell: Move,
     /// Shortest click sequence from the analyzed state to this waypoint.
     pub path: Solution,
+    /// Cells traversed by the selected crate, starting at its initial cell and
+    /// ending at [`CrateWaypoint::cell`]. A single push that slides the crate
+    /// across several cells contributes every intermediate cell.
+    pub trajectory: Vec<Move>,
 }
 
 /// Reachable positions of a selected crate, split by pusher configuration effect.
@@ -87,11 +93,27 @@ fn pushers_match(cells: &[u8], expected: &[(usize, u8)]) -> bool {
     expected_index == expected.len()
 }
 
+fn push_trajectory(event: &MoveEvent, trajectory: &mut Vec<Move>) {
+    let Some(pushed) = event.pushed.as_ref() else {
+        return;
+    };
+    if pushed.old_value != CELL_CRATE {
+        return;
+    }
+    for step in &pushed.path {
+        let cell = Move::new(step.face, step.row, step.col);
+        if trajectory.last() != Some(&cell) {
+            trajectory.push(cell);
+        }
+    }
+}
+
 fn reconstruct_waypoint(
     nodes: &[WaypointNode],
     node_id: u32,
     topology: &Topology,
     cell: usize,
+    initial_state: &BoardState,
 ) -> CrateWaypoint {
     let mut moves = Vec::new();
     let mut id = node_id;
@@ -104,19 +126,29 @@ fn reconstruct_waypoint(
         id = node.parent;
     }
     moves.reverse();
-    let path = Solution::from_moves(
-        moves
-            .into_iter()
-            .map(|move_cell| {
-                let (face, row, col) = topology.coord(move_cell as usize);
-                Move::new(face, row, col)
-            })
-            .collect(),
-    );
     let (face, row, col) = topology.coord(cell);
+    let target = Move::new(face, row, col);
+    let path_moves: Vec<Move> = moves
+        .iter()
+        .map(|&move_cell| {
+            let (face, row, col) = topology.coord(move_cell as usize);
+            Move::new(face, row, col)
+        })
+        .collect();
+    let mut simulated = initial_state.clone();
+    let (start_face, start_row, start_col) = topology.coord(nodes[0].crate_cell);
+    let mut trajectory = vec![Move::new(start_face, start_row, start_col)];
+    for mv in &path_moves {
+        let event = simulated.apply_move(mv.face, mv.row, mv.col);
+        push_trajectory(&event, &mut trajectory);
+    }
+    if trajectory.last() != Some(&target) {
+        trajectory.push(target);
+    }
     CrateWaypoint {
-        cell: Move::new(face, row, col),
-        path,
+        cell: target,
+        path: Solution::from_moves(path_moves),
+        trajectory,
     }
 }
 
@@ -253,9 +285,9 @@ pub fn crate_waypoints(
     let mut mutating = Vec::new();
     for cell in 0..cell_count {
         if let Some(id) = linked_restorable[cell] {
-            restorable.push(reconstruct_waypoint(&nodes, id, topology, cell));
+            restorable.push(reconstruct_waypoint(&nodes, id, topology, cell, state));
         } else if let Some(id) = linked_mutating[cell] {
-            mutating.push(reconstruct_waypoint(&nodes, id, topology, cell));
+            mutating.push(reconstruct_waypoint(&nodes, id, topology, cell, state));
         }
     }
     Ok(CrateWaypoints {

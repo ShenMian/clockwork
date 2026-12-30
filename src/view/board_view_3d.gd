@@ -35,6 +35,7 @@ const ELBOW_REVEAL_SHADER: Shader = preload("res://assets/shaders/elbow_reveal.g
 const WALL_DITHER_SHADER: Shader = preload("res://assets/shaders/wall_dither.gdshader")
 const HAZARD_OVERLAY_SHADER: Shader = preload("res://assets/shaders/hazard_overlay.gdshader")
 const WAYPOINT_MARKER_SHADER: Shader = preload("res://assets/shaders/waypoint_marker.gdshader")
+const WAYPOINT_PATH_PREVIEW_SCRIPT = preload("res://src/view/waypoint_path_preview.gd")
 
 const WAYPOINT_RESTORABLE_COLOR: Color = Color(0.24, 0.86, 0.78)
 const WAYPOINT_MUTATING_COLOR: Color = Color(1.0, 0.56, 0.18)
@@ -84,6 +85,7 @@ var _targets_root: Node3D
 var _entities_root: Node3D
 var _pipes_root: Node3D
 var _waypoints_root: Node3D
+var _path_preview: WaypointPathPreview = null
 var _vfx_root: Node3D
 
 var _core_mesh_cache: Mesh = null
@@ -169,6 +171,10 @@ func _ensure_containers() -> void:
 	_waypoints_root = Node3D.new()
 	_waypoints_root.name = "Waypoints"
 	add_child(_waypoints_root)
+
+	_path_preview = WAYPOINT_PATH_PREVIEW_SCRIPT.new() as WaypointPathPreview
+	_path_preview.name = "WaypointPathPreview"
+	add_child(_path_preview)
 
 	_vfx_root = Node3D.new()
 	_vfx_root.name = "Effects"
@@ -764,7 +770,8 @@ func set_selected_crate(cell: Vector3i) -> void:
 
 ## Renders clickable waypoint markers for reachable crate positions.
 ## Expects arrays of cell Vector3i (or Dictionaries containing a "cell" Vector3i).
-func set_waypoints(restorable: Array, mutating: Array) -> void:
+## Optional `trajectories` maps destination cells to their crate trajectory.
+func set_waypoints(restorable: Array, mutating: Array, trajectories: Dictionary = {}) -> void:
 	_ensure_containers()
 	clear_waypoints()
 	if _board == null:
@@ -772,15 +779,18 @@ func set_waypoints(restorable: Array, mutating: Array) -> void:
 	var n: int = _board.size
 	for entry in restorable:
 		var cell: Vector3i = entry["cell"] if entry is Dictionary else (entry as Vector3i)
-		_spawn_waypoint_marker(cell, false, n)
+		var trajectory: Array = _resolve_trajectory(entry, cell, trajectories)
+		_spawn_waypoint_marker(cell, trajectory, false, n)
 	for entry in mutating:
 		var cell: Vector3i = entry["cell"] if entry is Dictionary else (entry as Vector3i)
-		_spawn_waypoint_marker(cell, true, n)
+		var trajectory: Array = _resolve_trajectory(entry, cell, trajectories)
+		_spawn_waypoint_marker(cell, trajectory, true, n)
 
 
 func clear_waypoints() -> void:
 	_hovered_waypoint_idx = -1
 	_waypoint_nodes.clear()
+	_clear_path_preview()
 	if not _active_waypoints.is_empty():
 		_recycle_all(_active_waypoints, _waypoint_pool)
 
@@ -800,6 +810,7 @@ func set_hovered_waypoint(cell: Vector3i) -> void:
 	if _hovered_waypoint_idx >= 0 and _waypoint_nodes.has(_hovered_waypoint_idx):
 		var new_entry: Dictionary = _waypoint_nodes[_hovered_waypoint_idx]
 		_apply_waypoint_material(new_entry["node"] as Node3D, bool(new_entry["mutating"]), true)
+	_refresh_path_preview()
 
 
 func clear_crate_selection() -> void:
@@ -807,7 +818,7 @@ func clear_crate_selection() -> void:
 	set_selected_crate(Vector3i(-1, -1, -1))
 
 
-func _spawn_waypoint_marker(cell: Vector3i, is_mutating: bool, n: int) -> void:
+func _spawn_waypoint_marker(cell: Vector3i, trajectory: Array, is_mutating: bool, n: int) -> void:
 	if cell.x < 0 or cell.y < 0 or cell.z < 0:
 		return
 	var idx: int = CubeTopology.cell_index(cell.x, cell.y, cell.z, n)
@@ -819,7 +830,50 @@ func _spawn_waypoint_marker(cell: Vector3i, is_mutating: bool, n: int) -> void:
 	marker.transform = CubeTransform.cell_transform(cell.x, cell.y, cell.z, n)
 	_set_click_meta(marker, cell)
 	_apply_waypoint_material(marker, is_mutating, false)
-	_waypoint_nodes[idx] = {"node": marker, "mutating": is_mutating}
+	_waypoint_nodes[idx] = {
+		"node": marker,
+		"mutating": is_mutating,
+		"trajectory": trajectory,
+	}
+
+
+func _resolve_trajectory(entry: Variant, cell: Vector3i, trajectories: Dictionary) -> Array:
+	if entry is Dictionary:
+		var raw: Variant = (entry as Dictionary).get("trajectory", [])
+		if raw is Array and not (raw as Array).is_empty():
+			return raw as Array
+	if trajectories.has(cell):
+		var mapped: Variant = trajectories[cell]
+		if mapped is Array:
+			return mapped as Array
+	return []
+
+
+func _refresh_path_preview() -> void:
+	if _path_preview == null:
+		return
+	if _board == null or _hovered_waypoint_idx < 0:
+		_clear_path_preview()
+		return
+	if not _waypoint_nodes.has(_hovered_waypoint_idx):
+		_clear_path_preview()
+		return
+	var entry: Dictionary = _waypoint_nodes[_hovered_waypoint_idx]
+	var trajectory: Variant = entry.get("trajectory", [])
+	if not (trajectory is Array) or (trajectory as Array).size() < 2:
+		_clear_path_preview()
+		return
+	_path_preview.show_path(
+		trajectory as Array,
+		_board.size,
+		bool(entry.get("mutating", false)),
+		animations_enabled
+	)
+
+
+func _clear_path_preview() -> void:
+	if _path_preview != null:
+		_path_preview.clear()
 
 
 func _get_waypoint_material(is_mutating: bool, is_pad: bool, hovered: bool) -> ShaderMaterial:

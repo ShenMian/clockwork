@@ -20,6 +20,7 @@ puzzles.
   with frozen blockers, optimistic pusher reachability, push-direction
   constraints, and destination matching, solution hints, and per-crate
   point-push waypoint analysis split into restorable and pusher-mutating
+  classes, with each waypoint exposing its full crate trajectory
   destinations.
 - **Solver**: BFS, A*, and IDA* with optimal and quick strategies, dead-cell,
   frozen-cluster, stranded-crate, and slack-aware deadlock pruning, an

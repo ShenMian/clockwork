@@ -342,6 +342,13 @@ func _test_editor_flow() -> void:
 		"clicking a crate in playtest should select it")
 	_assert(editor._play_waypoint_moves.has(Vector3i(CubeTopology.FACE_F, 0, 2)),
 		"selected crate should expose reachable waypoint")
+	_assert(editor._play_waypoint_trajectories.has(Vector3i(CubeTopology.FACE_F, 0, 2)),
+		"selected crate should expose waypoint trajectory")
+	var play_target := Vector3i(CubeTopology.FACE_F, 0, 2)
+	editor._update_playtest_hover(play_target.x, play_target.y, play_target.z)
+	var preview: MeshInstance3D = editor._board_view.get("_path_preview") as MeshInstance3D
+	_assert(preview != null and preview.mesh != null,
+		"hovering playtest waypoint should show trajectory preview")
 	editor._on_rig_cell_clicked(CubeTopology.FACE_F, 0, 2)
 	for _i in 60:
 		if editor._playtest_complete.visible:

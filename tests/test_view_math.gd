@@ -2,6 +2,8 @@ extends SceneTree
 ## Headless verification for CubeTransform math and raycast picking.
 ## Run: godot --headless --path . --script res://tests/test_view_math.gd --quit
 
+const WAYPOINT_PATH_PREVIEW_SCRIPT = preload("res://src/view/waypoint_path_preview.gd")
+
 var _checks: int = 0
 var _failures: int = 0
 
@@ -11,6 +13,7 @@ func _init() -> void:
 	_test_step_position_continuity()
 	_test_raycast_cube()
 	_test_elbow_transform()
+	_test_waypoint_path_preview()
 
 	if _failures == 0:
 		print("VIEW MATH TESTS PASSED (%d checks, 0 failures)" % _checks)
@@ -80,6 +83,54 @@ func _test_raycast_cube() -> void:
 						int(hit.get("row", -1)), int(hit.get("col", -1))
 					]
 				)
+
+
+func _test_waypoint_path_preview() -> void:
+	var single_face: Array[Vector3i] = [
+		Vector3i(CubeTopology.FACE_F, 0, 1),
+		Vector3i(CubeTopology.FACE_F, 0, 2),
+		Vector3i(CubeTopology.FACE_F, 0, 3),
+	]
+	var mesh: ImmediateMesh = WAYPOINT_PATH_PREVIEW_SCRIPT.build_ribbon_mesh(single_face, 4)
+	_assert(mesh != null, "same-face trajectory should build a ribbon mesh")
+	if mesh != null:
+		_assert(mesh.get_aabb().size.x > 0.0 and mesh.get_aabb().size.x <= 2.5,
+			"same-face ribbon should span the trajectory")
+	var cross_face: Array[Vector3i] = [
+		Vector3i(CubeTopology.FACE_F, 0, 1),
+		Vector3i(CubeTopology.FACE_U, 3, 1),
+		Vector3i(CubeTopology.FACE_U, 2, 1),
+	]
+	var cross_mesh: ImmediateMesh = WAYPOINT_PATH_PREVIEW_SCRIPT.build_ribbon_mesh(cross_face, 4)
+	_assert(cross_mesh != null, "cross-face trajectory should build a ribbon mesh")
+	if cross_mesh != null:
+		var aabb: AABB = cross_mesh.get_aabb()
+		_assert(aabb.position.is_finite() and aabb.size.is_finite(),
+			"cross-face ribbon bounds should be finite")
+	var cross_rev: Array[Vector3i] = [
+		Vector3i(CubeTopology.FACE_U, 0, 2),
+		Vector3i(CubeTopology.FACE_U, 0, 3),
+		Vector3i(CubeTopology.FACE_R, 0, 3),
+		Vector3i(CubeTopology.FACE_U, 0, 3),
+	]
+	var cross_rev_mesh: ImmediateMesh = WAYPOINT_PATH_PREVIEW_SCRIPT.build_ribbon_mesh(cross_rev, 4)
+	_assert(cross_rev_mesh != null, "cross-face reversal trajectory should build a ribbon mesh")
+	if cross_rev_mesh != null:
+		var rev_aabb: AABB = cross_rev_mesh.get_aabb()
+		_assert(rev_aabb.position.is_finite() and rev_aabb.size.is_finite(),
+			"cross-face reversal ribbon bounds should be finite")
+	var same_rev: Array[Vector3i] = [
+		Vector3i(CubeTopology.FACE_U, 0, 2),
+		Vector3i(CubeTopology.FACE_U, 0, 1),
+		Vector3i(CubeTopology.FACE_U, 0, 0),
+		Vector3i(CubeTopology.FACE_U, 0, 1),
+	]
+	var same_rev_mesh: ImmediateMesh = WAYPOINT_PATH_PREVIEW_SCRIPT.build_ribbon_mesh(same_rev, 4)
+	_assert(same_rev_mesh != null, "same-face reversal trajectory should build a ribbon mesh")
+	if same_rev_mesh != null:
+		var same_rev_aabb: AABB = same_rev_mesh.get_aabb()
+		_assert(same_rev_aabb.position.is_finite() and same_rev_aabb.size.is_finite(),
+			"same-face reversal ribbon bounds should be finite")
 
 
 func _test_elbow_transform() -> void:

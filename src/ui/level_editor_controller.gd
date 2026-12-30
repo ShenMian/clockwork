@@ -105,6 +105,7 @@ var _playtesting: bool = false
 var _playtest_complete_shown: bool = false
 var _play_selected_crate: Vector3i = Vector3i(-1, -1, -1)
 var _play_waypoint_moves: Dictionary = {}
+var _play_waypoint_trajectories: Dictionary = {}
 var _edit_camera_state: Dictionary = {}
 var _autosave_timer: Timer = null
 var _issues_popup_timer: Timer = null
@@ -2586,7 +2587,9 @@ func _select_playtest_crate(crate_cell: Vector3i) -> void:
 	_play_selected_crate = crate_cell
 	if _board_view != null:
 		_board_view.set_selected_crate(crate_cell)
-		_board_view.set_waypoints(restorable_cells, mutating_cells)
+		_board_view.set_waypoints(
+			restorable_cells, mutating_cells, _play_waypoint_trajectories
+		)
 	if _sfx != null:
 		_sfx.play_ui_click()
 
@@ -2610,6 +2613,12 @@ func _collect_play_waypoints(entries: Array, crate_cell: Vector3i, out_cells: Ar
 		if typed_moves.is_empty():
 			continue
 		_play_waypoint_moves[target_cell] = typed_moves
+		var typed_trajectory: Array[Vector3i] = []
+		for cell_entry in dict.get("trajectory", []):
+			if cell_entry is Vector3i:
+				typed_trajectory.append(cell_entry as Vector3i)
+		if typed_trajectory.size() >= 2:
+			_play_waypoint_trajectories[target_cell] = typed_trajectory
 		out_cells.append(target_cell)
 
 
@@ -2617,6 +2626,7 @@ func _clear_playtest_crate_selection() -> void:
 	var had_selection: bool = _play_selected_crate.x >= 0 or not _play_waypoint_moves.is_empty()
 	_play_selected_crate = Vector3i(-1, -1, -1)
 	_play_waypoint_moves.clear()
+	_play_waypoint_trajectories.clear()
 	if had_selection and _board_view != null:
 		_board_view.clear_crate_selection()
 

@@ -983,6 +983,7 @@ fn waypoint_to_dict(waypoint: &CrateWaypoint, size: usize) -> VarDictionary {
     let mut result = VarDictionary::new();
     set_value(&mut result, "cell", move_to_vector3(waypoint.cell));
     set_value(&mut result, "moves", moves_array(&waypoint.path.moves));
+    set_value(&mut result, "trajectory", moves_array(&waypoint.trajectory));
     set_value(
         &mut result,
         "notation",
