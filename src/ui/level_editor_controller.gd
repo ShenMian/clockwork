@@ -1975,7 +1975,7 @@ func _request_resize(new_size: int) -> void:
 
 func _show_resize_modal(new_size: int) -> void:
 	_open_modal(
-		tr("UI_EDITOR_RESIZE_TITLE") % new_size,
+		tr("UI_EDITOR_RESIZE_TITLE") % [new_size, new_size],
 		tr("UI_EDITOR_RESIZE_TEXT"),
 		[
 			[tr("UI_EDITOR_RESIZE_CENTER"), func() -> void: _apply_resize(new_size, "center")],
