@@ -50,6 +50,12 @@ corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
+[sub_resource type="InputEventAction" id="InputEventAction_r14kd"]
+action = &"ui_cancel"
+
+[sub_resource type="Shortcut" id="Shortcut_kglrp"]
+events = [SubResource("InputEventAction_r14kd")]
+
 [node name="MainMenu" type="Control" unique_id=246500326]
 layout_mode = 3
 anchors_preset = 15
@@ -105,6 +111,7 @@ theme_override_colors/font_color = Color(0.98, 0.96, 0.9, 1)
 theme_override_styles/normal = SubResource("StyleBoxFlat_primary_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_primary_hover")
+shortcut = SubResource("Shortcut_kglrp")
 text = "UI_MENU_CONTINUE"
 alignment = 0
 
