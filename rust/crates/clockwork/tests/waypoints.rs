@@ -54,10 +54,6 @@ fn check_waypoint_replay(
     let mut state = initial.clone();
     state.apply_solution(&waypoint.path).unwrap();
     assert_eq!(state.cells()[dest_index], CELL_CRATE);
-    assert!(
-        state.cells().iter().all(|&v| !is_pipe_value(v)),
-        "waypoint path must end clean"
-    );
     let initial_config = pusher_config(initial.cells());
     if pushers_must_match {
         assert_eq!(pusher_config(state.cells()), initial_config);
@@ -81,7 +77,7 @@ fn simple_waypoints_are_restorable() {
     assert_eq!(result.restorable.len(), 2);
     let topology = state.topology();
     let start_idx = topology.cell_index(start.face, start.row, start.col);
-    let solution = Solution::parse("F11 F11", 4).unwrap();
+    let solution = Solution::parse("F11", 4).unwrap();
     let target = Move::new(Face::F, 0, 3);
     assert_eq!(result.restorable[0].cell, start);
     assert!(result.restorable[0].path.is_empty());
@@ -128,6 +124,48 @@ fn builtin_level_waypoints_split_into_two_classes() {
         assert!(!restorable_cells.contains(&waypoint.cell));
     }
     assert!(!mutating_cells.is_empty());
+
+    let restorable_target = result
+        .restorable
+        .iter()
+        .find(|waypoint| waypoint.cell == Move::new(Face::F, 0, 0))
+        .expect("F(0,0) should be restorable");
+    assert_eq!(
+        restorable_target.path.moves.len(),
+        1,
+        "should not append redundant pipe retraction"
+    );
+    let mutating_target = result
+        .mutating
+        .iter()
+        .find(|waypoint| waypoint.cell == Move::new(Face::F, 1, 0))
+        .expect("F(1,0) should be mutating");
+    assert_eq!(
+        mutating_target.path.moves.len(),
+        4,
+        "should reach F(1,0) in optimal 4 moves (par)"
+    );
+}
+
+#[test]
+fn skips_unnecessary_intermediate_retractions() {
+    let level = load_level_from_pack(pack_path("01_practice"), 4).unwrap();
+    let state = BoardState::from_level(&level);
+    let crate_cell = Move::new(Face::F, 0, 0);
+    let result = crate_waypoints(&level, &state, crate_cell, &WaypointOptions::default()).unwrap();
+    let target = result
+        .mutating
+        .iter()
+        .find(|waypoint| waypoint.cell == Move::new(Face::F, 2, 0))
+        .expect("F(2,0) should be mutating");
+    assert_eq!(
+        target.path.moves.len(),
+        3,
+        "expected optimal 3-move path (F24 F44 U21), got {:?}",
+        target.path.to_notation(level.size)
+    );
+    let start_idx = state.topology().cell_index(Face::F, 0, 0);
+    check_waypoint_replay(&state, start_idx, target, false);
 }
 
 #[test]

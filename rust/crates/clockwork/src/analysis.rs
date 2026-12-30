@@ -6,7 +6,7 @@ use thiserror::Error;
 
 use crate::FxHashSet;
 use crate::board::{
-    BoardState, CELL_CRATE, CELL_WALL, FastApply, Level, MoveEvent, apply_move_fast, is_pipe_value,
+    BoardState, CELL_CRATE, CELL_WALL, FastApply, Level, MoveEvent, apply_move_fast,
     is_pusher_value,
 };
 use crate::notation::{Move, Solution};
@@ -601,8 +601,9 @@ pub struct CrateWaypoint {
 /// Reachable positions of a selected crate, split by pusher configuration effect.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CrateWaypoints {
-    /// Destinations reachable with every pusher base and orientation restored
-    /// and all pipes retracted.
+    /// Destinations reachable with every pusher base and orientation matching
+    /// the starting state (pipes may remain extended and can be retracted
+    /// without altering pushers).
     pub restorable: Vec<CrateWaypoint>,
     /// Destinations reachable only with at least one pusher base or orientation
     /// permanently changed. Positions that are also restorable are listed in
@@ -644,10 +645,6 @@ struct WaypointNode {
     move_cell: u32,
     depth: u32,
     crate_cell: usize,
-}
-
-fn is_clean_cells(cells: &[u8]) -> bool {
-    !cells.iter().any(|&value| is_pipe_value(value))
 }
 
 fn pushers_match(cells: &[u8], expected: &[(usize, u8)]) -> bool {
@@ -706,7 +703,8 @@ fn reconstruct_waypoint(
 ///
 /// The search explores the full reachable state graph, allowing pusher-pusher
 /// pushes and temporary pipe blocking. Moves that would push another crate are
-/// ignored. Destinations are recorded at clean states (no pipes present).
+/// ignored. Each destination records the shortest click sequence in its class
+/// without forcing trailing or intermediate pipe retractions.
 ///
 /// # Errors
 ///
@@ -774,15 +772,13 @@ pub fn crate_waypoints(
             crate_idx = node.crate_cell;
             node.key.write_cells(&mut cells, cell_count);
         }
-        if is_clean_cells(&cells) {
-            let matches = pushers_match(&cells, &expected_pushers);
-            if matches {
-                if linked_restorable[crate_idx].is_none() {
-                    linked_restorable[crate_idx] = Some(id);
-                }
-            } else if linked_mutating[crate_idx].is_none() {
-                linked_mutating[crate_idx] = Some(id);
+        let matches = pushers_match(&cells, &expected_pushers);
+        if matches {
+            if linked_restorable[crate_idx].is_none() {
+                linked_restorable[crate_idx] = Some(id);
             }
+        } else if linked_mutating[crate_idx].is_none() {
+            linked_mutating[crate_idx] = Some(id);
         }
         for origin in 0..cell_count {
             if !is_pusher_value(cells[origin]) {
