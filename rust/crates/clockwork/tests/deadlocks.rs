@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use clockwork::prelude::*;
 use indoc::indoc;
 
@@ -5,6 +7,13 @@ fn parse_state(cwl: &str) -> (Level, BoardState) {
     let level = parse_level(cwl).expect("parse level");
     let state = BoardState::from_level(&level);
     (level, state)
+}
+
+fn load(pack: &str, index: usize) -> Level {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../levels/pm3d_packs")
+        .join(format!("{pack}.cwl"));
+    load_level_from_pack(path, index).expect("load level")
 }
 
 fn assert_unsolvable(level: &Level) {
@@ -193,6 +202,56 @@ r # # _
     assert!(report.deadlocked);
     assert_eq!(report.frozen_crates, vec![crate_cell]);
     assert_eq!(report.stranded_crates, vec![crate_cell]);
+}
+
+#[test]
+fn immobile_pushers_strand_crate_on_first_level() {
+    let level = load("01_practice", 1);
+    let mut state = BoardState::from_level(&level);
+    let event = state.apply_move(Face::R, 1, 0);
+    assert!(event.ok);
+    let pushed = event.pushed.expect("pusher pushed");
+    assert!(is_pusher_value(pushed.old_value));
+    assert_eq!(pushed.from, Move::new(Face::R, 0, 0));
+
+    let report = deadlock_report(&level, &state);
+    assert!(report.deadlocked);
+    assert_eq!(report.frozen_crates, vec![Move::new(Face::F, 0, 3)]);
+    assert_eq!(report.stranded_crates, vec![Move::new(Face::F, 0, 3)]);
+    assert_eq!(
+        frozen_crates(&level, &state),
+        vec![Move::new(Face::F, 0, 3)]
+    );
+    assert!(is_deadlocked(&level, &state));
+
+    for algorithm in [Algorithm::Bfs, Algorithm::AStar, Algorithm::IdaStar] {
+        let solver = Solver::from_state(&level, &state).unwrap();
+        let opts = SearchOptions {
+            algorithm,
+            ..SearchOptions::default()
+        };
+        let mut stats = SearchStats::new();
+        assert_eq!(
+            solver.search_with_observer(&opts, &mut stats),
+            Err(SearchError::NoSolution),
+            "algorithm {algorithm:?}"
+        );
+        assert_eq!(stats.expanded(), 0, "algorithm {algorithm:?}");
+    }
+}
+
+#[test]
+fn other_first_move_on_first_level_remains_solvable() {
+    let level = load("01_practice", 1);
+    let mut state = BoardState::from_level(&level);
+    assert!(state.apply_move(Face::R, 0, 0).ok);
+    assert!(!is_deadlocked(&level, &state));
+    let solver = Solver::from_state(&level, &state).unwrap();
+    let result = solver.search(&SearchOptions::default()).unwrap();
+    let mut replay = state.clone();
+    replay.apply_solution(&result.solution).unwrap();
+    assert!(replay.is_solved());
+    assert_eq!(result.solution.len(), 3);
 }
 
 #[test]

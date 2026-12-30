@@ -17,7 +17,8 @@ puzzles.
 - **Notation**: CWL algebraic move parsing and formatting.
 - **Analysis**: pusher previews, active pushers, pushable crates, conservative
   dead cells, dead crates, frozen crate clusters, target-aware deadlock reports
-  with frozen blockers and destination matching, solution hints, and per-crate
+  with frozen blockers, optimistic pusher reachability, push-direction
+  constraints, and destination matching, solution hints, and per-crate
   point-push waypoint analysis split into restorable and pusher-mutating
   destinations.
 - **Solver**: BFS, A*, and IDA* with optimal and quick strategies, dead-cell,

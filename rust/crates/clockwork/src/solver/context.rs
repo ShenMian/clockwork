@@ -105,6 +105,7 @@ impl Context {
             &self.walls,
             &self.targets,
             &self.dead_cells,
+            false,
             scratch,
         ) {
             return UNSOLVABLE;
@@ -165,7 +166,21 @@ impl Context {
             &self.walls,
             &self.targets,
             &self.dead_cells,
+            false,
             scratch,
+        )
+    }
+
+    pub(crate) fn is_deadlocked_with_pushers(&self, cells: &[u8]) -> bool {
+        let mut scratch = DeadlockScratch::default();
+        configuration_deadlocked(
+            cells,
+            &self.topology,
+            &self.walls,
+            &self.targets,
+            &self.dead_cells,
+            true,
+            &mut scratch,
         )
     }
 }

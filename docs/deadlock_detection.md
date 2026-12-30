@@ -1,66 +1,75 @@
-# 死锁判定方法研究
+# Deadlock Detection in Clockwork
 
-本文总结 Clockwork Rust 算法库中已实现和正在研究的死锁判定方法。所有接入求解器的判定都必须是**保守的**：只有能证明当前状态无解时才允许剪枝，不能排除任何可能的最优解。
+Clockwork's deadlock analysis is based on one rule: a detector may only report or prune a state when it can prove that no valid sequence of moves can solve it. Every method below is an optimistic over-approximation of what is still possible, so a crate is never marked dead or frozen if some reachable sequence could still move it. The analysis is used for hints and visual warnings, and the proven-safe parts are also used to prune solver searches.
 
-## 已实现
+## Deadlock Types
 
-### 1. 静态死角（`dead_cells` / `dead_crates`）
+### Static Dead Squares
 
-从所有目标格反向做可达性搜索：如果箱子位于 `cell`，沿方向 `d` 被推到 `next`，则要求箱子后方 `cell - d` 和前方 `next` 都不是墙。忽略箱子、活塞和管道占位，得到可行格集合；不可行且不是目标格的位置即为死角。
+Some cells can never deliver a crate to a destination regardless of where crates or pushers are. Typical examples are corners, wall-adjacent dead lines, and narrow pockets whose geometry only allows pushes away from every destination. These deadlocks depend only on walls and destinations.
 
-这是最基础也最便宜的静态判定，能覆盖角点、贴墙死线等情形，但对箱子互相卡死无效。
+### Frozen Crate Configurations
 
-### 2. 冻结箱簇（`frozen_crates`）
+Crates can become immovable because walls and other crates block every possible push direction. This includes more than simple corners: two crates blocking each other in a corridor, crates locked side-by-side against a wall, 2x2 blocks, and larger clusters can all form a mutually frozen group even though some individual directions look open at first glance.
 
-把箱子视为可能永久阻塞的方块，与墙一起求**最大不动点**：
+### Stranded Crates
 
-- 初始认为所有箱子都可能冻结；
-- 若箱子存在一个方向，使它的正前方和正后方都不是墙、也不是当前冻结集合中的箱子，则把它从集合中移除；
-- 重复直到不再变化。
+Even when a crate can still be pushed, it may be unable to reach any still-uncovered destination. Permanent obstacles such as frozen crates can cut off the remaining reachable area, or the geometry of a region may leave a crate with no valid route to a target.
 
-所有方向都被“前方或后方是墙/冻结箱”堵住的箱子无法被任何推动移动：考虑假设存在第一个被推动的冻结箱，推动它需要前方为空且后方到达活塞，但该方向的两侧至少一侧被墙或尚未移动的冻结箱永久占据，产生矛盾。
+### Pusher-Related Deadlocks
 
-相比只从墙角向外传播的最小不动点，最大不动点还能识别：
+A crate can be immovable even without being geometrically frozen if the pusher configuration cannot support the needed push. Pushers can only change position or facing direction by pushing one another, and they can only push a crate along their current facing ray. If every reachable pusher state either cannot reach the crate or cannot supply any usable push direction, the crate is permanently stuck. A related case is a state with no pushers at all, where no crate can ever move again unless the level is already solved.
 
-- 走廊中相邻箱子互相卡死；
-- 贴墙箱子横向互相锁死；
-- 2x2 箱块被墙/彼此锁死；
-- 更大的冻结箱簇。
+### Destination Assignment Deadlocks
 
-### 3. 冻结阻挡后的动态死角与搁浅箱（`deadlock_report`）
+A crate layout may have enough reusable crates and still be unsolvable because destinations cannot be assigned to distinct crates. If two destinations can only be reached by the same single crate, or a destination is unreachable for every crate, the set of destinations is not matchable even though individual crate counts appear sufficient.
 
-将冻结箱视为永久墙，并从剩余未覆盖目标（排除已被冻结箱占住的目标）反向搜索可行格。不能到达任何剩余目标的非冻结箱同样是永久无用的“搁浅箱”。
+## Detection Methods
 
-如果同时存在多个目标，还会做目标到可用箱子的二分图匹配检查（Hungarian / 增广路），避免仅按“可用箱子数量”判断而漏掉多个箱子只能覆盖同一目标的情况。
+### Reverse Reachability from Destinations
 
-### 4. 目标余量感知
+The simplest static detector starts from all destinations and walks pushes backward. A push from a cell toward a neighboring cell is possible only when the cell on the opposite side of the crate is also open, because that is where the pusher must act from. Ignoring crate and pusher occupancy gives a conservative set of viable cells. Anything outside this set, excluding destinations and walls, is definitely dead.
 
-当前 CWL 解析器要求目标数等于箱子数，但通过公开的 `Level` 字段、`BoardState::from_parts` 或 `Solver::from_cells` 构造的状态可能存在多余箱子。此时单个箱子进入死角或冻结在非目标格上并不必然导致无解，只要剩余可用箱子仍能覆盖全部目标。求解器现在只在以下情况剪枝：
+The same reverse reachability idea can be re-run dynamically with frozen crates treated as permanent walls and with already-covered destinations removed. This finds crates that are stranded relative to the remaining puzzle rather than to the original level layout.
 
-- 可用箱子（未冻结、未搁浅）数量少于剩余目标数；
-- 目标与箱子的匹配不可行；
-- 无可用活塞且目标未完成。
+### Greatest Fixed Point Freeze Analysis
 
-这修复了旧实现中“任一箱子落在静态死角就立即无解”的过度剪枝问题。
+To detect mutually blocking crate clusters, start by assuming all crates are frozen. A crate is removed from the frozen set if it has at least one direction where both the cell immediately in front of it and the cell immediately behind it are free of walls and non-frozen crates. Repeating this removal until stable leaves the greatest fixed point.
 
-### 5. 无活塞终止状态
+Every crate in that set is truly immovable: if one were the first frozen crate to move, it would need an empty cell ahead and an approachable pusher cell behind, but at least one side in that direction is permanently occupied by a wall or another frozen crate that has not moved yet. Unlike naive propagation from corners, this method also finds mutually locked pairs and larger clusters.
 
-未完成关卡中若没有任何活塞头，箱子无法再移动，直接判定死锁。
+### Optimistic Pusher Reachability
 
-## 求解器集成
+To reason about pusher-caused deadlocks, track possible pusher positions and facing directions. The closure starts from the current pusher states and repeatedly applies optimistic pushes between pushers, ignoring crates, pipes, and other pusher occupancy as obstacles and assuming expanded pushers can contract first. Sliding endpoints and the rotation applied when a pusher crosses a cube edge follow the board rules.
 
-- `analysis::dead_cells` 提供静态死角；
-- `analysis::frozen_crates` 提供当前状态的冻结箱簇；
-- `analysis::deadlock_report` / `analysis::is_deadlocked` 汇总冻结箱、搁浅箱和综合死锁结论；
-- 求解器在起点与每次推动箱子后做动态死锁判定，并在 A*/IDA* 的匹配启发式中过滤冻结箱与已被冻结箱覆盖的目标，使启发式更紧且保持可采纳；
-- 管道伸缩、活塞移动等不改变箱子布局的动作不会重复触发动态分析。
+The result over-approximates every pusher state that can ever be reached. From those states, each cell gets the set of push directions that some reachable pusher configuration could supply. A crate with no possible push direction is permanently immobile and can be treated as frozen. A crate with some possible directions but no path to any remaining destination is stranded. Because the pusher closure is optimistic, failing to find a usable state proves that no real sequence exists.
 
-## 研究方向（尚未接入求解器）
+### Destination-to-Crate Matching
 
-这些方法若要接入仍需证明保守性，尤其是活塞可被推动、旋转和跨越立方体棱边的情况：
+Counting crates is not enough when several crates can only serve the same destination. A bipartite matching check treats each destination as needing a distinct crate that can still reach it. If no complete matching exists, the state is unsolvable even if the raw crate count looks sufficient. On the heuristic side, the same assignment view produces a lower bound on the number of pushes needed to bring crates onto destinations.
 
-- **活塞可达域 / 朝向约束**：分析哪些活塞能被其他活塞移动，以及哪些格子永远无法站到箱子后方；
-- **区域（corral）与连通分支分析**：把封闭区域和箱子依赖图结合，判断区域内部目标与箱子的匹配；
-- **推箱序列的奇偶/不变量约束**：针对立方体 6 面拓扑和滑行机制寻找额外不变量；
-- **逆向目标匹配距离**：把动态阻挡、活塞位置纳入更精确的滑行距离下界；
-- **表格库（tablebase）**：对箱子布局子问题离线缓存精确可解性。
+### Surplus-Crate Slack
+
+A state may contain more crates than destinations. In that case, a dead or frozen crate is not automatically fatal: it can simply remain unused as long as the remaining crates can still cover every destination. The analysis therefore counts only usable crates toward covering the remaining destinations. A state is deadlocked only when usable crates are fewer than remaining destinations, the destination assignment is infeasible, or no usable pusher exists with destinations still uncovered.
+
+### Combining the Signals
+
+The final deadlock decision combines these conservative signals:
+
+- a crate lies on a static dead square;
+- a crate belongs to a frozen cluster or has no reachable pusher force direction;
+- a crate is stranded with respect to the remaining destinations and permanent blockers;
+- the remaining destinations cannot be matched to distinct usable crates;
+- no pusher exists to move crates in an unfinished level.
+
+Because every detector over-approximates reachability, a positive result is a proof of unsolvability. A negative result only means none of the implemented detectors found a deadlock; it does not guarantee that a solution exists.
+
+## Research Directions
+
+Several stronger methods could be added in the future, provided their conservativeness can be established for a cube topology where pushers can themselves be pushed, rotated, and moved across edges:
+
+- tighter pusher reachability that accounts for pipe occupancy, crate occupancy, and actual push ordering;
+- corral or connected-region analysis that matches crates and destinations inside enclosed areas;
+- parity and invariant constraints specific to the 6-face cube and sliding movement;
+- reverse search distances that incorporate dynamic blockers and pusher positions;
+- offline tablebases for exact solvability of crate-layout subproblems.

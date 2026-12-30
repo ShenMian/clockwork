@@ -7,11 +7,26 @@ use thiserror::Error;
 use crate::FxHashSet;
 use crate::board::{
     BoardState, CELL_CRATE, CELL_WALL, FastApply, Level, MoveEvent, apply_move_fast,
-    is_pusher_value,
+    is_pusher_value, pusher_dir,
 };
 use crate::notation::{Move, Solution};
 use crate::solver::StateKey;
-use crate::topology::{Dir, Topology};
+use crate::topology::{Dir, Topology, transition_delta_cw};
+
+#[derive(Clone, Copy)]
+struct PusherRayMove {
+    hit: u32,
+    dir: u8,
+    dest: u32,
+    delta: u8,
+}
+
+#[derive(Clone, Copy)]
+struct PusherReverseMove {
+    source: u32,
+    dest: u32,
+    delta: u8,
+}
 
 /// Scratch buffers for dynamic crate deadlock analysis.
 #[derive(Default)]
@@ -22,6 +37,15 @@ pub(crate) struct DeadlockScratch {
     pub(crate) queue: Vec<usize>,
     pub(crate) frozen_count: usize,
     pub(crate) has_pusher: bool,
+    pusher_layout: Vec<(usize, u8)>,
+    cached_pusher_layout: Vec<(usize, u8)>,
+    pusher_graph_ready: bool,
+    pusher_graph_unrestricted: bool,
+    pusher_pushable: Vec<bool>,
+    ray_tables_ready: bool,
+    forward_pusher_moves: Vec<Vec<PusherRayMove>>,
+    reverse_pusher_moves: Vec<Vec<PusherReverseMove>>,
+    pub(crate) reverse_push_edges: Vec<Vec<usize>>,
 }
 
 impl DeadlockScratch {
@@ -38,6 +62,7 @@ impl DeadlockScratch {
         self.queue.clear();
         self.frozen_count = 0;
         self.has_pusher = false;
+        self.pusher_layout.clear();
     }
 }
 
@@ -61,6 +86,7 @@ pub(crate) fn compute_frozen_crates(
             scratch.frozen[index] = true;
         } else if is_pusher_value(value) {
             scratch.has_pusher = true;
+            scratch.pusher_layout.push((index, value));
         }
     }
     loop {
@@ -97,20 +123,242 @@ pub(crate) fn compute_frozen_crates(
         .count();
 }
 
+fn build_pusher_ray_tables(topology: &Topology, walls: &[bool], scratch: &mut DeadlockScratch) {
+    if scratch.ray_tables_ready {
+        return;
+    }
+    scratch.ray_tables_ready = true;
+    let total = walls.len();
+    let state_count = total * 4;
+    let max_steps = topology.size() * 4;
+    scratch.forward_pusher_moves.clear();
+    scratch
+        .forward_pusher_moves
+        .resize_with(state_count, Vec::new);
+    scratch.reverse_pusher_moves.clear();
+    scratch.reverse_pusher_moves.resize_with(total, Vec::new);
+    for cell in 0..total {
+        if walls[cell] {
+            continue;
+        }
+        for dir in Dir::ALL {
+            let source_state = cell * 4 + dir.index();
+            let mut cursor = cell;
+            let mut current_dir = dir;
+            for _ in 0..max_steps {
+                let (hit, hit_dir) = topology.step_index(cursor, current_dir);
+                if hit == cell || walls[hit] {
+                    break;
+                }
+                let (ahead, _) = topology.step_index(hit, hit_dir);
+                if ahead != cell && !walls[ahead] {
+                    let mut dest_cursor = hit;
+                    let mut dest_dir = hit_dir;
+                    for _ in 0..max_steps {
+                        let (dest, next_dir) = topology.step_index(dest_cursor, dest_dir);
+                        if dest == cell || walls[dest] {
+                            break;
+                        }
+                        let delta = transition_delta_cw(hit_dir, next_dir);
+                        scratch.forward_pusher_moves[source_state].push(PusherRayMove {
+                            hit: hit as u32,
+                            dir: hit_dir.index() as u8,
+                            dest: dest as u32,
+                            delta,
+                        });
+                        scratch.reverse_pusher_moves[hit].push(PusherReverseMove {
+                            source: source_state as u32,
+                            dest: dest as u32,
+                            delta,
+                        });
+                        dest_cursor = dest;
+                        dest_dir = next_dir;
+                    }
+                }
+                cursor = hit;
+                current_dir = hit_dir;
+            }
+        }
+    }
+}
+
+fn add_pusher_state(
+    reach: &mut [Vec<bool>],
+    holders: &mut [u64],
+    words: usize,
+    queue: &mut Vec<(usize, usize)>,
+    pusher: usize,
+    state: usize,
+) {
+    if !reach[pusher][state] {
+        reach[pusher][state] = true;
+        holders[state * words + pusher / 64] |= 1u64 << (pusher % 64);
+        queue.push((pusher, state));
+    }
+}
+
+fn compute_pusher_graph(topology: &Topology, walls: &[bool], scratch: &mut DeadlockScratch) {
+    if scratch.pusher_graph_ready && scratch.pusher_layout == scratch.cached_pusher_layout {
+        return;
+    }
+    let layout = scratch.pusher_layout.clone();
+    scratch.cached_pusher_layout.clear();
+    scratch.cached_pusher_layout.extend_from_slice(&layout);
+    scratch.pusher_graph_ready = true;
+    let total = walls.len();
+    scratch.reverse_push_edges.clear();
+    scratch.reverse_push_edges.resize_with(total, Vec::new);
+    scratch.pusher_pushable.clear();
+    scratch.pusher_pushable.resize(total, false);
+    scratch.pusher_graph_unrestricted = !layout.is_empty();
+    if layout.is_empty() {
+        return;
+    }
+    build_pusher_ray_tables(topology, walls, scratch);
+    let state_count = total * 4;
+    let pusher_count = layout.len();
+    let words = pusher_count.div_ceil(64);
+    let mut reach = vec![vec![false; state_count]; pusher_count];
+    let mut holders = vec![0u64; state_count * words];
+    let mut queue = Vec::new();
+    for (pusher, &(cell, value)) in layout.iter().enumerate() {
+        let dir = pusher_dir(value);
+        add_pusher_state(
+            &mut reach,
+            &mut holders,
+            words,
+            &mut queue,
+            pusher,
+            cell * 4 + dir.index(),
+        );
+    }
+    let mut head = 0usize;
+    while head < queue.len() {
+        let (pusher, state) = queue[head];
+        head += 1;
+        for transition in &scratch.forward_pusher_moves[state] {
+            let hit_cell = transition.hit as usize;
+            let dest = transition.dest as usize;
+            for target_dir in Dir::ALL {
+                let target_state = hit_cell * 4 + target_dir.index();
+                let base = target_state * words;
+                for word in 0..words {
+                    let mut mask = holders[base + word];
+                    if word == pusher / 64 {
+                        mask &= !(1u64 << (pusher % 64));
+                    }
+                    while mask != 0 {
+                        let bit = mask.trailing_zeros() as usize;
+                        let target = word * 64 + bit;
+                        let new_dir = target_dir.rotate_cw(transition.delta);
+                        add_pusher_state(
+                            &mut reach,
+                            &mut holders,
+                            words,
+                            &mut queue,
+                            target,
+                            dest * 4 + new_dir.index(),
+                        );
+                        mask &= mask - 1;
+                    }
+                }
+            }
+        }
+        let cell = state / 4;
+        let target_dir = Dir::ALL[state % 4];
+        for transition in &scratch.reverse_pusher_moves[cell] {
+            let source_state = transition.source as usize;
+            let base = source_state * words;
+            let mut has_other_source = false;
+            for word in 0..words {
+                let mut mask = holders[base + word];
+                if word == pusher / 64 {
+                    mask &= !(1u64 << (pusher % 64));
+                }
+                if mask != 0 {
+                    has_other_source = true;
+                    break;
+                }
+            }
+            if has_other_source {
+                let dest = transition.dest as usize;
+                let new_dir = target_dir.rotate_cw(transition.delta);
+                add_pusher_state(
+                    &mut reach,
+                    &mut holders,
+                    words,
+                    &mut queue,
+                    pusher,
+                    dest * 4 + new_dir.index(),
+                );
+            }
+        }
+    }
+    let mut allowed = vec![[false; 4]; total];
+    for states in &reach {
+        for (state, &reachable) in states.iter().enumerate() {
+            if !reachable {
+                continue;
+            }
+            for transition in &scratch.forward_pusher_moves[state] {
+                allowed[transition.hit as usize][transition.dir as usize] = true;
+            }
+        }
+    }
+    for cell in 0..total {
+        if walls[cell] {
+            continue;
+        }
+        for dir in Dir::ALL {
+            let (next, _) = topology.step_index(cell, dir);
+            let (behind, _) = topology.step_index(cell, dir.opp());
+            let expected = !walls[next] && !walls[behind];
+            if expected && !allowed[cell][dir.index()] {
+                scratch.pusher_graph_unrestricted = false;
+            }
+            if allowed[cell][dir.index()] && !walls[next] {
+                scratch.pusher_pushable[cell] = true;
+                scratch.reverse_push_edges[next].push(cell);
+            }
+        }
+    }
+}
+
+fn mark_pusher_immobile_frozen(scratch: &mut DeadlockScratch) {
+    if !scratch.has_pusher {
+        return;
+    }
+    for index in 0..scratch.crates.len() {
+        let cell = scratch.crates[index];
+        if !scratch.frozen[cell] && !scratch.pusher_pushable[cell] {
+            scratch.frozen[cell] = true;
+            scratch.frozen_count += 1;
+        }
+    }
+}
+
 /// Returns whether the crate layout is provably unsolvable.
 ///
-/// Frozen crates are treated as permanent blockers. Only crates that can still
-/// reach an uncovered destination count toward covering the remaining targets;
-/// surplus crates are allowed to be stranded or frozen off-target.
+/// Frozen crates are treated as permanent blockers. Pusher placement is
+/// relaxed optimistically before deriving which push directions a crate could
+/// ever receive, so crates unreachable because every pusher is immobile or
+/// misaligned are also reported. Only crates that can still reach an uncovered
+/// destination count toward covering the remaining targets; surplus crates are
+/// allowed to be stranded or frozen off-target.
 pub(crate) fn configuration_deadlocked(
     cells: &[u8],
     topology: &Topology,
     walls: &[bool],
     targets: &[bool],
     dead_cells: &[bool],
+    with_pusher_reachability: bool,
     scratch: &mut DeadlockScratch,
 ) -> bool {
     compute_frozen_crates(cells, topology, walls, scratch);
+    if with_pusher_reachability {
+        compute_pusher_graph(topology, walls, scratch);
+        mark_pusher_immobile_frozen(scratch);
+    }
     if !scratch.has_pusher {
         return cells
             .iter()
@@ -121,7 +369,8 @@ pub(crate) fn configuration_deadlocked(
     if target_count == 0 {
         return false;
     }
-    if scratch.frozen_count == 0 {
+    if scratch.frozen_count == 0 && (!with_pusher_reachability || scratch.pusher_graph_unrestricted)
+    {
         let usable = scratch
             .crates
             .iter()
@@ -151,18 +400,30 @@ pub(crate) fn configuration_deadlocked(
     while head < scratch.queue.len() {
         let current = scratch.queue[head];
         head += 1;
-        for dir in Dir::ALL {
-            let (previous, previous_dir) = topology.step_index(current, dir);
-            if walls[previous] || scratch.frozen[previous] {
-                continue;
+        if with_pusher_reachability {
+            for &previous in &scratch.reverse_push_edges[current] {
+                if walls[previous] || scratch.frozen[previous] {
+                    continue;
+                }
+                if !scratch.viable[previous] {
+                    scratch.viable[previous] = true;
+                    scratch.queue.push(previous);
+                }
             }
-            let (behind, _) = topology.step_index(previous, previous_dir);
-            if walls[behind] || scratch.frozen[behind] {
-                continue;
-            }
-            if !scratch.viable[previous] {
-                scratch.viable[previous] = true;
-                scratch.queue.push(previous);
+        } else {
+            for dir in Dir::ALL {
+                let (previous, previous_dir) = topology.step_index(current, dir);
+                if walls[previous] || scratch.frozen[previous] {
+                    continue;
+                }
+                let (behind, _) = topology.step_index(previous, previous_dir);
+                if walls[behind] || scratch.frozen[behind] {
+                    continue;
+                }
+                if !scratch.viable[previous] {
+                    scratch.viable[previous] = true;
+                    scratch.queue.push(previous);
+                }
             }
         }
     }
@@ -336,11 +597,11 @@ pub fn dead_crates(level: &Level, state: &BoardState) -> Vec<Move> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DeadlockReport {
     /// Crates that can never be pushed again, including mutually blocking
-    /// crate clusters.
+    /// crate clusters and crates unreachable by any reachable pusher state.
     pub frozen_crates: Vec<Move>,
     /// Crates that cannot reach any still-uncovered destination cell, treating
-    /// frozen crates as permanent obstacles. Frozen crates off all
-    /// destinations are always listed.
+    /// frozen crates as permanent obstacles and respecting optimistic pusher
+    /// reachability. Frozen crates off all destinations are always listed.
     pub stranded_crates: Vec<Move>,
     /// Whether the state is provably unsolvable under the implemented
     /// deadlock detectors.
@@ -349,10 +610,11 @@ pub struct DeadlockReport {
 
 /// Returns crates that can never be pushed again from the current state.
 ///
-/// The detector uses the greatest fixed point of crates and walls that
-/// mutually block every push direction, covering single corner crates,
-/// wall-locked crate pairs, 2x2 blocks, and larger frozen clusters. It ignores
-/// pusher placement optimistically, so it never reports a movable crate as
+/// The detector combines the greatest fixed point of crates and walls that
+/// mutually block every push direction (single corner crates, wall-locked crate
+/// pairs, 2x2 blocks, and larger frozen clusters) with optimistic pusher
+/// reachability. Crates that no reachable pusher state can push are also
+/// frozen. The analysis is pessimistic, so it never reports a movable crate as
 /// frozen.
 #[must_use]
 pub fn frozen_crates(level: &Level, state: &BoardState) -> Vec<Move> {
@@ -370,6 +632,8 @@ pub fn frozen_crates(level: &Level, state: &BoardState) -> Vec<Move> {
         .collect();
     let mut scratch = DeadlockScratch::default();
     compute_frozen_crates(state.cells(), topology, &walls, &mut scratch);
+    compute_pusher_graph(topology, &walls, &mut scratch);
+    mark_pusher_immobile_frozen(&mut scratch);
     scratch
         .crates
         .iter()
@@ -392,8 +656,9 @@ pub fn is_deadlocked(level: &Level, state: &BoardState) -> bool {
 
 /// Analyzes the state for structural crate deadlocks.
 ///
-/// The report combines frozen crate clusters, target-aware slack, dynamic dead
-/// cells with frozen crates as permanent blockers, missing pushers, and
+/// The report combines frozen crate clusters, optimistic pusher reachability
+/// and push-direction constraints, target-aware slack, dynamic dead cells with
+/// frozen crates as permanent blockers, missing pushers, and
 /// destination-to-crate matching. Invalid states return the default report.
 #[must_use]
 pub fn deadlock_report(level: &Level, state: &BoardState) -> DeadlockReport {
@@ -418,6 +683,7 @@ pub fn deadlock_report(level: &Level, state: &BoardState) -> DeadlockReport {
         &walls,
         &targets,
         &dead_cells,
+        true,
         &mut scratch,
     );
 
@@ -439,18 +705,30 @@ pub fn deadlock_report(level: &Level, state: &BoardState) -> DeadlockReport {
     while head < scratch.queue.len() {
         let current = scratch.queue[head];
         head += 1;
-        for dir in Dir::ALL {
-            let (previous, previous_dir) = topology.step_index(current, dir);
-            if walls[previous] || scratch.frozen[previous] {
-                continue;
+        if scratch.has_pusher {
+            for &previous in &scratch.reverse_push_edges[current] {
+                if walls[previous] || scratch.frozen[previous] {
+                    continue;
+                }
+                if !scratch.viable[previous] {
+                    scratch.viable[previous] = true;
+                    scratch.queue.push(previous);
+                }
             }
-            let (behind, _) = topology.step_index(previous, previous_dir);
-            if walls[behind] || scratch.frozen[behind] {
-                continue;
-            }
-            if !scratch.viable[previous] {
-                scratch.viable[previous] = true;
-                scratch.queue.push(previous);
+        } else {
+            for dir in Dir::ALL {
+                let (previous, previous_dir) = topology.step_index(current, dir);
+                if walls[previous] || scratch.frozen[previous] {
+                    continue;
+                }
+                let (behind, _) = topology.step_index(previous, previous_dir);
+                if walls[behind] || scratch.frozen[behind] {
+                    continue;
+                }
+                if !scratch.viable[previous] {
+                    scratch.viable[previous] = true;
+                    scratch.queue.push(previous);
+                }
             }
         }
     }
@@ -484,7 +762,7 @@ pub fn deadlock_report(level: &Level, state: &BoardState) -> DeadlockReport {
             .filter(|&cell| !scratch.frozen[cell] && scratch.viable[cell])
             .collect();
         if !targets_matchable(
-            topology,
+            &scratch.reverse_push_edges,
             &walls,
             &scratch.frozen,
             &remaining_targets,
@@ -502,7 +780,7 @@ pub fn deadlock_report(level: &Level, state: &BoardState) -> DeadlockReport {
 }
 
 fn targets_matchable(
-    topology: &Topology,
+    reverse_push_edges: &[Vec<usize>],
     walls: &[bool],
     frozen: &[bool],
     targets: &[usize],
@@ -526,13 +804,8 @@ fn targets_matchable(
         while head < queue.len() {
             let current = queue[head];
             head += 1;
-            for dir in Dir::ALL {
-                let (previous, previous_dir) = topology.step_index(current, dir);
+            for &previous in &reverse_push_edges[current] {
                 if walls[previous] || frozen[previous] {
-                    continue;
-                }
-                let (behind, _) = topology.step_index(previous, previous_dir);
-                if walls[behind] || frozen[behind] {
                     continue;
                 }
                 if !reachable[previous] {
