@@ -165,7 +165,7 @@ r $ # .
     let level = parse_level(cwl).unwrap();
     let solver = Solver::new(&level).unwrap();
     let state = BoardState::from_level(&level);
-    assert!(!dead_crates(&level, &state).is_empty());
+    assert!(!static_dead_crates(&level, &state).is_empty());
     for algorithm in [Algorithm::Bfs, Algorithm::AStar, Algorithm::IdaStar] {
         let opts = SearchOptions {
             algorithm,
@@ -292,7 +292,7 @@ F = """
 r # # _
 """
 "#});
-    let dead = dead_cells(&level);
+    let dead = static_dead_cells(&level);
     let topology = state.topology();
     let crate_cell = topology.cell_index(Face::F, 1, 1);
     let target_cell = topology.cell_index(Face::F, 1, 3);
@@ -300,7 +300,10 @@ r # # _
     assert!(dead[crate_cell]);
     assert!(!dead[target_cell]);
     assert!(!dead[open_cell]);
-    assert_eq!(dead_crates(&level, &state), vec![Move::new(Face::F, 1, 1)]);
+    assert_eq!(
+        static_dead_crates(&level, &state),
+        vec![Move::new(Face::F, 1, 1)]
+    );
 }
 
 #[test]

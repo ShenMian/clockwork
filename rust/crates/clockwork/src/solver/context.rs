@@ -2,7 +2,9 @@
 
 use std::collections::VecDeque;
 
-use crate::analysis::{DeadlockScratch, configuration_deadlocked, dead_cells_with_topology};
+use crate::analysis::{
+    BoardGeometry, DeadlockOptions, DeadlockWorkspace, compute_static_dead_cells_for_level,
+};
 use crate::board::{CELL_CRATE, CELL_WALL, Level};
 use crate::topology::{Dir, Topology};
 
@@ -57,7 +59,7 @@ impl Context {
             .map(|&value| value == CELL_WALL)
             .collect();
         let targets: Vec<bool> = level.dest.iter().map(|&dest| dest != 0).collect();
-        let dead_cells = dead_cells_with_topology(level, &topology);
+        let dead_cells = compute_static_dead_cells_for_level(level, &topology);
         let target_distances = target_cells
             .iter()
             .map(|&target| slide_distances(level, &topology, target))
@@ -89,69 +91,49 @@ impl Context {
             .count() as u32
     }
 
-    pub(crate) fn heuristic(&self, cells: &[u8]) -> u32 {
-        let mut scratch = DeadlockScratch::default();
-        self.heuristic_with_scratch(cells, &mut scratch)
+    fn geometry(&self) -> BoardGeometry<'_> {
+        BoardGeometry {
+            topology: &self.topology,
+            walls: &self.walls,
+            targets: &self.targets,
+            static_dead_cells: &self.dead_cells,
+        }
     }
 
-    pub(crate) fn heuristic_with_scratch(
+    pub(crate) fn heuristic(&self, cells: &[u8]) -> u32 {
+        let mut workspace = DeadlockWorkspace::default();
+        self.heuristic_with_workspace(cells, &mut workspace)
+    }
+
+    pub(crate) fn heuristic_with_workspace(
         &self,
         cells: &[u8],
-        scratch: &mut DeadlockScratch,
+        workspace: &mut DeadlockWorkspace,
     ) -> u32 {
-        if configuration_deadlocked(
-            cells,
-            &self.topology,
-            &self.walls,
-            &self.targets,
-            &self.dead_cells,
-            false,
-            scratch,
-        ) {
+        if workspace.check_deadlock(&self.geometry(), cells, DeadlockOptions::GEOMETRIC) {
             return UNSOLVABLE;
         }
         let rows = self.target_cells.len();
         if rows == 0 {
             return 0;
         }
-        let mut stack_cells = [0usize; SMALL];
-        let mut heap_cells = Vec::new();
-        let mut crate_count = 0usize;
-        for (index, &value) in cells.iter().enumerate() {
-            if value != CELL_CRATE {
-                continue;
-            }
-            if crate_count < SMALL {
-                stack_cells[crate_count] = index;
-            } else {
-                if crate_count == SMALL {
-                    heap_cells.extend_from_slice(&stack_cells);
-                }
-                heap_cells.push(index);
-            }
-            crate_count += 1;
-        }
-        if crate_count < rows {
+        let crate_cells = workspace.crates();
+        if crate_cells.len() < rows {
             return UNSOLVABLE;
         }
-        let crate_cells = if crate_count <= SMALL {
-            &stack_cells[..crate_count]
-        } else {
-            heap_cells.as_slice()
-        };
-        if scratch.frozen_count == 0 {
+        if workspace.frozen_count() == 0 {
             return matching_cost(&self.target_distances, &self.target_rows, crate_cells);
         }
         let target_rows: Vec<usize> = self
             .target_rows
             .iter()
             .copied()
-            .filter(|&row| !scratch.frozen[self.target_cells[row]])
+            .filter(|&row| !workspace.is_frozen(self.target_cells[row]))
             .collect();
         let free_crates: Vec<usize> = crate_cells
             .iter()
             .copied()
-            .filter(|&cell| !scratch.frozen[cell])
+            .filter(|&cell| !workspace.is_frozen(cell))
             .collect();
         if free_crates.len() < target_rows.len() {
             return UNSOLVABLE;
@@ -159,29 +141,13 @@ impl Context {
         matching_cost(&self.target_distances, &target_rows, &free_crates)
     }
 
-    pub(crate) fn is_deadlocked(&self, cells: &[u8], scratch: &mut DeadlockScratch) -> bool {
-        configuration_deadlocked(
-            cells,
-            &self.topology,
-            &self.walls,
-            &self.targets,
-            &self.dead_cells,
-            false,
-            scratch,
-        )
+    pub(crate) fn is_deadlocked(&self, cells: &[u8], workspace: &mut DeadlockWorkspace) -> bool {
+        workspace.check_deadlock(&self.geometry(), cells, DeadlockOptions::GEOMETRIC)
     }
 
     pub(crate) fn is_deadlocked_with_pushers(&self, cells: &[u8]) -> bool {
-        let mut scratch = DeadlockScratch::default();
-        configuration_deadlocked(
-            cells,
-            &self.topology,
-            &self.walls,
-            &self.targets,
-            &self.dead_cells,
-            true,
-            &mut scratch,
-        )
+        let mut workspace = DeadlockWorkspace::default();
+        workspace.check_deadlock(&self.geometry(), cells, DeadlockOptions::FULL)
     }
 }
 

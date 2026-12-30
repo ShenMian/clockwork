@@ -47,16 +47,16 @@ r $ $ .
 . # # #
 """
 "#});
-    let frozen = frozen_crates(&level, &state);
+    let immobile = immobile_crates(&level, &state);
     assert_eq!(
-        frozen,
+        immobile,
         vec![Move::new(Face::F, 1, 1), Move::new(Face::F, 1, 2)]
     );
-    let report = deadlock_report(&level, &state);
+    let report = analyze_deadlock(&level, &state);
     assert!(report.deadlocked);
     assert!(is_deadlocked(&level, &state));
-    assert_eq!(report.frozen_crates, frozen);
-    assert_eq!(report.stranded_crates, frozen);
+    assert_eq!(report.immobile_crates, immobile);
+    assert_eq!(report.stranded_crates, immobile);
     assert_unsolvable(&level);
 }
 
@@ -74,9 +74,9 @@ F = """
 . . . #
 """
 "#});
-    let frozen = frozen_crates(&level, &state);
-    assert_eq!(frozen.len(), 4);
-    let report = deadlock_report(&level, &state);
+    let immobile = immobile_crates(&level, &state);
+    assert_eq!(immobile.len(), 4);
+    let report = analyze_deadlock(&level, &state);
     assert!(report.deadlocked);
     assert_unsolvable(&level);
 }
@@ -95,8 +95,8 @@ r $ _ .
 # # # #
 """
 "#});
-    assert!(frozen_crates(&level, &state).is_empty());
-    assert!(!deadlock_report(&level, &state).deadlocked);
+    assert!(immobile_crates(&level, &state).is_empty());
+    assert!(!analyze_deadlock(&level, &state).deadlocked);
 }
 
 #[test]
@@ -118,11 +118,11 @@ r $ . _
     level.cells[extra_index] = CELL_CRATE;
     let state = BoardState::from_level(&level);
     let extra = Move::new(Face::F, 1, 3);
-    assert_eq!(dead_crates(&level, &state), vec![extra]);
-    assert_eq!(frozen_crates(&level, &state), vec![extra]);
-    let report = deadlock_report(&level, &state);
+    assert_eq!(static_dead_crates(&level, &state), vec![extra]);
+    assert_eq!(immobile_crates(&level, &state), vec![extra]);
+    let report = analyze_deadlock(&level, &state);
     assert!(!report.deadlocked);
-    assert_eq!(report.frozen_crates, vec![extra]);
+    assert_eq!(report.immobile_crates, vec![extra]);
     assert_eq!(report.stranded_crates, vec![extra]);
 
     for algorithm in [Algorithm::Bfs, Algorithm::AStar, Algorithm::IdaStar] {
@@ -163,7 +163,7 @@ _ $ _ .
 # # # #
 """
 "#});
-    assert!(deadlock_report(&level, &state).deadlocked);
+    assert!(analyze_deadlock(&level, &state).deadlocked);
     assert_unsolvable(&level);
 
     let (solved_level, _) = parse_state(indoc! {r#"
@@ -179,7 +179,7 @@ _ _ * _
 """
 "#});
     let solved_state = BoardState::from_level(&solved_level);
-    assert!(!deadlock_report(&solved_level, &solved_state).deadlocked);
+    assert!(!analyze_deadlock(&solved_level, &solved_state).deadlocked);
 }
 
 #[test]
@@ -197,10 +197,10 @@ r # # _
 """
 "#});
     let crate_cell = Move::new(Face::F, 1, 1);
-    assert_eq!(dead_crates(&level, &state), vec![crate_cell]);
-    let report = deadlock_report(&level, &state);
+    assert_eq!(static_dead_crates(&level, &state), vec![crate_cell]);
+    let report = analyze_deadlock(&level, &state);
     assert!(report.deadlocked);
-    assert_eq!(report.frozen_crates, vec![crate_cell]);
+    assert_eq!(report.immobile_crates, vec![crate_cell]);
     assert_eq!(report.stranded_crates, vec![crate_cell]);
 }
 
@@ -214,12 +214,12 @@ fn immobile_pushers_strand_crate_on_first_level() {
     assert!(is_pusher_value(pushed.old_value));
     assert_eq!(pushed.from, Move::new(Face::R, 0, 0));
 
-    let report = deadlock_report(&level, &state);
+    let report = analyze_deadlock(&level, &state);
     assert!(report.deadlocked);
-    assert_eq!(report.frozen_crates, vec![Move::new(Face::F, 0, 3)]);
+    assert_eq!(report.immobile_crates, vec![Move::new(Face::F, 0, 3)]);
     assert_eq!(report.stranded_crates, vec![Move::new(Face::F, 0, 3)]);
     assert_eq!(
-        frozen_crates(&level, &state),
+        immobile_crates(&level, &state),
         vec![Move::new(Face::F, 0, 3)]
     );
     assert!(is_deadlocked(&level, &state));
@@ -281,6 +281,51 @@ r $ _ .
 """
 "#})
     .1;
-    assert_eq!(deadlock_report(&level, &other), DeadlockReport::default());
-    assert!(frozen_crates(&level, &other).is_empty());
+    assert_eq!(analyze_deadlock(&level, &other), DeadlockReport::default());
+    assert!(immobile_crates(&level, &other).is_empty());
+    assert!(static_dead_crates(&level, &other).is_empty());
+}
+
+#[test]
+fn stranded_crate_in_separate_corridor_causes_deadlock() {
+    let (level, state) = parse_state(indoc! {r#"
+format = "cwl/1"
+size = 4
+default_face = "wall"
+[faces]
+F = """
+r $ . .
+# # # #
+r $ _ _
+# # # #
+"""
+"#});
+    let report = analyze_deadlock(&level, &state);
+    assert!(report.deadlocked);
+    assert!(report.immobile_crates.is_empty());
+    assert_eq!(report.stranded_crates, vec![Move::new(Face::F, 2, 1)]);
+}
+
+#[test]
+fn crates_on_cells_filters_by_mask() {
+    let (_, state) = parse_state(indoc! {r#"
+format = "cwl/1"
+size = 4
+default_face = "wall"
+[faces]
+F = """
+# # # #
+r $ . $
+# # # #
+. # # #
+"""
+"#});
+    let topology = state.topology();
+    let mut mask = vec![false; topology.cell_count()];
+    let first = topology.cell_index(Face::F, 1, 1);
+    mask[first] = true;
+    assert_eq!(
+        crates_on_cells(&state, &mask),
+        vec![Move::new(Face::F, 1, 1)]
+    );
 }

@@ -271,7 +271,7 @@ impl ClockworkBridge {
             Ok(pair) => pair,
             Err(error) => return error_result(&error),
         };
-        let dead_cells: PackedByteArray = analysis::dead_cells(&level)
+        let dead_cells: PackedByteArray = analysis::static_dead_cells(&level)
             .into_iter()
             .map(u8::from)
             .collect::<Vec<u8>>()
@@ -294,22 +294,15 @@ impl ClockworkBridge {
             Ok(pair) => pair,
             Err(error) => return error_result(&error),
         };
-        let dead_flags = dead_cells.to_vec();
+        let dead_flags: Vec<bool> = dead_cells
+            .to_vec()
+            .into_iter()
+            .map(|flag| flag != 0)
+            .collect();
         if dead_flags.len() != state.cells().len() {
             return error_result("invalid_dead_cells");
         }
-        let topology = state.topology();
-        let dead_crates: Vec<Move> = state
-            .cells()
-            .iter()
-            .zip(&dead_flags)
-            .enumerate()
-            .filter(|&(_, (&value, &dead))| value == CELL_CRATE && dead != 0)
-            .map(|(index, _)| {
-                let (face, row, col) = topology.coord(index);
-                Move::new(face, row, col)
-            })
-            .collect();
+        let dead_crates = analysis::crates_on_cells(&state, &dead_flags);
         let mut result = VarDictionary::new();
         set_value(&mut result, "ok", true);
         set_value(&mut result, "dead_crates", moves_array(&dead_crates));
@@ -332,7 +325,7 @@ impl ClockworkBridge {
         set_value(
             &mut result,
             "frozen_crates",
-            moves_array(&analysis::frozen_crates(&level, &state)),
+            moves_array(&analysis::immobile_crates(&level, &state)),
         );
         result
     }
@@ -348,14 +341,14 @@ impl ClockworkBridge {
             Ok(pair) => pair,
             Err(error) => return error_result(&error),
         };
-        let report = analysis::deadlock_report(&level, &state);
+        let report = analysis::analyze_deadlock(&level, &state);
         let mut result = VarDictionary::new();
         set_value(&mut result, "ok", true);
         set_value(&mut result, "deadlocked", report.deadlocked);
         set_value(
             &mut result,
             "frozen_crates",
-            moves_array(&report.frozen_crates),
+            moves_array(&report.immobile_crates),
         );
         set_value(
             &mut result,
