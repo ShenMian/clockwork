@@ -103,7 +103,76 @@ func _test_controller_flow() -> void:
 	_assert(not bool(main.get("_solver_running")), "second press should cancel the solver")
 	_assert(panel.status == "IDLE", "cancelled solve should show idle")
 
+	await _test_dead_crate_feedback(main, sm)
+
 	get_root().remove_child(main)
 	main.free()
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _has_overlay_material(node: Node) -> bool:
+	if node is MeshInstance3D and (node as MeshInstance3D).material_overlay != null:
+		return true
+	for child in node.get_children():
+		if _has_overlay_material(child):
+			return true
+	return false
+
+
+func _test_dead_crate_feedback(main: Node, _sm: SaveManager) -> void:
+	var bridge := AlgorithmBridge.new()
+	_assert(bridge.available, "dead-crate feedback test needs the bridge")
+	if not bridge.available:
+		return
+	var dead_cwl: String = """
+format = "cwl/1"
+id = "dead-feedback"
+size = 4
+par = 1
+default_face = "wall"
+[faces]
+F = \"\"\"
+# # # #
+# $ # .
+# # # _
+r # # _
+\"\"\"
+"""
+	var parsed: Dictionary = bridge.parse_level(dead_cwl)
+	_assert(bool(parsed.get("ok", false)), "dead feedback level should parse")
+	var board: BoardState = main.get("_board") as BoardState
+	_assert(board.load_level(parsed), "dead feedback level should load")
+	var view: BoardView3D = main.get("_board_view") as BoardView3D
+	view.bind_board(board)
+	var crate_idx: int = CubeTopology.cell_index(CubeTopology.FACE_F, 1, 1, board.size)
+	var entities: Dictionary = view.get("_entity_nodes") as Dictionary
+	var dead_crate: Node3D = entities.get(crate_idx) as Node3D
+	_assert(
+		dead_crate != null and _has_overlay_material(dead_crate),
+		"dead crate should render the hazard overlay shader"
+	)
+
+	var live: Dictionary = bridge.parse_level("""
+format = "cwl/1"
+id = "live-feedback"
+size = 4
+par = 1
+default_face = "wall"
+[faces]
+F = \"\"\"
+r $ _ .
+# # # #
+# # # #
+# # # #
+\"\"\"
+""")
+	_assert(board.load_level(live), "live feedback level should load")
+	view.bind_board(board)
+	var live_idx: int = CubeTopology.cell_index(CubeTopology.FACE_F, 0, 1, board.size)
+	var live_entities: Dictionary = view.get("_entity_nodes") as Dictionary
+	var live_crate: Node3D = live_entities.get(live_idx) as Node3D
+	_assert(
+		live_crate != null and not _has_overlay_material(live_crate),
+		"pooled crate should clear the hazard overlay"
+	)

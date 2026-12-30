@@ -17,6 +17,7 @@ func _init() -> void:
 	_test_available(bridge)
 	_test_migrated_core(bridge)
 	_test_analyze_and_solve(bridge)
+	_test_board_dead_crate_integration(bridge)
 	_test_waypoints(bridge)
 	_test_invalid_options(bridge)
 	_test_async_solve(bridge)
@@ -229,6 +230,51 @@ func _test_analyze_and_solve(bridge: AlgorithmBridge) -> void:
 	check_board.load_level(data["lv"])
 	_assert(check_board.replay_moves(str(solved.get("solution", ""))), "returned solution should replay")
 	_assert(check_board.is_solved(), "replayed solution should solve the level")
+
+
+func _test_board_dead_crate_integration(bridge: AlgorithmBridge) -> void:
+	var dead_cwl: String = """
+format = "cwl/1"
+id = "dead-crate"
+size = 4
+par = 1
+default_face = "wall"
+[faces]
+F = \"\"\"
+# # # #
+# $ # .
+# # # _
+r # # _
+\"\"\"
+"""
+	var parsed: Dictionary = bridge.parse_level(dead_cwl)
+	_assert(bool(parsed.get("ok", false)), "dead-crate level should parse: %s" % str(parsed))
+	var board := BoardState.new()
+	_assert(board.load_level(parsed), "dead-crate level should load")
+	_assert(
+		board.dead_crates() == [Vector3i(CubeTopology.FACE_F, 1, 1)],
+		"BoardState should report the dead crate"
+	)
+	board.reset()
+	_assert(board.dead_crates().size() == 1, "dead crate persists across reset")
+
+	var live_cwl: String = """
+format = "cwl/1"
+id = "live-crate"
+size = 4
+par = 1
+default_face = "wall"
+[faces]
+F = \"\"\"
+r $ _ .
+# # # #
+# # # #
+# # # #
+\"\"\"
+"""
+	var live: Dictionary = bridge.parse_level(live_cwl)
+	_assert(board.load_level(live), "live-crate level should load")
+	_assert(board.dead_crates().is_empty(), "live crate should not be reported dead")
 
 
 func _test_waypoints(bridge: AlgorithmBridge) -> void:

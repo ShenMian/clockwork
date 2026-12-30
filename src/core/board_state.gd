@@ -29,6 +29,7 @@ var cells: PackedByteArray = PackedByteArray()
 var initial_cells: PackedByteArray = PackedByteArray()
 
 var moves_count: int = 0
+var _dead_cells: PackedByteArray = PackedByteArray()
 
 # Algebraic history and snapshot stack (cursor == moves_count)
 var _move_history: Array[Vector3i] = []
@@ -68,11 +69,38 @@ func load_level(level_data: Dictionary) -> bool:
 	initial_cells = (level_data["cells"] as PackedByteArray).duplicate()
 	if _use_native:
 		if not bool(_native.load_level(size, initial_cells, dest)):
+			_dead_cells = PackedByteArray()
 			return false
 		_sync_native()
-		return true
-	reset()
+	else:
+		reset()
+	_refresh_dead_cells()
 	return true
+
+
+func _refresh_dead_cells() -> void:
+	_dead_cells = PackedByteArray()
+	if initial_cells.is_empty() or dest.is_empty():
+		return
+	var bridge: AlgorithmBridge = _get_rules_bridge()
+	if not bridge.available:
+		return
+	var analysis: Dictionary = bridge.dead_cells(size, initial_cells, dest)
+	if bool(analysis.get("ok", false)):
+		_dead_cells = analysis.get("dead_cells", PackedByteArray())
+
+
+func dead_crates() -> Array[Vector3i]:
+	var result: Array[Vector3i] = []
+	if _dead_cells.is_empty() or cells.size() != _dead_cells.size():
+		return result
+	var analysis: Dictionary = _get_rules_bridge().dead_crates(size, cells, dest, _dead_cells)
+	if not bool(analysis.get("ok", false)):
+		return result
+	for cell in analysis.get("dead_crates", []):
+		if cell is Vector3i:
+			result.append(cell as Vector3i)
+	return result
 
 
 func reset() -> void:

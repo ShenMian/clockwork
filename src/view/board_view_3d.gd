@@ -31,6 +31,7 @@ const GLOW_AMBER_MAT: Material = preload("res://assets/materials/mat_glow_amber.
 const OutlineLayer = preload("res://src/view/outline_layer.gd")
 const ELBOW_REVEAL_SHADER: Shader = preload("res://assets/shaders/elbow_reveal.gdshader")
 const WALL_DITHER_SHADER: Shader = preload("res://assets/shaders/wall_dither.gdshader")
+const HAZARD_OVERLAY_SHADER: Shader = preload("res://assets/shaders/hazard_overlay.gdshader")
 
 const CORE_FACE_CULL_MARGIN: float = 0.05
 const CORE_OCCLUDER_INSET: float = 0.12
@@ -94,6 +95,7 @@ var _hovered_pusher_idx: int = -1
 var _outline_overlay: Node = null
 var _active_pusher_indices: Dictionary = {}
 var _active_pushers_available: bool = false
+var _hazard_material: ShaderMaterial = null
 var _algorithm_bridge: AlgorithmBridge = null
 var _is_animating: bool = false
 var _active_tween: Tween = null
@@ -294,6 +296,7 @@ func _recycle_all(active_list: Array[Node3D], pool: Array[Node3D]) -> void:
 			node.visible = false
 			node.scale = Vector3.ONE
 			OutlineLayer.set_recursive(node, false)
+			_set_overlay_recursive(node, null)
 			var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
 			if area != null:
 				area.collision_layer = 0
@@ -343,6 +346,7 @@ func rebuild_dynamic() -> void:
 	_rebuild_all_pipes()
 	_update_target_highlights()
 	_update_active_pushers()
+	_update_dead_crates()
 	_apply_hover_outline(_hovered_pusher_idx, true)
 
 
@@ -706,6 +710,31 @@ func _update_active_pushers() -> void:
 	_active_pushers_available = true
 	for p in analysis.get("active_pushers", []):
 		_active_pusher_indices[CubeTopology.cell_index(p.x, p.y, p.z, _board.size)] = true
+
+
+func _get_hazard_material() -> ShaderMaterial:
+	if _hazard_material == null:
+		_hazard_material = ShaderMaterial.new()
+		_hazard_material.shader = HAZARD_OVERLAY_SHADER
+	return _hazard_material
+
+
+func _set_overlay_recursive(node: Node, material: Material) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).material_overlay = material
+	for child in node.get_children():
+		_set_overlay_recursive(child, material)
+
+
+func _update_dead_crates() -> void:
+	if _board == null:
+		return
+	var material: ShaderMaterial = _get_hazard_material()
+	for cell in _board.dead_crates():
+		var idx: int = CubeTopology.cell_index(cell.x, cell.y, cell.z, _board.size)
+		var crate: Node3D = _entity_nodes.get(idx) as Node3D
+		if crate != null and is_instance_valid(crate):
+			_set_overlay_recursive(crate, material)
 
 
 func _apply_hover_outline(base_idx: int, enabled: bool) -> void:
