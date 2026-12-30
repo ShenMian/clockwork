@@ -118,7 +118,6 @@ var _outline_overlay: Node = null
 var _active_pusher_indices: Dictionary = {}
 var _active_pushers_available: bool = false
 var _hazard_material: ShaderMaterial = null
-var _stranded_material: ShaderMaterial = null
 var _algorithm_bridge: AlgorithmBridge = null
 var _is_deadlocked: bool = false
 var _is_animating: bool = false
@@ -931,18 +930,6 @@ func _get_hazard_material() -> ShaderMaterial:
 	return _hazard_material
 
 
-func _get_stranded_material() -> ShaderMaterial:
-	if _stranded_material == null:
-		_stranded_material = ShaderMaterial.new()
-		_stranded_material.shader = HAZARD_OVERLAY_SHADER
-		_stranded_material.set_shader_parameter("stripe_color", Color(1.0, 0.62, 0.10))
-		_stranded_material.set_shader_parameter("rim_color", Color(1.0, 0.78, 0.24))
-		_stranded_material.set_shader_parameter("scroll_speed", 0.30)
-		_stranded_material.set_shader_parameter("pulse_speed", 2.1)
-		_stranded_material.set_shader_parameter("glow_strength", 1.05)
-	return _stranded_material
-
-
 func _set_overlay_recursive(node: Node, material: Material) -> void:
 	if node is MeshInstance3D:
 		(node as MeshInstance3D).material_overlay = material
@@ -975,14 +962,7 @@ func _update_dead_crates() -> void:
 				_set_overlay_recursive(crate, fallback_mat)
 		return
 
-	var frozen_set: Dictionary = {}
-	for cell in report.get("frozen_crates", []):
-		if cell is Vector3i:
-			var fc: Vector3i = cell as Vector3i
-			frozen_set[CubeTopology.cell_index(fc.x, fc.y, fc.z, _board.size)] = true
-
-	var frozen_mat: ShaderMaterial = _get_hazard_material()
-	var stranded_mat: ShaderMaterial = _get_stranded_material()
+	var hazard_mat: ShaderMaterial = _get_hazard_material()
 	for cell in report.get("stranded_crates", []):
 		if not (cell is Vector3i):
 			continue
@@ -990,8 +970,7 @@ func _update_dead_crates() -> void:
 		var idx: int = CubeTopology.cell_index(sc.x, sc.y, sc.z, _board.size)
 		var crate: Node3D = _entity_nodes.get(idx) as Node3D
 		if crate != null and is_instance_valid(crate):
-			var mat: ShaderMaterial = frozen_mat if frozen_set.has(idx) else stranded_mat
-			_set_overlay_recursive(crate, mat)
+			_set_overlay_recursive(crate, hazard_mat)
 	_set_deadlocked(bool(report.get("deadlocked", false)))
 
 

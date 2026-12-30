@@ -247,7 +247,7 @@ r $ $ .
 		"deadlocked border progress should reach 1"
 	)
 
-	# Non-frozen stranded crate should use distinct amber warning overlay
+	# Non-frozen stranded crate should use the same red deadlock overlay
 	var stranded_cwl: String = """
 format = "cwl/1"
 id = "stranded-feedback"
@@ -277,19 +277,11 @@ _ $ _ #
 	var str_crate: Node3D = (view.get("_entity_nodes") as Dictionary).get(
 		CubeTopology.cell_index(CubeTopology.FACE_F, 1, 1, board.size)
 	) as Node3D
-	var str_mat: ShaderMaterial = view.call("_get_stranded_material") as ShaderMaterial
 	var haz_mat: ShaderMaterial = view.call("_get_hazard_material") as ShaderMaterial
+	_assert(haz_mat != null, "hazard material should exist")
 	_assert(
-		str_mat != null and haz_mat != null and str_mat != haz_mat,
-		"stranded warning material should be distinct from frozen hazard material"
-	)
-	_assert(
-		str_crate != null and _get_overlay_material(str_crate) == str_mat,
-		"non-frozen stranded crate should render amber stranded overlay"
-	)
-	_assert(
-		_get_overlay_material(frozen_a) != str_mat if is_instance_valid(frozen_a) else true,
-		"frozen crate should use red hazard overlay"
+		str_crate != null and _get_overlay_material(str_crate) == haz_mat,
+		"non-frozen stranded crate should render the red hazard overlay"
 	)
 
 	# No-pusher deadlock shows HUD label even without crate overlays
