@@ -6,7 +6,7 @@ extends RefCounted
 ## Model conventions (matching docs/assets.md):
 ## - core_cell / crate / obstacle_block: 1.0m centered at origin
 ## - piston_base: local +Y outward normal, pushes toward local -Z
-## - piston_head: mount at z=0, front at z=-0.20
+## - piston_head: body z in [-0.066, +0.15], front at z=-0.066
 ## - piston_pipe_straight: along local Z in [-0.5, +0.5]
 ## - piston_pipe_elbow: R=0.50m quarter arc connecting local +Z and local -Y
 

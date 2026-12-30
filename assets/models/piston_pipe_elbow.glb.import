@@ -49,18 +49,8 @@ _subresources={
 },
 "PistonPipeElbow_2": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/materials/mat_steel_dark.tres",
-"use_external/path": "res://assets/materials/mat_steel_dark.tres"
-},
-"PistonPipeElbow_3": {
-"use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/mat_steel_chrome.tres",
 "use_external/path": "res://assets/materials/mat_steel_chrome.tres"
-},
-"PistonPipeElbow_4": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/materials/mat_core_brass.tres",
-"use_external/path": "res://assets/materials/mat_core_brass.tres"
 }
 }
 }

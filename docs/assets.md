@@ -4,16 +4,16 @@
 
 Uniform `1.0 m` voxel grid, Godot Y-Up (`Blender (X, +Y, +Z) → Godot (X, +Z, -Y)`).
 
-| File                       | Key Dimensions / Orientation                   | Material Slots (Order)                                                                                         |
-| :------------------------- | :--------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
-| `core_cell.glb`            | `1.0³ m`, centered                             | `Mat_Core_Body`, `Mat_Core_Recess`, `Mat_Core_Brass`                                                           |
-| `crate.glb`                | `0.92³ m`, centered                            | `Mat_Wood_Frame`, `Mat_Wood_Plank`, `Mat_Wood_Plank_Alt`, `Mat_Dark_Iron`, `Mat_Core_Brass`                    |
-| `obstacle_block.glb`       | `0.96³ m`, centered                            | `Mat_Stone_Body`, `Mat_Stone_Inset`, `Mat_Dark_Iron`, `Mat_Steel_Dark`                                         |
-| `target_zone.glb`          | Outer `1.008 m`, inner clearance `0.924 m`     | `Mat_Hazard_Yellow`, `Mat_Hazard_Black`, `Mat_Dark_Iron`, `Mat_Glow_Amber`                                     |
-| `piston_base.glb`          | Base face `y=-0.5` (`-Y`), extends toward `-Z` | `Mat_Steel_Brushed`, `Mat_Steel_Dark`, `Mat_Steel_Chrome`, `Mat_Dark_Iron`, `Mat_Core_Brass`, `Mat_Glow_Amber` |
-| `piston_pipe_straight.glb` | Along `Z` `[-0.5, +0.5]`, radius `0.175 m`     | `Mat_Steel_Brushed`, `Mat_Steel_Dark`, `Mat_Steel_Chrome`, `Mat_Core_Brass`                                    |
-| `piston_pipe_elbow.glb`    | `R=0.50 m` 1/4 torus connecting `+Z` and `-Y`  | `Mat_Steel_Brushed`, `Mat_Steel_Dark`, `Mat_Steel_Chrome`, `Mat_Core_Brass`                                    |
-| `piston_head.glb`          | Mount `z=0`, front `z=-0.20`, radius `0.295 m` | `Mat_Steel_Brushed`, `Mat_Steel_Dark`, `Mat_Steel_Chrome`, `Mat_Core_Brass`, `Mat_Rubber_Bumper`               |
+| File                       | Key Dimensions / Orientation                                      | Material Slots (Order)                                                                                         |
+| :------------------------- | :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
+| `core_cell.glb`            | `1.0³ m`, centered                                                | `Mat_Core_Body`, `Mat_Core_Recess`, `Mat_Core_Brass`                                                           |
+| `crate.glb`                | `0.92³ m`, centered                                               | `Mat_Wood_Frame`, `Mat_Wood_Plank`, `Mat_Wood_Plank_Alt`, `Mat_Dark_Iron`, `Mat_Core_Brass`                    |
+| `obstacle_block.glb`       | `0.96³ m`, centered                                               | `Mat_Stone_Body`, `Mat_Stone_Inset`, `Mat_Dark_Iron`, `Mat_Steel_Dark`                                         |
+| `target_zone.glb`          | Outer `1.008 m`, inner clearance `0.924 m`                        | `Mat_Hazard_Yellow`, `Mat_Hazard_Black`, `Mat_Dark_Iron`, `Mat_Glow_Amber`                                     |
+| `piston_base.glb`          | Base body centered, face `y=-0.5` (`-Y`), nozzle front `z=-0.522` | `Mat_Steel_Brushed`, `Mat_Steel_Dark`, `Mat_Steel_Chrome`, `Mat_Dark_Iron`, `Mat_Core_Brass`, `Mat_Glow_Amber` |
+| `piston_pipe_straight.glb` | Along `Z` `[-0.5, +0.5]`, radius `0.175 m`                        | `Mat_Steel_Brushed`, `Mat_Steel_Chrome`                                                                        |
+| `piston_pipe_elbow.glb`    | `R=0.50 m` 1/4 torus connecting `+Z` and `-Y`                     | `Mat_Steel_Brushed`, `Mat_Steel_Chrome`                                                                        |
+| `piston_head.glb`          | `z` `[-0.066, +0.15]`, radius `0.293 m`                           | `Mat_Steel_Brushed`, `Mat_Steel_Dark`, `Mat_Steel_Chrome`, `Mat_Core_Brass`, `Mat_Rubber_Bumper`               |
 
 ## Materials & Textures
 
