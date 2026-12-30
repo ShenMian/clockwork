@@ -56,6 +56,7 @@ const WALL_FADE_EPSILON: float = 0.01
 		hover_highlight_enabled = value
 		if not hover_highlight_enabled:
 			set_hovered_pusher(Vector3i(-1, -1, -1))
+			set_hovered_crate(Vector3i(-1, -1, -1))
 @export var outline_overlay_path: NodePath = ^"../../ScreenSpaceOutline"
 @export var wall_fade_enabled: bool = true:
 	set(value):
@@ -102,6 +103,7 @@ var _pusher_pipes: Dictionary = {} # base_idx -> Array[Node3D]
 var _waypoint_nodes: Dictionary = {} # cell_idx -> {"node": Node3D, "mutating": bool}
 var _waypoint_mats: Dictionary = {} # key -> ShaderMaterial
 var _hovered_pusher_idx: int = -1
+var _hovered_crate_idx: int = -1
 var _selected_crate_idx: int = -1
 var _hovered_waypoint_idx: int = -1
 var _outline_overlay: Node = null
@@ -174,6 +176,7 @@ func is_animating() -> bool:
 func bind_board(board: BoardState) -> void:
 	_ensure_containers()
 	_kill_tween()
+	set_hovered_crate(Vector3i(-1, -1, -1))
 	clear_crate_selection()
 	_board = board
 	if _board == null:
@@ -367,7 +370,8 @@ func rebuild_dynamic() -> void:
 	_update_active_pushers()
 	_update_dead_crates()
 	_apply_hover_outline(_hovered_pusher_idx, true)
-	_apply_selected_crate_outline(_selected_crate_idx, true)
+	_apply_crate_outline(_hovered_crate_idx, true)
+	_apply_crate_outline(_selected_crate_idx, true)
 	_refresh_outline_pass_active()
 
 
@@ -715,6 +719,22 @@ func set_hovered_pusher(owner_head: Vector3i) -> void:
 	_refresh_outline_pass_active()
 
 
+## Marks the specified crate on the outline layer when hovered.
+## Pass Vector3i(-1, -1, -1) to clear.
+func set_hovered_crate(cell: Vector3i) -> void:
+	var new_idx: int = -1
+	if _board != null and cell.x >= 0 and hover_highlight_enabled:
+		new_idx = CubeTopology.cell_index(cell.x, cell.y, cell.z, _board.size)
+	if new_idx == _hovered_crate_idx:
+		return
+	if _hovered_crate_idx >= 0 and _hovered_crate_idx != _selected_crate_idx:
+		_apply_crate_outline(_hovered_crate_idx, false)
+	_hovered_crate_idx = new_idx
+	if _hovered_crate_idx >= 0:
+		_apply_crate_outline(_hovered_crate_idx, true)
+	_refresh_outline_pass_active()
+
+
 ## Highlights the selected crate on the outline layer. Pass Vector3i(-1, -1, -1) to clear.
 func set_selected_crate(cell: Vector3i) -> void:
 	var new_idx: int = -1
@@ -722,11 +742,11 @@ func set_selected_crate(cell: Vector3i) -> void:
 		new_idx = CubeTopology.cell_index(cell.x, cell.y, cell.z, _board.size)
 	if new_idx == _selected_crate_idx:
 		return
-	if _selected_crate_idx >= 0:
-		_apply_selected_crate_outline(_selected_crate_idx, false)
+	if _selected_crate_idx >= 0 and _selected_crate_idx != _hovered_crate_idx:
+		_apply_crate_outline(_selected_crate_idx, false)
 	_selected_crate_idx = new_idx
 	if _selected_crate_idx >= 0:
-		_apply_selected_crate_outline(_selected_crate_idx, true)
+		_apply_crate_outline(_selected_crate_idx, true)
 	_refresh_outline_pass_active()
 
 
@@ -912,7 +932,7 @@ func _apply_hover_outline(base_idx: int, enabled: bool) -> void:
 				OutlineLayer.set_recursive(seg, show)
 
 
-func _apply_selected_crate_outline(crate_idx: int, enabled: bool) -> void:
+func _apply_crate_outline(crate_idx: int, enabled: bool) -> void:
 	if crate_idx < 0:
 		return
 	var crate_node: Node3D = _entity_nodes.get(crate_idx)
@@ -930,8 +950,8 @@ func _refresh_outline_pass_active() -> void:
 		)
 	)
 	var crate_active: bool = (
-		_selected_crate_idx >= 0
-		and is_instance_valid(_entity_nodes.get(_selected_crate_idx))
+		(_selected_crate_idx >= 0 and is_instance_valid(_entity_nodes.get(_selected_crate_idx)))
+		or (_hovered_crate_idx >= 0 and is_instance_valid(_entity_nodes.get(_hovered_crate_idx)))
 	)
 	_set_outline_pass_active(pusher_active or crate_active)
 

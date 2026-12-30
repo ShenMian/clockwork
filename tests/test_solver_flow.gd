@@ -361,6 +361,17 @@ r $ _ .
 		"crate ClickArea should expose its cell metadata"
 	)
 
+	# Hovering an unselected crate places it on OutlineLayer (respecting hover_highlight_enabled)
+	main.call("_on_cell_hovered", crate_cell.x, crate_cell.y, crate_cell.z)
+	_assert(_has_outline_layer(crate_node), "hovered crate should be placed on OutlineLayer")
+	view.hover_highlight_enabled = false
+	_assert(not _has_outline_layer(crate_node), "disabling hover highlight should clear hovered crate outline")
+	view.hover_highlight_enabled = true
+	main.call("_on_cell_hovered", crate_cell.x, crate_cell.y, crate_cell.z)
+	_assert(_has_outline_layer(crate_node), "re-hovering crate should restore outline")
+	main.call("_on_cell_hovered", -1, -1, -1)
+	_assert(not _has_outline_layer(crate_node), "unhovering unselected crate should clear outline")
+
 	# Click crate -> shows waypoint marker (excluding crate's current cell) and outlines crate
 	main.call("_on_cell_clicked", crate_cell.x, crate_cell.y, crate_cell.z)
 	var waypoints: Dictionary = main.get("_waypoint_moves") as Dictionary
@@ -386,11 +397,17 @@ r $ _ .
 	main.call("_on_cell_hovered", -1, -1, -1)
 	_assert(shell.material_override == normal_mat, "unhovering waypoint marker should restore material")
 
-	# Clicking same crate toggles selection off
+	# Hovering a selected crate keeps outline when unhovered, and deselecting while hovered keeps it until unhovered
+	main.call("_on_cell_hovered", crate_cell.x, crate_cell.y, crate_cell.z)
+	main.call("_on_cell_hovered", -1, -1, -1)
+	_assert(_has_outline_layer(crate_node), "unhovering selected crate should keep selected outline")
+	main.call("_on_cell_hovered", crate_cell.x, crate_cell.y, crate_cell.z)
 	main.call("_on_cell_clicked", crate_cell.x, crate_cell.y, crate_cell.z)
 	_assert(main.get("_selected_crate") == Vector3i(-1, -1, -1), "clicking selected crate should deselect")
 	_assert((view.get("_waypoint_nodes") as Dictionary).is_empty(), "deselect should clear waypoint markers")
-	_assert(not _has_outline_layer(crate_node), "deselect should clear crate outline")
+	_assert(_has_outline_layer(crate_node), "deselecting while still hovered should keep hover outline")
+	main.call("_on_cell_hovered", -1, -1, -1)
+	_assert(not _has_outline_layer(crate_node), "unhovering after deselect should clear crate outline")
 
 	# Clicking empty space also clears selection
 	main.call("_on_cell_clicked", crate_cell.x, crate_cell.y, crate_cell.z)

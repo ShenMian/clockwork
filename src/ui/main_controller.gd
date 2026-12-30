@@ -488,21 +488,26 @@ func _on_cell_hovered(face: int, row: int, col: int) -> void:
 		or _solver_running or _solver_autoplay
 	):
 		_board_view.set_hovered_waypoint(Vector3i(-1, -1, -1))
+		_board_view.set_hovered_crate(Vector3i(-1, -1, -1))
 		_board_view.set_hovered_pusher(Vector3i(-1, -1, -1))
 		return
 	if face < 0 or _board_view.is_animating():
 		_board_view.set_hovered_waypoint(Vector3i(-1, -1, -1))
+		_board_view.set_hovered_crate(Vector3i(-1, -1, -1))
 		_board_view.set_hovered_pusher(Vector3i(-1, -1, -1))
 		return
 	var hovered := Vector3i(face, row, col)
 	if _waypoint_moves.has(hovered):
+		_board_view.set_hovered_crate(Vector3i(-1, -1, -1))
 		_board_view.set_hovered_pusher(Vector3i(-1, -1, -1))
 		_board_view.set_hovered_waypoint(hovered)
 		return
 	_board_view.set_hovered_waypoint(Vector3i(-1, -1, -1))
 	if _board.get_cell(face, row, col) == BoardState.CELL_CRATE:
 		_board_view.set_hovered_pusher(Vector3i(-1, -1, -1))
+		_board_view.set_hovered_crate(hovered)
 		return
+	_board_view.set_hovered_crate(Vector3i(-1, -1, -1))
 	var owner: Vector3i = _board.find_owner_pusher(face, row, col)
 	_board_view.set_hovered_pusher(owner)
 
