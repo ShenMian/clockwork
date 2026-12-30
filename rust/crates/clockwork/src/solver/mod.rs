@@ -200,9 +200,7 @@ impl Solver {
         self.stop_flag.store(false, Ordering::Relaxed);
         let started = Instant::now();
         let start_h = self.ctx.heuristic(&self.start_cells);
-        if start_h == context::UNSOLVABLE
-            || (start_h > 0 && self.ctx.has_dead_crate(&self.start_cells))
-        {
+        if start_h == context::UNSOLVABLE {
             return Err(SearchError::NoSolution);
         }
         let found = match opts.algorithm {

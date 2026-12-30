@@ -16,15 +16,20 @@ puzzles.
   redo-branch truncation, reset, and algebraic replay.
 - **Notation**: CWL algebraic move parsing and formatting.
 - **Analysis**: pusher previews, active pushers, pushable crates, conservative
-  dead cells, dead crates, solution hints, and per-crate point-push waypoint
-  analysis split into restorable and pusher-mutating destinations.
-- **Solver**: BFS, A*, and IDA* with optimal and quick strategies, conservative
-  dead-cell pruning, an admissible crate-to-target slide-distance matching
-  heuristic, observer callbacks, statistics, node/depth limits, and
+  dead cells, dead crates, frozen crate clusters, target-aware deadlock reports
+  with frozen blockers and destination matching, solution hints, and per-crate
+  point-push waypoint analysis split into restorable and pusher-mutating
+  destinations.
+- **Solver**: BFS, A*, and IDA* with optimal and quick strategies, dead-cell,
+  frozen-cluster, stranded-crate, and slack-aware deadlock pruning, an
+  admissible crate-to-target slide-distance matching heuristic with frozen
+  crate filtering, observer callbacks, statistics, node/depth limits, and
   cooperative cancellation.
 
 The crate has no Godot dependency; the separate `clockwork-gdextension` crate
-exposes these APIs to the game.
+exposes these APIs to the game. Deadlock detection methods and their
+soundness assumptions are documented in
+[`docs/deadlock_detection.md`](../../../docs/deadlock_detection.md).
 
 ## Example
 

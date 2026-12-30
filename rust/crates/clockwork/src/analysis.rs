@@ -13,6 +13,167 @@ use crate::notation::{Move, Solution};
 use crate::solver::StateKey;
 use crate::topology::{Dir, Topology};
 
+/// Scratch buffers for dynamic crate deadlock analysis.
+#[derive(Default)]
+pub(crate) struct DeadlockScratch {
+    pub(crate) frozen: Vec<bool>,
+    pub(crate) viable: Vec<bool>,
+    pub(crate) crates: Vec<usize>,
+    pub(crate) queue: Vec<usize>,
+    pub(crate) frozen_count: usize,
+    pub(crate) has_pusher: bool,
+}
+
+impl DeadlockScratch {
+    fn prepare(&mut self, cells: &[u8]) {
+        let total = cells.len();
+        if self.frozen.len() == total {
+            self.frozen.fill(false);
+            self.viable.fill(false);
+        } else {
+            self.frozen = vec![false; total];
+            self.viable = vec![false; total];
+        }
+        self.crates.clear();
+        self.queue.clear();
+        self.frozen_count = 0;
+        self.has_pusher = false;
+    }
+}
+
+/// Finds crates that can never be pushed again in the current crate layout.
+///
+/// This computes the greatest fixed point of mutually blocking crates and
+/// walls. A crate stays in the frozen set only when every push direction has a
+/// wall or another frozen crate both immediately ahead and immediately behind.
+/// The condition is optimistic about pusher placement, so crates outside the
+/// set are never reported as frozen by mistake.
+pub(crate) fn compute_frozen_crates(
+    cells: &[u8],
+    topology: &Topology,
+    walls: &[bool],
+    scratch: &mut DeadlockScratch,
+) {
+    scratch.prepare(cells);
+    for (index, &value) in cells.iter().enumerate() {
+        if value == CELL_CRATE {
+            scratch.crates.push(index);
+            scratch.frozen[index] = true;
+        } else if is_pusher_value(value) {
+            scratch.has_pusher = true;
+        }
+    }
+    loop {
+        let mut changed = false;
+        for crate_index in 0..scratch.crates.len() {
+            let cell = scratch.crates[crate_index];
+            if !scratch.frozen[cell] {
+                continue;
+            }
+            let mut has_open_axis = false;
+            for dir in Dir::ALL {
+                let (ahead, _) = topology.step_index(cell, dir);
+                let (behind, _) = topology.step_index(cell, dir.opp());
+                let ahead_blocked = walls[ahead] || scratch.frozen[ahead];
+                let behind_blocked = walls[behind] || scratch.frozen[behind];
+                if !ahead_blocked && !behind_blocked {
+                    has_open_axis = true;
+                    break;
+                }
+            }
+            if has_open_axis {
+                scratch.frozen[cell] = false;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    scratch.frozen_count = scratch
+        .crates
+        .iter()
+        .filter(|&&cell| scratch.frozen[cell])
+        .count();
+}
+
+/// Returns whether the crate layout is provably unsolvable.
+///
+/// Frozen crates are treated as permanent blockers. Only crates that can still
+/// reach an uncovered destination count toward covering the remaining targets;
+/// surplus crates are allowed to be stranded or frozen off-target.
+pub(crate) fn configuration_deadlocked(
+    cells: &[u8],
+    topology: &Topology,
+    walls: &[bool],
+    targets: &[bool],
+    dead_cells: &[bool],
+    scratch: &mut DeadlockScratch,
+) -> bool {
+    compute_frozen_crates(cells, topology, walls, scratch);
+    if !scratch.has_pusher {
+        return cells
+            .iter()
+            .zip(targets)
+            .any(|(&cell, &target)| target && cell != CELL_CRATE);
+    }
+    let target_count = targets.iter().filter(|&&target| target).count();
+    if target_count == 0 {
+        return false;
+    }
+    if scratch.frozen_count == 0 {
+        let usable = scratch
+            .crates
+            .iter()
+            .filter(|&&cell| !dead_cells[cell])
+            .count();
+        return usable < target_count;
+    }
+
+    scratch.viable.fill(false);
+    scratch.queue.clear();
+    let mut remaining_targets = 0usize;
+    for (cell, &target) in targets.iter().enumerate() {
+        if !target || scratch.frozen[cell] {
+            continue;
+        }
+        remaining_targets += 1;
+        if walls[cell] {
+            continue;
+        }
+        scratch.viable[cell] = true;
+        scratch.queue.push(cell);
+    }
+    if remaining_targets == 0 {
+        return false;
+    }
+    let mut head = 0usize;
+    while head < scratch.queue.len() {
+        let current = scratch.queue[head];
+        head += 1;
+        for dir in Dir::ALL {
+            let (previous, previous_dir) = topology.step_index(current, dir);
+            if walls[previous] || scratch.frozen[previous] {
+                continue;
+            }
+            let (behind, _) = topology.step_index(previous, previous_dir);
+            if walls[behind] || scratch.frozen[behind] {
+                continue;
+            }
+            if !scratch.viable[previous] {
+                scratch.viable[previous] = true;
+                scratch.queue.push(previous);
+            }
+        }
+    }
+    let usable = scratch
+        .crates
+        .iter()
+        .filter(|&&cell| !scratch.frozen[cell] && scratch.viable[cell])
+        .count();
+    usable < remaining_targets
+}
+
 /// A pusher move and its simulated event.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovePreview {
@@ -151,7 +312,10 @@ pub(crate) fn dead_cells_with_topology(level: &Level, topology: &Topology) -> Ve
 /// Returns crates currently occupying dead cells.
 #[must_use]
 pub fn dead_crates(level: &Level, state: &BoardState) -> Vec<Move> {
-    if state.size() != level.size || state.cells().len() != level.cells.len() {
+    if state.size() != level.size
+        || state.cells().len() != level.cells.len()
+        || state.dest() != level.dest.as_slice()
+    {
         return Vec::new();
     }
     let dead = dead_cells(level);
@@ -166,6 +330,263 @@ pub fn dead_crates(level: &Level, state: &BoardState) -> Vec<Move> {
             Move::new(face, row, col)
         })
         .collect()
+}
+
+/// Dynamic deadlock analysis result for a board state.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DeadlockReport {
+    /// Crates that can never be pushed again, including mutually blocking
+    /// crate clusters.
+    pub frozen_crates: Vec<Move>,
+    /// Crates that cannot reach any still-uncovered destination cell, treating
+    /// frozen crates as permanent obstacles. Frozen crates off all
+    /// destinations are always listed.
+    pub stranded_crates: Vec<Move>,
+    /// Whether the state is provably unsolvable under the implemented
+    /// deadlock detectors.
+    pub deadlocked: bool,
+}
+
+/// Returns crates that can never be pushed again from the current state.
+///
+/// The detector uses the greatest fixed point of crates and walls that
+/// mutually block every push direction, covering single corner crates,
+/// wall-locked crate pairs, 2x2 blocks, and larger frozen clusters. It ignores
+/// pusher placement optimistically, so it never reports a movable crate as
+/// frozen.
+#[must_use]
+pub fn frozen_crates(level: &Level, state: &BoardState) -> Vec<Move> {
+    if state.size() != level.size
+        || state.cells().len() != level.cells.len()
+        || state.dest() != level.dest.as_slice()
+    {
+        return Vec::new();
+    }
+    let topology = state.topology();
+    let walls: Vec<bool> = level
+        .cells
+        .iter()
+        .map(|&value| value == CELL_WALL)
+        .collect();
+    let mut scratch = DeadlockScratch::default();
+    compute_frozen_crates(state.cells(), topology, &walls, &mut scratch);
+    scratch
+        .crates
+        .iter()
+        .copied()
+        .filter(|&cell| scratch.frozen[cell])
+        .map(|cell| {
+            let (face, row, col) = topology.coord(cell);
+            Move::new(face, row, col)
+        })
+        .collect()
+}
+
+/// Returns whether the state is provably unsolvable under deadlock analysis.
+///
+/// This is a convenience wrapper around [`deadlock_report`].
+#[must_use]
+pub fn is_deadlocked(level: &Level, state: &BoardState) -> bool {
+    deadlock_report(level, state).deadlocked
+}
+
+/// Analyzes the state for structural crate deadlocks.
+///
+/// The report combines frozen crate clusters, target-aware slack, dynamic dead
+/// cells with frozen crates as permanent blockers, missing pushers, and
+/// destination-to-crate matching. Invalid states return the default report.
+#[must_use]
+pub fn deadlock_report(level: &Level, state: &BoardState) -> DeadlockReport {
+    if state.size() != level.size
+        || state.cells().len() != level.cells.len()
+        || state.dest() != level.dest.as_slice()
+    {
+        return DeadlockReport::default();
+    }
+    let topology = state.topology();
+    let walls: Vec<bool> = level
+        .cells
+        .iter()
+        .map(|&value| value == CELL_WALL)
+        .collect();
+    let targets: Vec<bool> = level.dest.iter().map(|&dest| dest != 0).collect();
+    let dead_cells = dead_cells_with_topology(level, topology);
+    let mut scratch = DeadlockScratch::default();
+    let mut deadlocked = configuration_deadlocked(
+        state.cells(),
+        topology,
+        &walls,
+        &targets,
+        &dead_cells,
+        &mut scratch,
+    );
+
+    scratch.viable.fill(false);
+    scratch.queue.clear();
+    let mut remaining_targets = Vec::new();
+    for (cell, &target) in targets.iter().enumerate() {
+        if !target || scratch.frozen[cell] {
+            continue;
+        }
+        remaining_targets.push(cell);
+        if walls[cell] {
+            continue;
+        }
+        scratch.viable[cell] = true;
+        scratch.queue.push(cell);
+    }
+    let mut head = 0usize;
+    while head < scratch.queue.len() {
+        let current = scratch.queue[head];
+        head += 1;
+        for dir in Dir::ALL {
+            let (previous, previous_dir) = topology.step_index(current, dir);
+            if walls[previous] || scratch.frozen[previous] {
+                continue;
+            }
+            let (behind, _) = topology.step_index(previous, previous_dir);
+            if walls[behind] || scratch.frozen[behind] {
+                continue;
+            }
+            if !scratch.viable[previous] {
+                scratch.viable[previous] = true;
+                scratch.queue.push(previous);
+            }
+        }
+    }
+
+    let mut frozen = Vec::new();
+    let mut stranded = Vec::new();
+    for &cell in &scratch.crates {
+        let is_frozen = scratch.frozen[cell];
+        let is_stranded = if is_frozen {
+            !targets[cell]
+        } else {
+            !remaining_targets.is_empty() && !scratch.viable[cell]
+        };
+        if is_stranded || is_frozen {
+            let (face, row, col) = topology.coord(cell);
+            let mv = Move::new(face, row, col);
+            if is_stranded {
+                stranded.push(mv);
+            }
+            if is_frozen {
+                frozen.push(mv);
+            }
+        }
+    }
+
+    if !deadlocked && !remaining_targets.is_empty() {
+        let free_crates: Vec<usize> = scratch
+            .crates
+            .iter()
+            .copied()
+            .filter(|&cell| !scratch.frozen[cell] && scratch.viable[cell])
+            .collect();
+        if !targets_matchable(
+            topology,
+            &walls,
+            &scratch.frozen,
+            &remaining_targets,
+            &free_crates,
+        ) {
+            deadlocked = true;
+        }
+    }
+
+    DeadlockReport {
+        frozen_crates: frozen,
+        stranded_crates: stranded,
+        deadlocked,
+    }
+}
+
+fn targets_matchable(
+    topology: &Topology,
+    walls: &[bool],
+    frozen: &[bool],
+    targets: &[usize],
+    free_crates: &[usize],
+) -> bool {
+    if free_crates.len() < targets.len() {
+        return false;
+    }
+    let total = walls.len();
+    let mut reachable = vec![false; total];
+    let mut queue = Vec::new();
+    let mut adjacency = Vec::with_capacity(targets.len());
+    for &target in targets {
+        reachable.fill(false);
+        queue.clear();
+        if !walls[target] && !frozen[target] {
+            reachable[target] = true;
+            queue.push(target);
+        }
+        let mut head = 0usize;
+        while head < queue.len() {
+            let current = queue[head];
+            head += 1;
+            for dir in Dir::ALL {
+                let (previous, previous_dir) = topology.step_index(current, dir);
+                if walls[previous] || frozen[previous] {
+                    continue;
+                }
+                let (behind, _) = topology.step_index(previous, previous_dir);
+                if walls[behind] || frozen[behind] {
+                    continue;
+                }
+                if !reachable[previous] {
+                    reachable[previous] = true;
+                    queue.push(previous);
+                }
+            }
+        }
+        let edges: Vec<usize> = free_crates
+            .iter()
+            .enumerate()
+            .filter(|&(_, &cell)| reachable[cell])
+            .map(|(index, _)| index)
+            .collect();
+        if edges.is_empty() {
+            return false;
+        }
+        adjacency.push(edges);
+    }
+    let mut matched_target = vec![usize::MAX; free_crates.len()];
+    let mut visited = vec![false; free_crates.len()];
+    for row in 0..targets.len() {
+        visited.fill(false);
+        if !try_augment(row, &adjacency, &mut visited, &mut matched_target) {
+            return false;
+        }
+    }
+    true
+}
+
+fn try_augment(
+    row: usize,
+    adjacency: &[Vec<usize>],
+    visited: &mut [bool],
+    matched_target: &mut [usize],
+) -> bool {
+    for &crate_index in &adjacency[row] {
+        if visited[crate_index] {
+            continue;
+        }
+        visited[crate_index] = true;
+        if matched_target[crate_index] == usize::MAX
+            || try_augment(
+                matched_target[crate_index],
+                adjacency,
+                visited,
+                matched_target,
+            )
+        {
+            matched_target[crate_index] = row;
+            return true;
+        }
+    }
+    false
 }
 
 /// A reachable destination for the selected crate.

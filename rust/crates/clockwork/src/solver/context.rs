@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use crate::analysis::dead_cells_with_topology;
+use crate::analysis::{DeadlockScratch, configuration_deadlocked, dead_cells_with_topology};
 use crate::board::{CELL_CRATE, CELL_WALL, Level};
 use crate::topology::{Dir, Topology};
 
@@ -17,7 +17,10 @@ const SMALL: usize = 16;
 #[derive(Clone, Debug)]
 pub(crate) struct Context {
     topology: Topology,
+    walls: Vec<bool>,
+    targets: Vec<bool>,
     target_cells: Vec<usize>,
+    target_rows: Vec<usize>,
     dead_cells: Vec<bool>,
     target_distances: Vec<Vec<u32>>,
 }
@@ -48,14 +51,24 @@ impl Context {
             .map(|(index, _)| index)
             .collect::<Vec<_>>();
         let topology = Topology::new(level.size);
+        let walls: Vec<bool> = level
+            .cells
+            .iter()
+            .map(|&value| value == CELL_WALL)
+            .collect();
+        let targets: Vec<bool> = level.dest.iter().map(|&dest| dest != 0).collect();
         let dead_cells = dead_cells_with_topology(level, &topology);
         let target_distances = target_cells
             .iter()
             .map(|&target| slide_distances(level, &topology, target))
             .collect();
+        let target_rows = (0..target_cells.len()).collect();
         Ok(Self {
             topology,
+            walls,
+            targets,
             target_cells,
+            target_rows,
             dead_cells,
             target_distances,
         })
@@ -77,6 +90,25 @@ impl Context {
     }
 
     pub(crate) fn heuristic(&self, cells: &[u8]) -> u32 {
+        let mut scratch = DeadlockScratch::default();
+        self.heuristic_with_scratch(cells, &mut scratch)
+    }
+
+    pub(crate) fn heuristic_with_scratch(
+        &self,
+        cells: &[u8],
+        scratch: &mut DeadlockScratch,
+    ) -> u32 {
+        if configuration_deadlocked(
+            cells,
+            &self.topology,
+            &self.walls,
+            &self.targets,
+            &self.dead_cells,
+            scratch,
+        ) {
+            return UNSOLVABLE;
+        }
         let rows = self.target_cells.len();
         if rows == 0 {
             return 0;
@@ -106,18 +138,35 @@ impl Context {
         } else {
             heap_cells.as_slice()
         };
-        matching_cost(&self.target_distances, crate_cells)
-    }
-
-    pub(crate) fn is_dead_cell(&self, cell: usize) -> bool {
-        self.dead_cells.get(cell).copied().unwrap_or(false)
-    }
-
-    pub(crate) fn has_dead_crate(&self, cells: &[u8]) -> bool {
-        cells
+        if scratch.frozen_count == 0 {
+            return matching_cost(&self.target_distances, &self.target_rows, crate_cells);
+        }
+        let target_rows: Vec<usize> = self
+            .target_rows
             .iter()
-            .enumerate()
-            .any(|(index, &value)| value == CELL_CRATE && self.is_dead_cell(index))
+            .copied()
+            .filter(|&row| !scratch.frozen[self.target_cells[row]])
+            .collect();
+        let free_crates: Vec<usize> = crate_cells
+            .iter()
+            .copied()
+            .filter(|&cell| !scratch.frozen[cell])
+            .collect();
+        if free_crates.len() < target_rows.len() {
+            return UNSOLVABLE;
+        }
+        matching_cost(&self.target_distances, &target_rows, &free_crates)
+    }
+
+    pub(crate) fn is_deadlocked(&self, cells: &[u8], scratch: &mut DeadlockScratch) -> bool {
+        configuration_deadlocked(
+            cells,
+            &self.topology,
+            &self.walls,
+            &self.targets,
+            &self.dead_cells,
+            scratch,
+        )
     }
 }
 
@@ -158,8 +207,12 @@ fn slide_distances(level: &Level, topology: &Topology, target: usize) -> Vec<u32
     distances
 }
 
-fn matching_cost(target_distances: &[Vec<u32>], crate_cells: &[usize]) -> u32 {
-    let rows = target_distances.len();
+fn matching_cost(
+    target_distances: &[Vec<u32>],
+    target_rows: &[usize],
+    crate_cells: &[usize],
+) -> u32 {
+    let rows = target_rows.len();
     let cols = crate_cells.len();
     if rows == 0 {
         return 0;
@@ -168,7 +221,7 @@ fn matching_cost(target_distances: &[Vec<u32>], crate_cells: &[usize]) -> u32 {
         return UNSOLVABLE;
     }
     if rows == 1 {
-        let distances = &target_distances[0];
+        let distances = &target_distances[target_rows[0]];
         let best = crate_cells
             .iter()
             .map(|&cell| distances[cell])
@@ -189,6 +242,7 @@ fn matching_cost(target_distances: &[Vec<u32>], crate_cells: &[usize]) -> u32 {
         let mut used = [false; SMALL + 1];
         run_matching(
             target_distances,
+            target_rows,
             crate_cells,
             &mut u[..=cols],
             &mut v[..=cols],
@@ -206,6 +260,7 @@ fn matching_cost(target_distances: &[Vec<u32>], crate_cells: &[usize]) -> u32 {
         let mut used = vec![false; cols + 1];
         run_matching(
             target_distances,
+            target_rows,
             crate_cells,
             &mut u,
             &mut v,
@@ -220,6 +275,7 @@ fn matching_cost(target_distances: &[Vec<u32>], crate_cells: &[usize]) -> u32 {
 #[allow(clippy::too_many_arguments)]
 fn run_matching(
     target_distances: &[Vec<u32>],
+    target_rows: &[usize],
     crate_cells: &[usize],
     u: &mut [i64],
     v: &mut [i64],
@@ -228,7 +284,7 @@ fn run_matching(
     minv: &mut [i64],
     used: &mut [bool],
 ) -> u32 {
-    let rows = target_distances.len();
+    let rows = target_rows.len();
     let cols = crate_cells.len();
     for row in 1..=rows {
         p[0] = row;
@@ -244,7 +300,7 @@ fn run_matching(
                 if used[col] {
                     continue;
                 }
-                let raw = target_distances[i0 - 1][crate_cells[col - 1]];
+                let raw = target_distances[target_rows[i0 - 1]][crate_cells[col - 1]];
                 let cost = if raw == UNREACHABLE {
                     INF_COST
                 } else {
@@ -291,7 +347,7 @@ fn run_matching(
         if row == 0 {
             continue;
         }
-        let raw = target_distances[row - 1][crate_cells[col - 1]];
+        let raw = target_distances[target_rows[row - 1]][crate_cells[col - 1]];
         if raw == UNREACHABLE {
             return UNSOLVABLE;
         }
@@ -356,10 +412,10 @@ r $ # .
     #[test]
     fn matching_uses_joint_assignment() {
         let distances = vec![vec![0, 1], vec![1, 100]];
-        assert_eq!(matching_cost(&distances, &[0, 1]), 2);
+        assert_eq!(matching_cost(&distances, &[0, 1], &[0, 1]), 2);
 
         let impossible = vec![vec![0, UNREACHABLE], vec![0, UNREACHABLE]];
-        assert_eq!(matching_cost(&impossible, &[0, 1]), UNSOLVABLE);
+        assert_eq!(matching_cost(&impossible, &[0, 1], &[0, 1]), UNSOLVABLE);
     }
 
     #[test]

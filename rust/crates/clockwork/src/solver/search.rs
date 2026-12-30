@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 
+use crate::analysis::DeadlockScratch;
 use crate::board::{FastApply, apply_move_fast, is_pusher_value};
 use crate::notation::{Move, Solution};
 use crate::topology::Topology;
@@ -57,22 +58,11 @@ fn interrupted(stop: &AtomicBool) -> bool {
     stop.load(AtomicOrdering::Relaxed)
 }
 
-fn apply_successor(
-    ctx: &Context,
-    cells: &mut [u8],
-    topology: &Topology,
-    origin: usize,
-) -> Option<bool> {
+fn apply_successor(cells: &mut [u8], topology: &Topology, origin: usize) -> Option<bool> {
     match apply_move_fast(cells, topology, origin) {
         FastApply::Invalid => None,
         FastApply::Applied => Some(false),
-        FastApply::CratePushed { to, .. } => {
-            if ctx.is_dead_cell(to) {
-                None
-            } else {
-                Some(true)
-            }
-        }
+        FastApply::CratePushed { .. } => Some(true),
     }
 }
 
@@ -123,6 +113,7 @@ pub(crate) fn bfs<O: Observer>(
 
     let mut cells = Vec::with_capacity(cell_count);
     let mut child_cells = vec![0u8; cell_count];
+    let mut deadlock_scratch = DeadlockScratch::default();
     let mut expanded = 0u64;
     let mut generated = 0u64;
     let mut depth_pruned = false;
@@ -162,10 +153,13 @@ pub(crate) fn bfs<O: Observer>(
                 continue;
             }
             child_cells.copy_from_slice(&cells);
-            let Some(crate_moved) = apply_successor(ctx, &mut child_cells, topology, origin) else {
+            let Some(crate_moved) = apply_successor(&mut child_cells, topology, origin) else {
                 continue;
             };
             let child_h = if crate_moved {
+                if ctx.is_deadlocked(&child_cells, &mut deadlock_scratch) {
+                    continue;
+                }
                 ctx.missing_targets(&child_cells)
             } else {
                 h
@@ -289,6 +283,7 @@ fn greedy_search<O: Observer>(
     });
     let mut cells = Vec::with_capacity(cell_count);
     let mut child_cells = vec![0u8; cell_count];
+    let mut deadlock_scratch = DeadlockScratch::default();
     let mut expanded = 0u64;
     let mut generated = 0u64;
     let mut depth_pruned = false;
@@ -329,11 +324,11 @@ fn greedy_search<O: Observer>(
                 continue;
             }
             child_cells.copy_from_slice(&cells);
-            let Some(crate_moved) = apply_successor(ctx, &mut child_cells, topology, origin) else {
+            let Some(crate_moved) = apply_successor(&mut child_cells, topology, origin) else {
                 continue;
             };
             let child_h = if crate_moved {
-                let heuristic = ctx.heuristic(&child_cells);
+                let heuristic = ctx.heuristic_with_scratch(&child_cells, &mut deadlock_scratch);
                 if heuristic == UNSOLVABLE {
                     continue;
                 }
@@ -409,6 +404,7 @@ fn optimal_a_star<O: Observer>(
     });
     let mut cells = Vec::with_capacity(cell_count);
     let mut child_cells = vec![0u8; cell_count];
+    let mut deadlock_scratch = DeadlockScratch::default();
     let mut expanded = 0u64;
     let mut generated = 0u64;
     let mut depth_pruned = false;
@@ -456,11 +452,11 @@ fn optimal_a_star<O: Observer>(
                 continue;
             }
             child_cells.copy_from_slice(&cells);
-            let Some(crate_moved) = apply_successor(ctx, &mut child_cells, topology, origin) else {
+            let Some(crate_moved) = apply_successor(&mut child_cells, topology, origin) else {
                 continue;
             };
             let child_h = if crate_moved {
-                let heuristic = ctx.heuristic(&child_cells);
+                let heuristic = ctx.heuristic_with_scratch(&child_cells, &mut deadlock_scratch);
                 if heuristic == UNSOLVABLE {
                     continue;
                 }
@@ -535,6 +531,7 @@ fn ida_dfs<O: Observer>(
     best_g: &mut FxHashMap<StateKey, u32>,
     path: &mut Vec<u32>,
     scratch_pool: &mut Vec<Vec<u8>>,
+    deadlock_scratch: &mut DeadlockScratch,
     expanded: &mut u64,
     generated: &mut u64,
 ) -> DfsResult {
@@ -546,7 +543,7 @@ fn ida_dfs<O: Observer>(
     {
         return DfsResult::LimitExceeded;
     }
-    let h = ctx.heuristic(cells);
+    let h = ctx.heuristic_with_scratch(cells, deadlock_scratch);
     if h == UNSOLVABLE {
         return DfsResult::Exhausted;
     }
@@ -574,11 +571,11 @@ fn ida_dfs<O: Observer>(
             continue;
         }
         child_cells.copy_from_slice(cells);
-        let Some(crate_moved) = apply_successor(ctx, &mut child_cells, topology, origin) else {
+        let Some(crate_moved) = apply_successor(&mut child_cells, topology, origin) else {
             continue;
         };
         let child_h = if crate_moved {
-            let heuristic = ctx.heuristic(&child_cells);
+            let heuristic = ctx.heuristic_with_scratch(&child_cells, deadlock_scratch);
             if heuristic == UNSOLVABLE {
                 continue;
             }
@@ -614,6 +611,7 @@ fn ida_dfs<O: Observer>(
             best_g,
             path,
             scratch_pool,
+            deadlock_scratch,
             expanded,
             generated,
         );
@@ -674,6 +672,7 @@ pub(crate) fn ida_star<O: Observer>(
     let mut expanded = 0u64;
     let mut generated = 0u64;
     let mut scratch_pool = Vec::new();
+    let mut deadlock_scratch = DeadlockScratch::default();
     loop {
         let mut best_g = FxHashMap::default();
         best_g.insert(StateKey::from_cells(start_cells), 0);
@@ -689,6 +688,7 @@ pub(crate) fn ida_star<O: Observer>(
             &mut best_g,
             &mut path,
             &mut scratch_pool,
+            &mut deadlock_scratch,
             &mut expanded,
             &mut generated,
         ) {
