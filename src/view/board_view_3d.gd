@@ -427,15 +427,17 @@ func play_move_event(event: Dictionary) -> void:
 			prev_c = p.z
 			prev_d = p.w
 
-		# Record retracted head transform (used as start of expand / end of contract)
-		var retracted_tip: Transform3D = head_pivot.global_transform if head_pivot != null else step_tips[0]
+		# Anchor the first straight segment one cell behind its tip so the head
+		# stays flush with the pipe front throughout expand and contract.
+		var first_pipe: Vector4i = pipe_path[0]
+		var first_fwd: Vector3 = CubeTransform.dir_world_vec(first_pipe.x, first_pipe.w)
+		var retracted_tip: Transform3D = Transform3D(
+			step_tips[0].basis,
+			step_tips[0].origin - first_fwd * CubeTransform.CELL_SIZE
+		)
 		if not is_expand and head_pivot != null:
 			# On contract, the board state already cleared the pipes; place head at the far tip first
 			head_pivot.global_transform = step_tips[length - 1]
-			var base_dir: int = int(event.get("head_dir", 0))
-			var base_xf: Transform3D = CubeTransform.dir_cell_transform(head.x, head.y, head.z, base_dir, n)
-			retracted_tip = base_xf
-			retracted_tip.origin += CubeTransform.dir_world_vec(head.x, base_dir) * 0.36
 
 		_active_tween = create_tween()
 		var order: Array[int] = []
