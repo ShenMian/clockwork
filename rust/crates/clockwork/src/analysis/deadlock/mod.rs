@@ -292,9 +292,7 @@ fn reverse_push_graph<'a>(
     topology: &'a Topology,
     walls: &'a [bool],
 ) -> ReversePushGraph<'a> {
-    if !has_pusher {
-        ReversePushGraph::Empty
-    } else if check_pushers {
+    if has_pusher && check_pushers {
         ReversePushGraph::Precomputed(pusher_cache.reverse_push_edges())
     } else {
         ReversePushGraph::Geometric { topology, walls }

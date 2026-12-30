@@ -6,8 +6,6 @@ use crate::topology::{Dir, Topology};
 /// Source of reverse push transitions for crate reachability queries.
 #[derive(Clone, Copy)]
 pub(crate) enum ReversePushGraph<'a> {
-    /// No push transitions are available (for example, when no pushers exist).
-    Empty,
     /// Any push allowed by wall geometry alone, ignoring pusher placement.
     Geometric {
         topology: &'a Topology,
@@ -87,7 +85,6 @@ pub(crate) fn fill_reverse_reachable(
         let current = queue[head];
         head += 1;
         match graph {
-            ReversePushGraph::Empty => {}
             ReversePushGraph::Geometric { topology, walls } => {
                 for dir in Dir::ALL {
                     let (previous, previous_dir) = topology.step_index(current, dir);
