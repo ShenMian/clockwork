@@ -70,13 +70,19 @@ func _ready() -> void:
 	_apply_responsive_layout()
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 
-	# Show a live 3D puzzle behind the main menu
+	# Show a live 3D puzzle behind the main menu, matching the active session if any
 	var last_diff: Dictionary = GameCatalog.get_difficulty_by_pack(_save.get_last_pack())
 	_selected_diff = last_diff
 	_current_mode = _save.get_last_mode()
-	var parsed: Dictionary = GameCatalog.parse_level_id(_save.get_last_level_id())
-	var init_idx: int = int(parsed.get("index", 1))
-	_load_level(last_diff, init_idx, false)
+	var init_idx: int = int(GameCatalog.parse_level_id(_save.get_last_level_id()).get("index", 1))
+	var active_sess: Dictionary = _save.get_active_session()
+	if not active_sess.is_empty():
+		var active_parsed: Dictionary = GameCatalog.parse_level_id(str(active_sess.get("level_id", "")))
+		if not active_parsed.is_empty():
+			_current_mode = str(active_sess.get("mode", SaveManager.MODE_CHALLENGE))
+			_selected_diff = active_parsed["diff"]
+			init_idx = int(active_parsed["index"])
+	_load_level(_selected_diff, init_idx, false)
 
 	_show_screen(Screen.MAIN_MENU)
 
@@ -642,14 +648,19 @@ func _on_continue_pressed() -> void:
 	var parsed: Dictionary = GameCatalog.parse_level_id(str(sess.get("level_id", "")))
 	if parsed.is_empty():
 		return
-	_current_mode = str(sess.get("mode", SaveManager.MODE_CHALLENGE))
-	_selected_diff = parsed["diff"]
-	_load_level(_selected_diff, int(parsed["index"]), false)
+	var mode: String = str(sess.get("mode", SaveManager.MODE_CHALLENGE))
 	var moves_str: String = str(sess.get("moves", ""))
-	if not moves_str.is_empty():
-		_board.replay_moves(moves_str)
-		_board_view.rebuild_dynamic()
-		_prev_satisfied_count = _count_satisfied_targets()
+	var already_shown: bool = (
+		_current_mode == mode
+		and _loaded_diff_num == int(parsed["diff"]["num"])
+		and _current_level_index == int(parsed["index"])
+		and _board.level_id == str(sess.get("level_id", ""))
+		and _board.get_moves_notation() == moves_str
+	)
+	_current_mode = mode
+	_selected_diff = parsed["diff"]
+	if not already_shown:
+		_load_level(_selected_diff, int(parsed["index"]), false)
 	_show_screen(Screen.GAMEPLAY)
 
 
@@ -666,18 +677,14 @@ func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
 	_victory_shown = false
 
 	_board.load_level(lv)
+	var sess: Dictionary = _save.get_level_session(_board.level_id, _current_mode)
+	var moves_str: String = str(sess.get("moves", ""))
+	if not moves_str.is_empty() and not _board.replay_moves(moves_str):
+		_board.reset()
+		if save_meta:
+			_save.clear_level_session(_board.level_id)
 	_camera_rig.set_board_size(_board.size)
 	_board_view.bind_board(_board)
-	if save_meta:
-		var sess: Dictionary = _save.get_level_session(_board.level_id, _current_mode)
-		var moves_str: String = str(sess.get("moves", ""))
-		if not moves_str.is_empty():
-			if _board.replay_moves(moves_str):
-				_board_view.rebuild_dynamic()
-			else:
-				_board.reset()
-				_board_view.rebuild_dynamic()
-				_save.clear_level_session(_board.level_id)
 	_prev_satisfied_count = _count_satisfied_targets()
 
 	if save_meta:
