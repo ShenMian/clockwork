@@ -153,13 +153,6 @@ theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
 theme_override_font_sizes/font_size = 13
 text = "Moves 0  ·  Par 4  ·  Best -"
 
-[node name="DeadlockLabel" type="Label" parent="SafeMargin/OverlayRoot/TopLeft/Info"]
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.44, 0.32, 1)
-theme_override_font_sizes/font_size = 12
-text = "UI_HUD_DEADLOCK"
-
 [node name="ToolbarPanel" type="PanelContainer" parent="SafeMargin/OverlayRoot" unique_id=2012343394]
 layout_mode = 1
 anchors_preset = 3

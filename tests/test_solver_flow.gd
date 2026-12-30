@@ -185,14 +185,10 @@ r $ _ .
 		live_crate != null and not _has_overlay_material(live_crate),
 		"pooled crate should clear the hazard overlay"
 	)
-	var deadlock_label: Label = main.get_node(
+	var deadlock_label: Node = main.get_node_or_null(
 		"UI/Hud/SafeMargin/OverlayRoot/TopLeft/Info/DeadlockLabel"
-	) as Label
-	var btn_reset: Button = main.get_node(
-		"UI/Hud/SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnReset"
-	) as Button
-	_assert(not deadlock_label.visible, "live level should hide deadlock label")
-	_assert(btn_reset.modulate == Color.WHITE, "live level should not tint reset button")
+	)
+	_assert(deadlock_label == null, "HUD should not add a deadlock label")
 
 	# Dynamic deadlock: mutually blocked corridor pair + frozen-on-target stays clean
 	var dyn_cwl: String = """
@@ -236,8 +232,6 @@ r $ $ .
 		frozen_on_target != null and not _has_overlay_material(frozen_on_target),
 		"frozen crate sitting on a target should NOT show hazard overlay"
 	)
-	_assert(deadlock_label.visible, "deadlocked state should show HUD deadlock label")
-	_assert(btn_reset.modulate != Color.WHITE, "deadlocked state with no undo should tint reset button")
 
 	# Non-frozen stranded crate should use distinct amber warning overlay
 	var stranded_cwl: String = """
@@ -283,7 +277,6 @@ _ $ _ #
 		_get_overlay_material(frozen_a) != str_mat if is_instance_valid(frozen_a) else true,
 		"frozen crate should use red hazard overlay"
 	)
-	_assert(deadlock_label.visible, "stranded deadlock should show HUD deadlock label")
 
 	# No-pusher deadlock shows HUD label even without crate overlays
 	var np_lv: Dictionary = bridge.parse_level("""
@@ -307,8 +300,6 @@ _ $ _ .
 		CubeTopology.cell_index(CubeTopology.FACE_F, 1, 1, board.size)
 	) as Node3D
 	_assert(np_crate != null and not _has_overlay_material(np_crate), "no-pusher crate should stay unshaded")
-	_assert(deadlock_label.visible, "no-pusher deadlock should still show HUD deadlock label")
-	_assert(btn_reset.modulate != Color.WHITE, "no-pusher deadlock should tint reset button")
 
 
 func _has_outline_layer(node: Node) -> bool:

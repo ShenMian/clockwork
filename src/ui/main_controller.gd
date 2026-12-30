@@ -1196,31 +1196,6 @@ func _update_hud() -> void:
 	btn_reset.disabled = solver_busy
 	btn_solve.disabled = not solver_busy and (_board.is_solved() or _victory_shown)
 	btn_solve.tooltip_text = tr("UI_HUD_SOLVE_CANCEL") if solver_busy else tr("UI_HUD_SOLVE")
-	_update_deadlock_hint(btn_undo, btn_reset, solver_busy)
-
-
-func _update_deadlock_hint(btn_undo: Button, btn_reset: Button, solver_busy: bool) -> void:
-	var deadlock_label: Label = _hud.get_node_or_null(
-		"SafeMargin/OverlayRoot/TopLeft/Info/DeadlockLabel"
-	) as Label
-	var is_deadlocked: bool = false
-	if _board != null and not _board.cells.is_empty() and not _board.is_solved() and not _victory_shown:
-		var report: Dictionary = _board.deadlock_report()
-		is_deadlocked = bool(report.get("ok", false)) and bool(report.get("deadlocked", false))
-	if deadlock_label != null:
-		deadlock_label.text = tr("UI_HUD_DEADLOCK")
-		deadlock_label.visible = is_deadlocked
-	var hint_tint: Color = Color(1.0, 0.56, 0.42, 1.0)
-	if is_deadlocked and not solver_busy:
-		if _board.can_undo():
-			btn_undo.modulate = hint_tint
-			btn_reset.modulate = Color.WHITE
-		else:
-			btn_undo.modulate = Color.WHITE
-			btn_reset.modulate = hint_tint
-	else:
-		btn_undo.modulate = Color.WHITE
-		btn_reset.modulate = Color.WHITE
 
 
 func _get_solve_button() -> Button:
