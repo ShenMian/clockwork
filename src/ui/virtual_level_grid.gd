@@ -1,6 +1,6 @@
 class_name VirtualLevelGrid
 extends Control
-## Virtualized, recycling card grid for browsing 900+ levels smoothly inside a ScrollContainer.
+## Virtualized, recycling card grid for browsing large level packs smoothly inside a ScrollContainer.
 ## Only visible rows plus a small buffer are instantiated as LevelPreviewCard nodes.
 ## Thumbnails are requested lazily from a shared LevelThumbnailRenderer with LRU caching.
 
@@ -63,7 +63,10 @@ func setup(
 	_level_ids = PackedStringArray()
 	_level_ids.resize(_previews.size())
 	for i in _previews.size():
-		_level_ids[i] = GameCatalog.level_id(_diff_num, i + 1)
+		var lid: String = str(_previews[i].get("id", ""))
+		if lid.is_empty():
+			lid = GameCatalog.level_id(_diff_num, i + 1)
+		_level_ids[i] = lid
 
 	_release_all()
 	_recompute_layout()
@@ -194,7 +197,7 @@ func _update_visible(force_rebind: bool) -> void:
 		card.position = Vector2(float(col) * (_card_w + GAP), float(row) * _row_stride)
 		card.size = Vector2(_card_w, _card_h)
 
-		var lid: String = _level_ids[idx] if idx < _level_ids.size() else GameCatalog.level_id(_diff_num, idx + 1)
+		var lid: String = _level_ids[idx] if idx < _level_ids.size() else ""
 		visible_keys[lid] = true
 		_active_key_to_idx[lid] = idx
 

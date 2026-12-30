@@ -12,8 +12,8 @@ enum Screen {
 var _save: SaveManager = SaveManager.new()
 var _board: BoardState = BoardState.new()
 var _current_mode: String = SaveManager.MODE_CHALLENGE
-var _selected_diff: Dictionary = GameCatalog.DIFFICULTIES[0]
-var _loaded_diff_num: int = 1
+var _selected_diff: Dictionary = {}
+var _loaded_diff_num: int = 0
 var _current_level_index: int = 1
 var _screen: Screen = Screen.MAIN_MENU
 var _prev_satisfied_count: int = 0
@@ -98,6 +98,7 @@ var _custom_cards: Array[LevelPreviewCard] = []
 
 
 func _ready() -> void:
+	GameCatalog.ensure_loaded()
 	_apply_web_font()
 	_setup_save_debounce()
 	_setup_deadlock_fx()
@@ -113,18 +114,20 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 
 	# Show a live 3D puzzle behind the main menu, matching the active session if any
-	var last_diff: Dictionary = GameCatalog.get_difficulty_by_pack(_save.get_last_pack())
-	_selected_diff = last_diff
-	_current_mode = _save.get_last_mode()
-	var init_idx: int = int(GameCatalog.parse_level_id(_save.get_last_level_id()).get("index", 1))
-	var active_sess: Dictionary = _save.get_active_session()
-	if not active_sess.is_empty():
-		var active_parsed: Dictionary = GameCatalog.parse_level_id(str(active_sess.get("level_id", "")))
-		if not active_parsed.is_empty():
-			_current_mode = str(active_sess.get("mode", SaveManager.MODE_CHALLENGE))
-			_selected_diff = active_parsed["diff"]
-			init_idx = int(active_parsed["index"])
-	_load_level(_selected_diff, init_idx, false)
+	var diffs: Array[Dictionary] = GameCatalog.get_difficulties()
+	if not diffs.is_empty():
+		var last_diff: Dictionary = GameCatalog.get_difficulty_by_pack(_save.get_last_pack())
+		_selected_diff = last_diff if not last_diff.is_empty() else diffs[0]
+		_current_mode = _save.get_last_mode()
+		var init_idx: int = int(GameCatalog.parse_level_id(_save.get_last_level_id()).get("index", 1))
+		var active_sess: Dictionary = _save.get_active_session()
+		if not active_sess.is_empty():
+			var active_parsed: Dictionary = GameCatalog.parse_level_id(str(active_sess.get("level_id", "")))
+			if not active_parsed.is_empty():
+				_current_mode = str(active_sess.get("mode", SaveManager.MODE_CHALLENGE))
+				_selected_diff = active_parsed["diff"]
+				init_idx = int(active_parsed["index"])
+		_load_level(_selected_diff, init_idx, false)
 
 	_show_screen(Screen.MAIN_MENU)
 
@@ -205,9 +208,10 @@ func _refresh_localized_ui() -> void:
 	if _settings_overlay != null:
 		_settings_overlay.refresh_translations()
 
+	var diffs: Array[Dictionary] = GameCatalog.get_difficulties()
 	for i in _diff_buttons.size():
-		if i < GameCatalog.DIFFICULTIES.size():
-			_diff_buttons[i].text = GameCatalog.get_difficulty_label(GameCatalog.DIFFICULTIES[i])
+		if i < diffs.size():
+			_diff_buttons[i].text = GameCatalog.get_difficulty_label(diffs[i])
 
 	if _virtual_grid != null:
 		_virtual_grid.refresh_translations()
@@ -727,7 +731,7 @@ func _build_difficulty_bar() -> void:
 	_diff_active_style.border_color = Color(0.91, 0.72, 0.29, 1.0)
 
 	_diff_buttons.clear()
-	for diff in GameCatalog.DIFFICULTIES:
+	for diff in GameCatalog.get_difficulties():
 		var btn: Button = Button.new()
 		btn.text = GameCatalog.get_difficulty_label(diff)
 		btn.custom_minimum_size = Vector2(0, 36)
@@ -737,7 +741,7 @@ func _build_difficulty_bar() -> void:
 		btn.add_theme_stylebox_override("hover", _diff_hover_style)
 		btn.add_theme_stylebox_override("pressed", _diff_active_style)
 		btn.pressed.connect(func() -> void:
-			if int(_selected_diff["num"]) == int(diff["num"]):
+			if str(_selected_diff.get("pack", "")) == str(diff["pack"]):
 				return
 			_sfx.play_ui_click()
 			_selected_diff = diff
@@ -748,10 +752,11 @@ func _build_difficulty_bar() -> void:
 
 
 func _update_diff_bar_selection() -> void:
-	var sel_num: int = int(_selected_diff["num"])
+	var diffs: Array[Dictionary] = GameCatalog.get_difficulties()
+	var sel_key: String = str(_selected_diff.get("pack", ""))
 	for i in _diff_buttons.size():
 		var btn: Button = _diff_buttons[i]
-		var is_sel: bool = (int(GameCatalog.DIFFICULTIES[i]["num"]) == sel_num)
+		var is_sel: bool = i < diffs.size() and str(diffs[i].get("pack", "")) == sel_key
 		if is_sel:
 			btn.add_theme_stylebox_override("normal", _diff_active_style)
 			btn.add_theme_color_override("font_color", Color(0.91, 0.72, 0.29, 1.0))
@@ -784,14 +789,15 @@ func _populate_level_browser(scroll_to_current: bool) -> void:
 	var prog_label: Label = _level_select.get_node("Margin/VBox/TopBar/ProgressLabel")
 	prog_label.text = "%d / %d" % [int(prog["done"]), int(prog["total"])]
 
-	var pack_name: String = str(_selected_diff["pack"])
-	var previews: Array[Dictionary] = CwlLoader.load_pack_previews(GameCatalog.pack_file_path(pack_name))
+	var previews: Array[Dictionary] = GameCatalog.get_pack_previews(_selected_diff)
 	var active_id: String = ""
 	if _save.has_active_session():
 		active_id = str(_save.get_active_session().get("level_id", ""))
-	_virtual_grid.setup(_virtual_scroll, previews, _save, int(_selected_diff["num"]), active_id, _thumb_renderer)
+	_virtual_grid.setup(
+		_virtual_scroll, previews, _save, int(_selected_diff.get("num", 0)), active_id, _thumb_renderer
+	)
 
-	if scroll_to_current and int(_selected_diff["num"]) == _loaded_diff_num:
+	if scroll_to_current and int(_selected_diff.get("num", 0)) == _loaded_diff_num:
 		call_deferred("_deferred_scroll_to_current")
 	else:
 		_virtual_scroll.scroll_vertical = 0
@@ -833,14 +839,26 @@ func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
 	_solver_panel.close()
 	_playing_custom = false
 	_custom_current_entry = {}
-	var pack_name: String = str(diff["pack"])
-	var path: String = GameCatalog.pack_file_path(pack_name)
+	if diff.is_empty():
+		return
+	var pack_name: String = str(diff.get("pack", ""))
+	var path: String = str(diff.get("path", ""))
+	if path.is_empty():
+		path = GameCatalog.pack_file_path(pack_name)
+	if path.is_empty():
+		push_error("Failed to resolve level pack: %s" % pack_name)
+		return
 	var lv: Dictionary = CwlLoader.load_level_from_pack(path, index_1based)
 	if not bool(lv.get("ok", false)):
 		push_error("Failed to load %s #%d: %s" % [pack_name, index_1based, str(lv.get("error", ""))])
 		return
+	var previews: Array[Dictionary] = GameCatalog.get_pack_previews(diff)
+	if index_1based >= 1 and index_1based <= previews.size():
+		var effective_id: String = str(previews[index_1based - 1].get("id", ""))
+		if not effective_id.is_empty():
+			lv["id"] = effective_id
 	_selected_diff = diff
-	_loaded_diff_num = int(diff["num"])
+	_loaded_diff_num = int(diff.get("num", 0))
 	_current_level_index = index_1based
 	_victory_shown = false
 
@@ -873,15 +891,24 @@ func _step_level(delta: int) -> void:
 		cur_pos = posmod(cur_pos + delta, _custom_play_list.size())
 		_play_custom_entry(_custom_play_list[cur_pos], false)
 		return
+	var diffs: Array[Dictionary] = GameCatalog.get_difficulties()
+	if diffs.is_empty():
+		return
+	var cur_pos: int = 0
+	for i in diffs.size():
+		if str(diffs[i].get("pack", "")) == str(_selected_diff.get("pack", "")):
+			cur_pos = i
+			break
+	var pack_count: int = GameCatalog.get_pack_level_count(_selected_diff)
 	var next_idx: int = _current_level_index + delta
-	if next_idx > GameCatalog.LEVELS_PER_PACK * GameCatalog.PACKS_PER_DIFF:
-		var next_diff_idx: int = int(_selected_diff["num"]) % GameCatalog.DIFFICULTIES.size()
-		_selected_diff = GameCatalog.DIFFICULTIES[next_diff_idx]
+	if delta > 0 and next_idx > pack_count:
+		cur_pos = (cur_pos + 1) % diffs.size()
+		_selected_diff = diffs[cur_pos]
 		next_idx = 1
-	elif next_idx < 1:
-		var prev_diff_idx: int = posmod(int(_selected_diff["num"]) - 2, GameCatalog.DIFFICULTIES.size())
-		_selected_diff = GameCatalog.DIFFICULTIES[prev_diff_idx]
-		next_idx = GameCatalog.LEVELS_PER_DIFF
+	elif delta < 0 and next_idx < 1:
+		cur_pos = posmod(cur_pos - 1, diffs.size())
+		_selected_diff = diffs[cur_pos]
+		next_idx = maxi(1, GameCatalog.get_pack_level_count(_selected_diff))
 	_load_level(_selected_diff, next_idx, true)
 	_victory_overlay.visible = false
 	_sync_camera_interaction()

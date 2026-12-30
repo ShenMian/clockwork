@@ -7,7 +7,7 @@ extends RefCounted
 ## - `[faces]` / `[levels.faces]` sparse face declarations with `default_face`
 ## - `net` Standard Cross Net declarations with optional `[U]/[L]/[F]/[R]/[B]/[D]` anchors and `|` dividers
 ## - `extended = ["U12:2", "R10,4:1"]` declarative initial pusher extensions
-## - Targeted single-level loading from large pack files without parsing all 900 entries.
+## - Targeted single-level loading from large pack files without parsing every entry.
 
 const CELL_EMPTY: int = 0
 const CELL_CRATE: int = 1
@@ -18,8 +18,8 @@ const CELL_PIPE_BASE: int = 20   # 20=U, 21=R, 22=D, 23=L
 static var _preview_cache: Dictionary = {}
 
 
-## Fast single-pass preview loader for a `.cwl` pack file.
-## Extracts only `{par, grid}` (48-char `U+F+R` string) per level and caches per path.
+## Fast single-pass preview loader for a `.cwl` file (single level or pack).
+## Extracts metadata and a 48-char `U+F+R` preview grid per level, cached per path.
 static func load_pack_previews(path: String) -> Array[Dictionary]:
 	if _preview_cache.has(path):
 		return _preview_cache[path]
@@ -30,73 +30,150 @@ static func load_pack_previews(path: String) -> Array[Dictionary]:
 		return results
 	var text: String = f.get_as_text()
 	f.close()
+	results = _parse_preview_blocks(text)
+	_preview_cache[path] = results
+	return results
 
+
+static func clear_preview_cache() -> void:
+	_preview_cache.clear()
+
+
+static func _parse_preview_blocks(text: String) -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
 	var lines: PackedStringArray = text.split("\n")
 	var n: int = lines.size()
 	var i: int = 0
-	var in_level: bool = false
-	var par: int = 0
-	var default_ch: String = "#"
-	var face_u: String = ""
-	var face_f: String = ""
-	var face_r: String = ""
+	var current: Dictionary = {}
+	var has_current: bool = false
+	var current_from_marker: bool = false
+	var section: String = ""
+	var saw_marker: bool = false
 
 	while i < n:
-		var trimmed: String = lines[i].rstrip("\r").strip_edges()
+		var raw_line: String = lines[i].rstrip("\r")
+		var trimmed: String = raw_line.strip_edges()
 		i += 1
 		if trimmed.is_empty() or trimmed.begins_with("#"):
 			continue
 		if trimmed == "[[levels]]":
-			if in_level:
-				var pad: String = default_ch.repeat(16)
-				var u: String = face_u if face_u.length() == 16 else pad
-				var f_s: String = face_f if face_f.length() == 16 else pad
-				var r: String = face_r if face_r.length() == 16 else pad
-				results.append({"par": par, "grid": u + f_s + r})
-			in_level = true
-			par = 0
-			default_ch = "#"
-			face_u = ""
-			face_f = ""
-			face_r = ""
+			if has_current and current_from_marker:
+				results.append(_build_preview_from_raw(current))
+			current = {}
+			has_current = true
+			current_from_marker = true
+			saw_marker = true
+			section = ""
 			continue
-		if not in_level:
+		if not has_current:
+			has_current = true
+			current = {}
+			current_from_marker = false
+		if trimmed.begins_with("[") and trimmed.ends_with("]"):
+			section = trimmed
 			continue
-		if trimmed.begins_with("par =") or trimmed.begins_with("par="):
-			var eq: int = trimmed.find("=")
-			par = trimmed.substr(eq + 1).strip_edges().to_int()
-		elif trimmed.begins_with("default_face =") or trimmed.begins_with("default_face="):
-			var eq: int = trimmed.find("=")
-			var val: String = trimmed.substr(eq + 1).strip_edges().to_lower()
-			default_ch = "_" if val.contains("empty") else "#"
-		elif trimmed.begins_with("U = \"\"\"") or trimmed.begins_with("F = \"\"\"") or trimmed.begins_with("R = \"\"\""):
-			var face_key: String = trimmed[0]
-			var acc: String = ""
-			while i < n:
-				var ml: String = lines[i].rstrip("\r").strip_edges()
-				i += 1
-				if ml == "\"\"\"":
-					break
-				for c_idx in ml.length():
-					var ch: String = ml[c_idx]
-					if ch != " " and ch != "\t":
-						acc += ch
-			if face_key == "U":
-				face_u = acc
-			elif face_key == "F":
-				face_f = acc
+		var eq_pos: int = trimmed.find("=")
+		if eq_pos < 0:
+			continue
+		var key: String = trimmed.substr(0, eq_pos).strip_edges()
+		var val_str: String = trimmed.substr(eq_pos + 1).strip_edges()
+		var parsed_val: Variant = null
+		if val_str.begins_with("\"\"\""):
+			var after_open: String = val_str.substr(3)
+			var close_pos: int = after_open.find("\"\"\"")
+			var content_lines: PackedStringArray = PackedStringArray()
+			if close_pos >= 0:
+				content_lines.append(after_open.substr(0, close_pos))
 			else:
-				face_r = acc
+				if not after_open.is_empty():
+					content_lines.append(after_open)
+				while i < n:
+					var next_line: String = lines[i].rstrip("\r")
+					i += 1
+					var end_pos: int = next_line.find("\"\"\"")
+					if end_pos >= 0:
+						var before_close: String = next_line.substr(0, end_pos)
+						if not before_close.is_empty():
+							content_lines.append(before_close)
+						break
+					content_lines.append(next_line)
+			parsed_val = "\n".join(content_lines)
+		else:
+			parsed_val = _parse_scalar(_strip_inline_comment(val_str))
 
-	if in_level:
-		var pad: String = default_ch.repeat(16)
-		var u: String = face_u if face_u.length() == 16 else pad
-		var f_s: String = face_f if face_f.length() == 16 else pad
-		var r: String = face_r if face_r.length() == 16 else pad
-		results.append({"par": par, "grid": u + f_s + r})
+		if section == "[faces]" or section == "[levels.faces]":
+			if key in ["U", "F", "R", "L", "B", "D"]:
+				current["face_" + key] = str(parsed_val)
+		elif section == "":
+			if key in ["id", "title", "pack", "difficulty", "size", "par", "default_face", "net"]:
+				current[key] = parsed_val
 
-	_preview_cache[path] = results
+	if has_current and current_from_marker:
+		results.append(_build_preview_from_raw(current))
+	elif has_current and not saw_marker:
+		results.append(_build_preview_from_raw(current))
 	return results
+
+
+static func _build_preview_from_raw(raw: Dictionary) -> Dictionary:
+	var size: int = maxi(1, int(raw.get("size", 4)))
+	var default_face: String = str(raw.get("default_face", "wall")).to_lower()
+	var default_ch: String = "_" if default_face == "empty" else "#"
+	var face_rows: Dictionary = {"U": PackedStringArray(), "F": PackedStringArray(), "R": PackedStringArray()}
+
+	if raw.has("net"):
+		var net_data: Array[String] = []
+		for raw_line in str(raw["net"]).split("\n"):
+			var trimmed: String = raw_line.strip_edges()
+			if trimmed.is_empty() or trimmed.begins_with("["):
+				continue
+			var row: String = _extract_grid_tokens(trimmed)
+			if not row.is_empty():
+				net_data.append(row)
+		if net_data.size() >= size * 3:
+			var u_rows: PackedStringArray = PackedStringArray()
+			var f_rows: PackedStringArray = PackedStringArray()
+			var r_rows: PackedStringArray = PackedStringArray()
+			for r in size:
+				u_rows.append(net_data[r])
+				var mid: String = net_data[size + r]
+				f_rows.append(mid.substr(size, size) if mid.length() >= size * 2 else "")
+				r_rows.append(mid.substr(size * 2, size) if mid.length() >= size * 3 else "")
+			face_rows["U"] = u_rows
+			face_rows["F"] = f_rows
+			face_rows["R"] = r_rows
+
+	for face in ["U", "F", "R"]:
+		var raw_face: String = str(raw.get("face_" + face, ""))
+		if raw_face.is_empty():
+			continue
+		var rows: PackedStringArray = PackedStringArray()
+		for raw_line in raw_face.split("\n"):
+			var tokens: String = _extract_grid_tokens(raw_line.strip_edges())
+			if not tokens.is_empty():
+				rows.append(tokens)
+		if not rows.is_empty():
+			face_rows[face] = rows
+
+	var out: String = ""
+	for face in ["U", "F", "R"]:
+		var rows: PackedStringArray = face_rows[face]
+		for r in 4:
+			for c in 4:
+				if r < rows.size() and c < rows[r].length():
+					out += rows[r][c]
+				else:
+					out += default_ch
+
+	return {
+		"id": str(raw.get("id", "")),
+		"title": str(raw.get("title", "")),
+		"pack": str(raw.get("pack", "")),
+		"difficulty": str(raw.get("difficulty", "")),
+		"size": size,
+		"par": int(raw.get("par", 0)),
+		"grid": out,
+	}
 
 
 ## Parses a single-level CWL document string into a normalized level Dictionary.
@@ -127,7 +204,7 @@ static func load_pack_file(path: String) -> Array[Dictionary]:
 	return parse_pack(text)
 
 
-## Streams a pack file and parses only the 1-based `level_index` entry.
+## Streams a pack or single-level file and parses only the 1-based `level_index` entry.
 static func load_level_from_pack(path: String, level_index: int) -> Dictionary:
 	if level_index < 1:
 		return _make_error("level_index must be >= 1, got %d" % level_index)
@@ -136,28 +213,45 @@ static func load_level_from_pack(path: String, level_index: int) -> Dictionary:
 		return _make_error("Failed to open pack file: %s" % path)
 
 	var current_idx: int = 0
+	var saw_marker: bool = false
 	var collecting: bool = false
 	var block_lines: PackedStringArray = PackedStringArray()
+	var single_lines: PackedStringArray = PackedStringArray()
 	var in_multiline: bool = false
 
 	while not f.eof_reached():
 		var line: String = f.get_line()
 		if not in_multiline and line.strip_edges() == "[[levels]]":
+			if not saw_marker:
+				saw_marker = true
+				current_idx = 1
+				if level_index == 1:
+					collecting = true
+					block_lines.append(line)
+			else:
+				if collecting:
+					break
+				current_idx += 1
+				if current_idx == level_index:
+					collecting = true
+					block_lines.append(line)
+		elif saw_marker:
 			if collecting:
-				break
-			current_idx += 1
-			if current_idx == level_index:
-				collecting = true
 				block_lines.append(line)
-			continue
-		if collecting:
-			block_lines.append(line)
+		else:
+			single_lines.append(line)
 		# Track triple-quoted strings so `[[levels]]` inside text is ignored
 		var triple_count: int = line.count("\"\"\"")
 		if triple_count % 2 == 1:
 			in_multiline = not in_multiline
 	f.close()
 
+	if not saw_marker:
+		if level_index != 1:
+			return _make_error("Level #%d not found in %s" % [level_index, path])
+		if single_lines.is_empty():
+			return _make_error("Failed to parse level #%d in %s" % [level_index, path])
+		return parse_single("\n".join(single_lines))
 	if block_lines.is_empty():
 		return _make_error("Level #%d not found in %s" % [level_index, path])
 	var raw_blocks: Array[Dictionary] = _parse_toml_blocks("\n".join(block_lines), true)

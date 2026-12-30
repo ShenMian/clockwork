@@ -92,11 +92,11 @@ func get_last_mode() -> String:
 
 
 func get_last_pack() -> String:
-	return str(_cfg.get_value("meta", "last_pack", "01_practice"))
+	return str(_cfg.get_value("meta", "last_pack", ""))
 
 
 func get_last_level_id() -> String:
-	return str(_cfg.get_value("meta", "last_level_id", "pm3d-01-001"))
+	return str(_cfg.get_value("meta", "last_level_id", ""))
 
 
 func set_last_played(mode: String, pack_name: String, level_id: String) -> void:
