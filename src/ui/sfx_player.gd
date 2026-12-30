@@ -9,15 +9,25 @@ const SFX_PISTON_EXTEND: AudioStream = preload("res://assets/audio/sfx/sfx_pisto
 const SFX_PISTON_RETRACT: AudioStream = preload("res://assets/audio/sfx/sfx_piston_retract.ogg")
 const SFX_PISTON_BLOCKED: AudioStream = preload("res://assets/audio/sfx/sfx_piston_blocked.ogg")
 const SFX_CRATE_SLIDE: AudioStream = preload("res://assets/audio/sfx/sfx_crate_slide.ogg")
+const SFX_PUSHER_SLIDE: AudioStream = preload("res://assets/audio/sfx/sfx_pusher_slide.ogg")
 const SFX_EDGE_FLIP: AudioStream = preload("res://assets/audio/sfx/sfx_edge_flip.ogg")
 const SFX_IMPACT_STOP: AudioStream = preload("res://assets/audio/sfx/sfx_impact_stop.ogg")
+const SFX_PUSHER_STOP: AudioStream = preload("res://assets/audio/sfx/sfx_pusher_stop.ogg")
+const SFX_PISTON_EXHAUST: AudioStream = preload("res://assets/audio/sfx/sfx_piston_exhaust.ogg")
 const SFX_TARGET_LOCK: AudioStream = preload("res://assets/audio/sfx/sfx_target_lock.ogg")
 const SFX_TARGET_LEAVE: AudioStream = preload("res://assets/audio/sfx/sfx_target_leave.ogg")
 const SFX_UNDO: AudioStream = preload("res://assets/audio/sfx/sfx_undo.ogg")
 const SFX_REDO: AudioStream = preload("res://assets/audio/sfx/sfx_redo.ogg")
 const SFX_RESET: AudioStream = preload("res://assets/audio/sfx/sfx_reset.ogg")
+const SFX_LEVEL_LOAD: AudioStream = preload("res://assets/audio/sfx/sfx_level_load.ogg")
 const SFX_LEVEL_COMPLETE: AudioStream = preload("res://assets/audio/sfx/sfx_level_complete.ogg")
 const SFX_PAR_BONUS: AudioStream = preload("res://assets/audio/sfx/sfx_par_bonus.ogg")
+const SFX_NEW_RECORD: AudioStream = preload("res://assets/audio/sfx/sfx_new_record.ogg")
+const SFX_SOLVER_START: AudioStream = preload("res://assets/audio/sfx/sfx_solver_start.ogg")
+const SFX_SOLVER_SOLVED: AudioStream = preload("res://assets/audio/sfx/sfx_solver_solved.ogg")
+const SFX_SOLVER_FAIL: AudioStream = preload("res://assets/audio/sfx/sfx_solver_fail.ogg")
+const SFX_UI_TOGGLE: AudioStream = preload("res://assets/audio/sfx/sfx_ui_toggle.ogg")
+const SFX_UI_ERROR: AudioStream = preload("res://assets/audio/sfx/sfx_ui_error.ogg")
 
 var sound_enabled: bool = true
 var animations_enabled: bool = true
@@ -31,10 +41,12 @@ var _sfx_bus: int = 1
 func _ready() -> void:
 	if OS.has_feature("web") and AudioServer.has_method("register_stream_as_sample"):
 		for s in [
-			SFX_UI_CLICK, SFX_UI_BACK, SFX_UI_HOVER, SFX_PISTON_EXTEND, SFX_PISTON_RETRACT,
-			SFX_PISTON_BLOCKED, SFX_CRATE_SLIDE, SFX_EDGE_FLIP, SFX_IMPACT_STOP,
-			SFX_TARGET_LOCK, SFX_TARGET_LEAVE, SFX_UNDO, SFX_REDO,
-			SFX_RESET, SFX_LEVEL_COMPLETE, SFX_PAR_BONUS,
+			SFX_UI_CLICK, SFX_UI_BACK, SFX_UI_HOVER, SFX_UI_TOGGLE, SFX_UI_ERROR,
+			SFX_PISTON_EXTEND, SFX_PISTON_RETRACT, SFX_PISTON_BLOCKED, SFX_PISTON_EXHAUST,
+			SFX_CRATE_SLIDE, SFX_PUSHER_SLIDE, SFX_EDGE_FLIP, SFX_IMPACT_STOP, SFX_PUSHER_STOP,
+			SFX_TARGET_LOCK, SFX_TARGET_LEAVE, SFX_UNDO, SFX_REDO, SFX_RESET,
+			SFX_LEVEL_LOAD, SFX_LEVEL_COMPLETE, SFX_PAR_BONUS, SFX_NEW_RECORD,
+			SFX_SOLVER_START, SFX_SOLVER_SOLVED, SFX_SOLVER_FAIL,
 		]:
 			if s != null:
 				AudioServer.call("register_stream_as_sample", s)
@@ -45,7 +57,7 @@ func _ready() -> void:
 		AudioServer.add_bus(_sfx_bus)
 		AudioServer.set_bus_name(_sfx_bus, "SFX")
 		AudioServer.set_bus_send(_sfx_bus, "Master")
-	for i in 10:
+	for i in 12:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		p.bus = "SFX"
 		add_child(p)
@@ -88,6 +100,14 @@ func play_ui_hover() -> void:
 	_play(SFX_UI_HOVER, 1.0, -14.0)
 
 
+func play_ui_toggle() -> void:
+	_play(SFX_UI_TOGGLE, 1.0, -5.0)
+
+
+func play_ui_error() -> void:
+	_play(SFX_UI_ERROR, 1.0, -8.0)
+
+
 ## Original PM3D pitch formula: ((L - 4.0) / 12.0 + 1.0) * 1.1
 ## Muted when animations are disabled.
 func play_extend(length: int) -> void:
@@ -114,6 +134,12 @@ func play_crate_slide() -> void:
 	_play(SFX_CRATE_SLIDE, randf_range(0.96, 1.04), -5.0)
 
 
+func play_pusher_slide() -> void:
+	if not animations_enabled:
+		return
+	_play(SFX_PUSHER_SLIDE, randf_range(0.96, 1.04), -6.0)
+
+
 func play_edge_flip() -> void:
 	if not animations_enabled:
 		return
@@ -124,6 +150,18 @@ func play_impact_stop() -> void:
 	if not animations_enabled:
 		return
 	_play(SFX_IMPACT_STOP, randf_range(0.95, 1.05), -4.0)
+
+
+func play_pusher_stop() -> void:
+	if not animations_enabled:
+		return
+	_play(SFX_PUSHER_STOP, randf_range(0.95, 1.05), -7.0)
+
+
+func play_piston_exhaust() -> void:
+	if not animations_enabled:
+		return
+	_play(SFX_PISTON_EXHAUST, randf_range(0.94, 1.06), -9.0)
 
 
 func play_target_lock() -> void:
@@ -150,5 +188,25 @@ func play_reset() -> void:
 	_play(SFX_RESET, 1.0, -3.0)
 
 
+func play_level_load() -> void:
+	_play(SFX_LEVEL_LOAD, 1.0, -4.0)
+
+
 func play_level_complete() -> void:
 	_play(SFX_LEVEL_COMPLETE, 1.0, -1.0)
+
+
+func play_new_record() -> void:
+	_play(SFX_NEW_RECORD, 1.0, -6.0)
+
+
+func play_solver_start() -> void:
+	_play(SFX_SOLVER_START, 1.0, -4.0)
+
+
+func play_solver_solved() -> void:
+	_play(SFX_SOLVER_SOLVED, 1.0, -7.0)
+
+
+func play_solver_fail() -> void:
+	_play(SFX_SOLVER_FAIL, 1.0, -2.0)

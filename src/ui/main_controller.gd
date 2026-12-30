@@ -454,8 +454,11 @@ func _connect_world() -> void:
 	_camera_rig.camera_moved.connect(_board_view.update_face_culling)
 	_board_view.animation_finished.connect(_on_animation_finished)
 	_board_view.crate_slide_started.connect(_sfx.play_crate_slide)
+	_board_view.pusher_slide_started.connect(_sfx.play_pusher_slide)
 	_board_view.edge_flip_started.connect(_sfx.play_edge_flip)
 	_board_view.crate_stopped.connect(_sfx.play_impact_stop)
+	_board_view.pusher_stopped.connect(_sfx.play_pusher_stop)
+	_board_view.piston_exhausted.connect(_sfx.play_piston_exhaust)
 	_board_view.update_face_culling(_camera_rig.get_camera_world_position())
 
 
@@ -497,7 +500,7 @@ func _connect_ui() -> void:
 	)
 	_build_difficulty_bar()
 	_virtual_grid.level_selected.connect(func(lv_idx: int) -> void:
-		_sfx.play_ui_click()
+		_sfx.play_level_load()
 		_load_level(_selected_diff, lv_idx, true)
 		_show_screen(Screen.GAMEPLAY)
 	)
@@ -505,11 +508,11 @@ func _connect_ui() -> void:
 	# Game HUD
 	_hud.get_node("SafeMargin/OverlayRoot/TopLeft/BtnMenu").pressed.connect(_open_main_menu)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnPrev").pressed.connect(func() -> void:
-		_sfx.play_ui_click()
+		_sfx.play_level_load()
 		_step_level(-1)
 	)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnNext").pressed.connect(func() -> void:
-		_sfx.play_ui_click()
+		_sfx.play_level_load()
 		_step_level(1)
 	)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo").pressed.connect(_do_undo)
@@ -519,7 +522,7 @@ func _connect_ui() -> void:
 
 	# Victory Overlay
 	_victory_overlay.get_node("Center/Card/VBox/BtnNext").pressed.connect(func() -> void:
-		_sfx.play_ui_click()
+		_sfx.play_level_load()
 		_victory_overlay.visible = false
 		_sync_camera_interaction()
 		_step_level(1)
@@ -680,7 +683,7 @@ func _deferred_scroll_to_current() -> void:
 
 
 func _on_continue_pressed() -> void:
-	_sfx.play_ui_click()
+	_sfx.play_level_load()
 	var sess: Dictionary = _save.get_active_session()
 	if sess.is_empty():
 		return
@@ -762,6 +765,7 @@ func _process(_delta: float) -> void:
 	if state == "done":
 		_solver_panel.update_stats(int(poll.get("expanded", 0)), int(poll.get("generated", 0)))
 		if bool(poll.get("ok", false)):
+			_sfx.play_solver_solved()
 			_solver_panel.finish("SOLVED")
 			_start_autoplay(poll.get("moves", []))
 		else:
@@ -773,6 +777,8 @@ func _process(_delta: float) -> void:
 				status = "IDLE"
 			elif error != "no_solution":
 				status = "ERROR"
+			if status != "IDLE":
+				_sfx.play_solver_fail()
 			_solver_panel.finish(status)
 			if status == "NO_SOLUTION":
 				_flash_solve_button_error()
@@ -782,8 +788,8 @@ func _process(_delta: float) -> void:
 
 
 func _on_solve_pressed() -> void:
-	_sfx.play_ui_click()
 	if _solver_running or _solver_autoplay:
+		_sfx.play_ui_back()
 		_stop_solver()
 		return
 	if (
@@ -801,9 +807,11 @@ func _on_solve_pressed() -> void:
 	var started: Dictionary = _solver.start_solve(_board.size, _board.cells, _board.dest, options)
 	_solver_panel.open("UI_ALGO_" + algorithm.to_upper(), "UI_STRATEGY_" + strategy.to_upper())
 	if bool(started.get("ok", false)):
+		_sfx.play_solver_start()
 		_solver_running = true
 		_start_solve_pulse()
 	else:
+		_sfx.play_solver_fail()
 		_solver_panel.finish("ERROR")
 	_update_hud()
 
@@ -949,9 +957,17 @@ func _on_level_solved() -> void:
 		detail.text = tr("UI_VICTORY_MOVES") % _board.moves_count
 	else:
 		var stars: int = BoardState.compute_stars(_board.par, _board.moves_count)
-		if _board.moves_count <= _board.par:
-			_sfx.play_par_bonus()
-		_save.record_challenge_clear(_board.level_id, _board.moves_count)
+		var prev_best: int = _save.get_best_moves(_board.level_id)
+		var is_improved_record: bool = _save.record_challenge_clear(_board.level_id, _board.moves_count) and prev_best > 0
+		var hit_par: bool = _board.moves_count <= _board.par
+		if hit_par or is_improved_record:
+			var chime_tw: Tween = create_tween()
+			if hit_par:
+				chime_tw.tween_interval(0.28)
+				chime_tw.tween_callback(_sfx.play_par_bonus)
+			if is_improved_record:
+				chime_tw.tween_interval(0.30 if hit_par else 0.28)
+				chime_tw.tween_callback(_sfx.play_new_record)
 		var best: int = _save.get_best_moves(_board.level_id)
 		title.text = tr(BoardState.star_message_key(stars))
 		stars_row.visible = true

@@ -10,8 +10,11 @@ extends Node3D
 
 signal animation_finished
 signal crate_slide_started
+signal pusher_slide_started
 signal edge_flip_started
 signal crate_stopped
+signal pusher_stopped
+signal piston_exhausted
 
 const CORE_MODEL: PackedScene = preload("res://assets/models/core_cell.glb")
 const OBSTACLE_MODEL: PackedScene = preload("res://assets/models/obstacle_block.glb")
@@ -476,9 +479,12 @@ func play_move_event(event: Dictionary) -> void:
 					)
 			if has_elbow:
 				_active_tween.tween_callback(edge_flip_started.emit)
-			if move_obj_step and is_crate_obj and i == obj_start_idx:
-				_active_tween.tween_callback(_spawn_crate_dust.bind(obj_start_xf))
-				_active_tween.tween_callback(crate_slide_started.emit)
+			if move_obj_step and i == obj_start_idx:
+				if is_crate_obj:
+					_active_tween.tween_callback(_spawn_crate_dust.bind(obj_start_xf))
+					_active_tween.tween_callback(crate_slide_started.emit)
+				elif is_pusher_obj:
+					_active_tween.tween_callback(pusher_slide_started.emit)
 			var elbow_xf: Transform3D = elbow_node.transform if elbow_node != null else Transform3D.IDENTITY
 			var arc_center: Vector3 = elbow_xf * Vector3(0.0, -0.5, 0.5)
 			var arc_ra: Vector3 = elbow_xf.basis * Vector3(0.0, 0.5, 0.0)
@@ -548,9 +554,12 @@ func play_move_event(event: Dictionary) -> void:
 				var to_v: Vector3i = pushed["to"]
 				_spawn_crate_dust(CubeTransform.cell_transform(to_v.x, to_v.y, to_v.z, n))
 				crate_stopped.emit()
+			elif is_pusher_obj:
+				pusher_stopped.emit()
 			var completed_piston: Node3D = _entity_nodes.get(head_idx) as Node3D
 			if _is_piston_node(completed_piston):
 				_spawn_piston_exhaust(completed_piston.transform)
+				piston_exhausted.emit()
 			animation_finished.emit()
 		)
 		return

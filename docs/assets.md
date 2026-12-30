@@ -25,7 +25,7 @@ All 16 shared Physically Based Rendering (PBR) materials live in `assets/materia
 ## Audio
 
 - **Source**: OpenAI Text-to-Audio model (released 2026-12-23; official model name not yet announced).
-- **Format**: `.wav` masters are `48 kHz / 16-bit Pulse-Code Modulation (PCM)` (mono sound effects (SFX), stereo completion fanfares); runtime uses `.ogg` (`libvorbis -q:a 5`). Exclude `*.wav` from release exports if desired.
+- **Format**: `.wav` masters are `48 kHz / 16-bit Pulse-Code Modulation (PCM)` (mono sound effects (SFX), stereo chimes/fanfares); runtime uses `.ogg` (`libvorbis -q:a 5`). Exclude `*.wav` from release exports if desired.
 
 ```powershell
 Get-ChildItem 'assets/audio/sfx' -Filter '*.wav' | ForEach-Object {
@@ -33,21 +33,31 @@ Get-ChildItem 'assets/audio/sfx' -Filter '*.wav' | ForEach-Object {
 }
 ```
 
-| File                 | Duration / Ch | Trigger                  | Prompt                                                                                                                                    |
-| :------------------- | :-----------: | :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
-| `sfx_piston_extend`  | `0.24s` / 1ch | Pusher extend            | Crisp brass latch click followed by smooth brushed-steel pneumatic piston slide out, tactile clockwork mechanism, clean                   |
-| `sfx_piston_retract` | `0.22s` / 1ch | Pusher retract           | Smooth metallic piston retracting inward, slightly lower pitch than extend, ending with a soft crisp mechanical seat click                |
-| `sfx_piston_blocked` | `0.13s` / 1ch | Pusher blocked           | Short muted mechanical thud, metal pin hitting a rubber bumper, subtle blocked gear clunk, soft low-mid frequency                         |
-| `sfx_crate_slide`    | `0.22s` / 1ch | Crate slide              | Solid wooden crate sliding across smooth carved stone surface, warm woody friction resonance, clean short glide                           |
-| `sfx_edge_flip`      | `0.18s` / 1ch | Cross-edge 90° flip/pipe | Crisp clockwork hinge gear fold and subtle wooden-stone settle click, 90-degree mechanical flip accent                                    |
-| `sfx_impact_stop`    | `0.13s` / 1ch | Crate stop / wall hit    | Tight solid impact of wooden crate stopping against heavy stone block with rubber damper, crisp low-end thump                             |
-| `sfx_target_lock`    | `0.47s` / 1ch | Crate enters target      | Soft mechanical lock click layered with a warm crystalline brass bell / music-box chime single note, satisfying positive feedback         |
-| `sfx_target_leave`   | `0.19s` / 1ch | Crate leaves target      | Subtle mechanical release click with a very soft muted downward harmonic tone, unobtrusive                                                |
-| `sfx_undo`           | `0.16s` / 1ch | Undo                     | Crisp pocket-watch ratchet rewinding 2-3 tiny ticks backward, subtle downward pitch contour, clean clockwork                              |
-| `sfx_redo`           | `0.16s` / 1ch | Redo                     | Crisp pocket-watch ratchet stepping forward 2 ticks, subtle upward pitch contour, light and precise                                       |
-| `sfx_reset`          | `0.40s` / 1ch | Reset level              | Smooth rapid clockwork spring rewind burst ending in a clean metallic reset click, tidy and refreshing                                    |
-| `sfx_level_complete` | `1.60s` / 2ch | Level cleared            | Warm bright clockwork music-box and celesta 4-note ascending major arpeggio chord, gentle stereo shimmer, rewarding puzzle victory jingle |
-| `sfx_par_bonus`      | `0.60s` / 2ch | Par achieved             | Sparkling high-pitched brass chime ping with delicate harmonic tail, achievement star sparkle, clean                                      |
-| `sfx_ui_hover`       | `0.05s` / 1ch | Hover button / pusher    | Ultra-subtle soft mechanical wristwatch tick, very quiet and short high-mid transient                                                     |
-| `sfx_ui_click`       | `0.08s` / 1ch | UI button click          | Clean tactile brass push-button click, crisp mechanical micro-switch press, warm and refined                                              |
-| `sfx_ui_back`        | `0.09s` / 1ch | Back / close             | Soft lower-pitched brass button release click, gentle muted mechanical back action                                                        |
+| File                 | Duration / Ch | Trigger                   | Prompt                                                                                                                                    |
+| :------------------- | :-----------: | :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| `sfx_piston_extend`  | `0.24s` / 1ch | Pusher extend             | Crisp brass latch click followed by smooth brushed-steel pneumatic piston slide out, tactile clockwork mechanism, clean                   |
+| `sfx_piston_retract` | `0.22s` / 1ch | Pusher retract            | Smooth metallic piston retracting inward, slightly lower pitch than extend, ending with a soft crisp mechanical seat click                |
+| `sfx_piston_blocked` | `0.13s` / 1ch | Pusher blocked            | Short muted mechanical thud, metal pin hitting a rubber bumper, subtle blocked gear clunk, soft low-mid frequency                         |
+| `sfx_crate_slide`    | `0.22s` / 1ch | Crate slide               | Solid wooden crate sliding across smooth carved stone surface, warm woody friction resonance, clean short glide                           |
+| `sfx_pusher_slide`   | `0.22s` / 1ch | Pushed piston slide       | Compact brushed-steel and brass clockwork piston body sliding smoothly across carved stone surface, subtle metallic glide, clean short    |
+| `sfx_edge_flip`      | `0.18s` / 1ch | Cross-edge 90° flip/pipe  | Crisp clockwork hinge gear fold and subtle wooden-stone settle click, 90-degree mechanical flip accent                                    |
+| `sfx_impact_stop`    | `0.13s` / 1ch | Crate stop / wall hit     | Tight solid impact of wooden crate stopping against heavy stone block with rubber damper, crisp low-end thump                             |
+| `sfx_pusher_stop`    | `0.13s` / 1ch | Pushed piston stop        | Tight solid metallic clunk of heavy brushed-steel clockwork block settling to a stop with rubber damper, crisp low-mid mechanical thud    |
+| `sfx_piston_exhaust` | `0.18s` / 1ch | Piston exhaust puff VFX   | Short soft pneumatic air vent puff from a miniature brass valve, crisp gentle steam release hiss with quick smooth decay, delicate        |
+| `sfx_target_lock`    | `0.47s` / 1ch | Crate enters target       | Soft mechanical lock click layered with a warm crystalline brass bell / music-box chime single note, satisfying positive feedback         |
+| `sfx_target_leave`   | `0.19s` / 1ch | Crate leaves target       | Subtle mechanical release click with a very soft muted downward harmonic tone, unobtrusive                                                |
+| `sfx_undo`           | `0.16s` / 1ch | Undo                      | Crisp pocket-watch ratchet rewinding 2-3 tiny ticks backward, subtle downward pitch contour, clean clockwork                              |
+| `sfx_redo`           | `0.16s` / 1ch | Redo                      | Crisp pocket-watch ratchet stepping forward 2 ticks, subtle upward pitch contour, light and precise                                       |
+| `sfx_reset`          | `0.40s` / 1ch | Reset level               | Smooth rapid clockwork spring rewind burst ending in a clean metallic reset click, tidy and refreshing                                    |
+| `sfx_level_load`     | `0.26s` / 1ch | Enter / switch level      | Refined wooden-and-brass puzzle box clicking shut and settling onto a workbench with a tiny soft chime tick, crisp transition accent      |
+| `sfx_level_complete` | `1.60s` / 2ch | Level cleared             | Warm bright clockwork music-box and celesta 4-note ascending major arpeggio chord, gentle stereo shimmer, rewarding puzzle victory jingle |
+| `sfx_par_bonus`      | `0.60s` / 2ch | Par achieved              | Sparkling high-pitched brass chime ping with delicate harmonic tail, achievement star sparkle, clean                                      |
+| `sfx_new_record`     | `0.65s` / 2ch | New best moves record     | Bright uplifting pocket-watch chime trill ascending into a warm crystalline brass bell chord, subtle stereo sparkle, personal best cue    |
+| `sfx_solver_start`   | `0.28s` / 1ch | Auto-solver started       | Brief clockwork escapement wind-up ticking rapidly into gear, subtle brass chime resonance, clever solver activation cue, clean and crisp |
+| `sfx_solver_solved`  | `0.50s` / 2ch | Auto-solver found path    | Clean bright celesta and brass bell two-note rising confirmation chime, gentle stereo shimmer, calm discovery cue                         |
+| `sfx_solver_fail`    | `0.32s` / 1ch | Solver failed / no path   | Muted low clockwork gear winding down and stalling with a soft dull brass double-clunk, short descending pitch, gentle failure feedback   |
+| `sfx_ui_hover`       | `0.05s` / 1ch | Hover button / pusher     | Ultra-subtle soft mechanical wristwatch tick, very quiet and short high-mid transient                                                     |
+| `sfx_ui_click`       | `0.08s` / 1ch | UI button click           | Clean tactile brass push-button click, crisp mechanical micro-switch press, warm and refined                                              |
+| `sfx_ui_toggle`      | `0.07s` / 1ch | Settings toggle / tab     | Tiny crisp brass mechanical toggle switch flick, bright short snap slightly lighter than a push-button click, tactile clockwork UI        |
+| `sfx_ui_back`        | `0.09s` / 1ch | Back / close              | Soft lower-pitched brass button release click, gentle muted mechanical back action                                                        |
+| `sfx_ui_error`       | `0.14s` / 1ch | Keybind conflict / reject | Subtle muted low brass double-tick rejection tone, very brief and gentle mechanical UI error blip, unobtrusive and clean                  |

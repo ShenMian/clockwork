@@ -318,14 +318,14 @@ func _connect_controls() -> void:
 		settings_changed.emit("gameplay")
 	)
 	_sw_wall_fade.toggled.connect(func(on: bool) -> void:
-		_play_click()
+		_play_toggle()
 		if _save == null:
 			return
 		_save.set_wall_fade_enabled(on)
 		settings_changed.emit("gameplay")
 	)
 	_sw_hover.toggled.connect(func(on: bool) -> void:
-		_play_click()
+		_play_toggle()
 		if _save == null:
 			return
 		_save.set_hover_highlight_enabled(on)
@@ -354,7 +354,7 @@ func _connect_controls() -> void:
 		settings_changed.emit("window_mode")
 	)
 	_sw_vsync.toggled.connect(func(on: bool) -> void:
-		_play_click()
+		_play_toggle()
 		if _save == null:
 			return
 		_save.set_vsync_enabled(on)
@@ -382,7 +382,7 @@ func _connect_controls() -> void:
 		settings_changed.emit("video")
 	)
 	_sw_ssao.toggled.connect(func(on: bool) -> void:
-		_play_click()
+		_play_toggle()
 		if _save == null:
 			return
 		_save.set_ssao_enabled(on)
@@ -403,7 +403,7 @@ func _connect_controls() -> void:
 		settings_changed.emit("audio")
 	)
 	_sw_sound.toggled.connect(func(on: bool) -> void:
-		_play_click()
+		_play_toggle()
 		if _save == null:
 			return
 		_save.set_sound_enabled(on)
@@ -416,7 +416,7 @@ func _connect_controls() -> void:
 		settings_changed.emit("audio")
 	)
 	_sw_mute.toggled.connect(func(on: bool) -> void:
-		_play_click()
+		_play_toggle()
 		if _save == null:
 			return
 		_save.set_mute_on_unfocused(on)
@@ -544,7 +544,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_tab_changed(_index: int) -> void:
-	_play_click()
+	_play_toggle()
 	_clear_hover()
 
 
@@ -764,6 +764,8 @@ func _handle_popup_input(event: InputEvent) -> void:
 	_pending_event = candidate
 	_bind_cleared = false
 	_refresh_binding_popup()
+	if _bind_confirm.disabled:
+		_play_error()
 	get_viewport().set_input_as_handled()
 
 
@@ -801,3 +803,13 @@ func _play_click() -> void:
 func _play_back() -> void:
 	if _sfx != null:
 		_sfx.play_ui_back()
+
+
+func _play_toggle() -> void:
+	if _sfx != null:
+		_sfx.play_ui_toggle()
+
+
+func _play_error() -> void:
+	if _sfx != null:
+		_sfx.play_ui_error()
