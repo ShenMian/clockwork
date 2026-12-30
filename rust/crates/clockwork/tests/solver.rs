@@ -51,7 +51,11 @@ fn bfs_solves_sample_levels_optimally() {
 
 #[test]
 fn a_star_optimal_matches_bfs() {
-    for (pack, index) in [("01_practice", 1usize), ("04_average", 3)] {
+    for (pack, index) in [
+        ("01_practice", 1usize),
+        ("04_average", 3),
+        ("06_skilled", 1),
+    ] {
         let level = load(pack, index);
         let solver = Solver::new(&level).unwrap();
         let opts = SearchOptions {

@@ -8,7 +8,7 @@ use crate::board::{FastApply, apply_move_fast, is_pusher_value};
 use crate::notation::{Move, Solution};
 use crate::topology::Topology;
 
-use super::context::Context;
+use super::context::{Context, UNSOLVABLE};
 use super::node::{Node, StateKey};
 use super::observer::Observer;
 use super::{FxHashMap, FxHashSet, SearchError, SearchOptions, Strategy};
@@ -57,11 +57,22 @@ fn interrupted(stop: &AtomicBool) -> bool {
     stop.load(AtomicOrdering::Relaxed)
 }
 
-fn apply_successor(ctx: &Context, cells: &mut [u8], topology: &Topology, origin: usize) -> bool {
+fn apply_successor(
+    ctx: &Context,
+    cells: &mut [u8],
+    topology: &Topology,
+    origin: usize,
+) -> Option<bool> {
     match apply_move_fast(cells, topology, origin) {
-        FastApply::Invalid => false,
-        FastApply::Applied => true,
-        FastApply::CratePushed { to, .. } => !ctx.is_dead_cell(to),
+        FastApply::Invalid => None,
+        FastApply::Applied => Some(false),
+        FastApply::CratePushed { to, .. } => {
+            if ctx.is_dead_cell(to) {
+                None
+            } else {
+                Some(true)
+            }
+        }
     }
 }
 
@@ -83,7 +94,7 @@ pub(crate) fn bfs<O: Observer>(
 ) -> Result<Found, SearchError> {
     let topology = ctx.topology();
     let cell_count = ctx.cell_count();
-    let start_h = ctx.heuristic(start_cells);
+    let start_h = ctx.missing_targets(start_cells);
     if start_h == 0 {
         return Ok(Found {
             solution: Solution::new(),
@@ -151,11 +162,15 @@ pub(crate) fn bfs<O: Observer>(
                 continue;
             }
             child_cells.copy_from_slice(&cells);
-            if !apply_successor(ctx, &mut child_cells, topology, origin) {
+            let Some(crate_moved) = apply_successor(ctx, &mut child_cells, topology, origin) else {
                 continue;
-            }
+            };
+            let child_h = if crate_moved {
+                ctx.missing_targets(&child_cells)
+            } else {
+                h
+            };
             generated += 1;
-            let child_h = ctx.heuristic(&child_cells);
             let child_node = Node::new(&child_cells, depth + 1, child_h);
             observer.on_successor(&parent_node, &child_node);
             let key = StateKey::from_cells(&child_cells);
@@ -220,6 +235,9 @@ pub(crate) fn a_star<O: Observer>(
     observer: &mut O,
 ) -> Result<Found, SearchError> {
     let start_h = ctx.heuristic(start_cells);
+    if start_h == UNSOLVABLE {
+        return Err(SearchError::NoSolution);
+    }
     if start_h == 0 {
         return Ok(Found {
             solution: Solution::new(),
@@ -248,6 +266,9 @@ fn greedy_search<O: Observer>(
     let topology = ctx.topology();
     let cell_count = ctx.cell_count();
     let start_h = ctx.heuristic(start_cells);
+    if start_h == UNSOLVABLE {
+        return Err(SearchError::NoSolution);
+    }
     let start_key = StateKey::from_cells(start_cells);
     let mut nodes = Vec::with_capacity(256);
     nodes.push(ArenaNode {
@@ -308,11 +329,19 @@ fn greedy_search<O: Observer>(
                 continue;
             }
             child_cells.copy_from_slice(&cells);
-            if !apply_successor(ctx, &mut child_cells, topology, origin) {
+            let Some(crate_moved) = apply_successor(ctx, &mut child_cells, topology, origin) else {
                 continue;
-            }
+            };
+            let child_h = if crate_moved {
+                let heuristic = ctx.heuristic(&child_cells);
+                if heuristic == UNSOLVABLE {
+                    continue;
+                }
+                heuristic
+            } else {
+                h
+            };
             generated += 1;
-            let child_h = ctx.heuristic(&child_cells);
             let child_node = Node::new(&child_cells, depth + 1, child_h);
             observer.on_successor(&parent_node, &child_node);
             let key = StateKey::from_cells(&child_cells);
@@ -427,11 +456,19 @@ fn optimal_a_star<O: Observer>(
                 continue;
             }
             child_cells.copy_from_slice(&cells);
-            if !apply_successor(ctx, &mut child_cells, topology, origin) {
+            let Some(crate_moved) = apply_successor(ctx, &mut child_cells, topology, origin) else {
                 continue;
-            }
+            };
+            let child_h = if crate_moved {
+                let heuristic = ctx.heuristic(&child_cells);
+                if heuristic == UNSOLVABLE {
+                    continue;
+                }
+                heuristic
+            } else {
+                h
+            };
             generated += 1;
-            let child_h = ctx.heuristic(&child_cells);
             let child_g = depth + 1;
             let child_node = Node::new(&child_cells, child_g, child_h);
             observer.on_successor(&parent_node, &child_node);
@@ -510,6 +547,9 @@ fn ida_dfs<O: Observer>(
         return DfsResult::LimitExceeded;
     }
     let h = ctx.heuristic(cells);
+    if h == UNSOLVABLE {
+        return DfsResult::Exhausted;
+    }
     *expanded += 1;
     let node = Node::new(cells, g, h);
     observer.on_node_expanded(&node);
@@ -534,11 +574,19 @@ fn ida_dfs<O: Observer>(
             continue;
         }
         child_cells.copy_from_slice(cells);
-        if !apply_successor(ctx, &mut child_cells, topology, origin) {
+        let Some(crate_moved) = apply_successor(ctx, &mut child_cells, topology, origin) else {
             continue;
-        }
+        };
+        let child_h = if crate_moved {
+            let heuristic = ctx.heuristic(&child_cells);
+            if heuristic == UNSOLVABLE {
+                continue;
+            }
+            heuristic
+        } else {
+            h
+        };
         *generated += 1;
-        let child_h = ctx.heuristic(&child_cells);
         let child_g = g + 1;
         let child_node = Node::new(&child_cells, child_g, child_h);
         observer.on_successor(&node, &child_node);
@@ -606,6 +654,9 @@ pub(crate) fn ida_star<O: Observer>(
 ) -> Result<Found, SearchError> {
     let topology = ctx.topology();
     let start_h = ctx.heuristic(start_cells);
+    if start_h == UNSOLVABLE {
+        return Err(SearchError::NoSolution);
+    }
     if start_h == 0 {
         return Ok(Found {
             solution: Solution::new(),
