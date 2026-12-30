@@ -150,7 +150,7 @@ func _run() -> void:
 
 	# Conflict detection and cancel
 	overlay._open_binding_popup("undo")
-	_send_key(overlay, KEY_Y, false)
+	_send_key(overlay, KEY_R, false)
 	_assert(overlay._bind_confirm.disabled, "conflicting key should disable confirm")
 	_assert(not overlay._bind_hint_label.text.is_empty(), "conflict hint should be shown")
 	_send_key(overlay, KEY_ESCAPE, false)
@@ -171,10 +171,26 @@ func _run() -> void:
 	_assert(not sm.has_binding("undo"), "controls reset did not clear saved bindings")
 	var default_undo: Array[InputEvent] = InputMap.action_get_events("undo")
 	_assert(
-		default_undo.size() == 1 and (default_undo[0] as InputEventKey).physical_keycode == KEY_Z,
+		default_undo.size() == 1 and (default_undo[0] as InputEventKey).physical_keycode == KEY_Z
+		and (default_undo[0] as InputEventKey).ctrl_pressed
+		and not (default_undo[0] as InputEventKey).shift_pressed,
 		"controls reset did not restore default undo key"
 	)
-	_assert(overlay._binding_buttons["undo"].text == "Z", "controls reset button label mismatch")
+	_assert(
+		overlay._binding_buttons["undo"].text == "Ctrl+Z",
+		"controls reset button label mismatch"
+	)
+	var default_redo: Array[InputEvent] = InputMap.action_get_events("redo")
+	_assert(
+		default_redo.size() == 1 and (default_redo[0] as InputEventKey).physical_keycode == KEY_Z
+		and (default_redo[0] as InputEventKey).ctrl_pressed
+		and (default_redo[0] as InputEventKey).shift_pressed,
+		"controls reset did not restore default redo key"
+	)
+	_assert(
+		overlay._binding_buttons["redo"].text == "Ctrl+Shift+Z",
+		"controls reset redo button label mismatch"
+	)
 
 	# Layout switches to compact mode in portrait
 	get_root().size = Vector2i(420, 760)
