@@ -219,8 +219,23 @@ func _apply_video_settings() -> void:
 		Engine.max_fps = fps_limit
 
 
+func _should_show_quit_option() -> bool:
+	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
+		return false
+	return _save.get_window_mode() in ["fullscreen", "exclusive_fullscreen"]
+
+
+func _update_quit_button_visibility() -> void:
+	if _main_menu == null:
+		return
+	var btn_quit: Button = _main_menu.get_node_or_null("ActionsBox/BtnQuit") as Button
+	if btn_quit != null:
+		btn_quit.visible = _should_show_quit_option()
+
+
 func _apply_window_mode() -> void:
 	var desired: String = _save.get_window_mode()
+	_update_quit_button_visibility()
 	if desired == _applied_window_mode:
 		return
 	_applied_window_mode = desired
@@ -305,7 +320,7 @@ func _layout_main_menu(is_portrait: bool, inset_top: int, inset_bottom: int) -> 
 	var btn_levels: Button = actions.get_node("BtnLevels") as Button
 	var btn_settings: Button = actions.get_node("BtnSettings") as Button
 	var btn_quit: Button = actions.get_node("BtnQuit") as Button
-	btn_quit.visible = not OS.has_feature("web")
+	btn_quit.visible = _should_show_quit_option()
 
 	if is_portrait:
 		header.anchor_left = 0.0
