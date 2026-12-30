@@ -26,6 +26,18 @@ func dead_crates(
 	return _bridge.dead_crates(size, cells, dest, dead_cells)
 
 
+func frozen_crates(size: int, cells: PackedByteArray, dest: PackedByteArray) -> Dictionary:
+	if not available:
+		return {"ok": false, "error": "extension_unavailable"}
+	return _bridge.frozen_crates(size, cells, dest)
+
+
+func deadlock_report(size: int, cells: PackedByteArray, dest: PackedByteArray) -> Dictionary:
+	if not available:
+		return {"ok": false, "error": "extension_unavailable"}
+	return _bridge.deadlock_report(size, cells, dest)
+
+
 func active_pushers(size: int, cells: PackedByteArray, dest: PackedByteArray) -> Dictionary:
 	if not available:
 		return {"ok": false, "error": "extension_unavailable"}

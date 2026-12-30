@@ -275,6 +275,62 @@ r $ _ .
 	var live: Dictionary = bridge.parse_level(live_cwl)
 	_assert(board.load_level(live), "live-crate level should load")
 	_assert(board.dead_crates().is_empty(), "live crate should not be reported dead")
+	var live_report: Dictionary = board.deadlock_report()
+	_assert(bool(live_report.get("ok", false)), "deadlock_report should succeed")
+	_assert(not bool(live_report.get("deadlocked", true)), "live level should not be deadlocked")
+	_assert(live_report.get("frozen_crates", []).is_empty(), "live level has no frozen crates")
+	_assert(live_report.get("stranded_crates", []).is_empty(), "live level has no stranded crates")
+
+	# Mutually blocked corridor pair (missed by static dead_cells, caught by frozen_crates/deadlock_report)
+	var pair_cwl: String = """
+format = "cwl/1"
+id = "frozen-pair"
+size = 4
+par = 1
+default_face = "wall"
+[faces]
+F = \"\"\"
+# # # #
+r $ $ .
+# # # #
+. # # #
+\"\"\"
+"""
+	var pair_lv: Dictionary = bridge.parse_level(pair_cwl)
+	_assert(board.load_level(pair_lv), "frozen-pair level should load")
+	_assert(board.dead_crates().is_empty(), "corridor pair is not a static dead cell")
+	var expected_pair := [
+		Vector3i(CubeTopology.FACE_F, 1, 1),
+		Vector3i(CubeTopology.FACE_F, 1, 2),
+	]
+	_assert(board.frozen_crates() == expected_pair, "frozen_crates should detect mutually blocked pair")
+	var pair_report: Dictionary = board.deadlock_report()
+	_assert(bool(pair_report.get("ok", false)), "pair deadlock_report should succeed")
+	_assert(bool(pair_report.get("deadlocked", false)), "pair should be deadlocked")
+	_assert(pair_report.get("frozen_crates", []) == expected_pair, "pair report frozen_crates")
+	_assert(pair_report.get("stranded_crates", []) == expected_pair, "pair report stranded_crates")
+
+	# Dynamic stranded (movable) crate behind a frozen wall-locked pair + no-pusher deadlock
+	var no_pusher_cwl: String = """
+format = "cwl/1"
+id = "no-pusher"
+size = 4
+par = 1
+default_face = "wall"
+[faces]
+F = \"\"\"
+# # # #
+_ $ _ .
+# # # #
+# # # #
+\"\"\"
+"""
+	var no_pusher_lv: Dictionary = bridge.parse_level(no_pusher_cwl)
+	_assert(board.load_level(no_pusher_lv), "no-pusher level should load")
+	var np_report: Dictionary = board.deadlock_report()
+	_assert(bool(np_report.get("deadlocked", false)), "no-pusher unsolved state should be deadlocked")
+	_assert(np_report.get("frozen_crates", []).is_empty(), "no-pusher crate is not frozen")
+	_assert(np_report.get("stranded_crates", []).is_empty(), "no-pusher crate is not stranded")
 
 
 func _test_waypoints(bridge: AlgorithmBridge) -> void:

@@ -156,3 +156,4 @@ UI_SOLVER_IDLE,Idle,空闲
 UI_SOLVER_LIMIT_EXCEEDED,Limit Exceeded,超出限制
 UI_SOLVER_ERROR,Error,错误
 UI_SOLVER_CLOSE,Close,关闭
+UI_HUD_DEADLOCK,Deadlock — Undo or Reset,死锁 — 请撤销或重置

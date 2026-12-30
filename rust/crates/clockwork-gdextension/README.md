@@ -33,6 +33,10 @@ builds, run Cargo from inside `rust/` (do not pass `--manifest-path`) so
 - `dead_cells(size, cells, dest)` computes level-scoped dead cells once per level
 - `dead_crates(size, cells, dest, dead_cells)` derives state-scoped dead crates
   from cached `dead_cells`
+- `frozen_crates(size, cells, dest)` computes state-scoped frozen crate clusters
+- `deadlock_report(size, cells, dest)` returns `{ok, deadlocked, frozen_crates,
+  stranded_crates}` combining frozen clusters, dynamic dead cells, target
+  matching, and missing-pusher detection
 - `active_pushers(size, cells, dest)` computes state-scoped movable pushers
 - `solve_from_state(size, cells, dest, options)`
 - `crate_waypoints(size, cells, dest, crate_cell, options)`

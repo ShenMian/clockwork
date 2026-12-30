@@ -317,6 +317,55 @@ impl ClockworkBridge {
     }
 
     #[func]
+    fn frozen_crates(
+        &self,
+        size: i32,
+        cells: PackedByteArray,
+        dest: PackedByteArray,
+    ) -> VarDictionary {
+        let (level, state) = match make_level_and_state(size, &cells, &dest) {
+            Ok(pair) => pair,
+            Err(error) => return error_result(&error),
+        };
+        let mut result = VarDictionary::new();
+        set_value(&mut result, "ok", true);
+        set_value(
+            &mut result,
+            "frozen_crates",
+            moves_array(&analysis::frozen_crates(&level, &state)),
+        );
+        result
+    }
+
+    #[func]
+    fn deadlock_report(
+        &self,
+        size: i32,
+        cells: PackedByteArray,
+        dest: PackedByteArray,
+    ) -> VarDictionary {
+        let (level, state) = match make_level_and_state(size, &cells, &dest) {
+            Ok(pair) => pair,
+            Err(error) => return error_result(&error),
+        };
+        let report = analysis::deadlock_report(&level, &state);
+        let mut result = VarDictionary::new();
+        set_value(&mut result, "ok", true);
+        set_value(&mut result, "deadlocked", report.deadlocked);
+        set_value(
+            &mut result,
+            "frozen_crates",
+            moves_array(&report.frozen_crates),
+        );
+        set_value(
+            &mut result,
+            "stranded_crates",
+            moves_array(&report.stranded_crates),
+        );
+        result
+    }
+
+    #[func]
     fn active_pushers(
         &self,
         size: i32,

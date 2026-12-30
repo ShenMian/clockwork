@@ -103,6 +103,62 @@ func dead_crates() -> Array[Vector3i]:
 	return result
 
 
+func frozen_crates() -> Array[Vector3i]:
+	var result: Array[Vector3i] = []
+	if cells.is_empty() or dest.is_empty():
+		return result
+	var bridge: AlgorithmBridge = _get_rules_bridge()
+	if not bridge.available:
+		return result
+	var analysis: Dictionary = bridge.frozen_crates(size, cells, dest)
+	if not bool(analysis.get("ok", false)):
+		return result
+	for cell in analysis.get("frozen_crates", []):
+		if cell is Vector3i:
+			result.append(cell as Vector3i)
+	return result
+
+
+func deadlock_report() -> Dictionary:
+	var frozen: Array[Vector3i] = []
+	var stranded: Array[Vector3i] = []
+	if cells.is_empty() or dest.is_empty():
+		return {
+			"ok": false,
+			"deadlocked": false,
+			"frozen_crates": frozen,
+			"stranded_crates": stranded,
+		}
+	var bridge: AlgorithmBridge = _get_rules_bridge()
+	if not bridge.available:
+		return {
+			"ok": false,
+			"deadlocked": false,
+			"frozen_crates": frozen,
+			"stranded_crates": stranded,
+		}
+	var analysis: Dictionary = bridge.deadlock_report(size, cells, dest)
+	if not bool(analysis.get("ok", false)):
+		return {
+			"ok": false,
+			"deadlocked": false,
+			"frozen_crates": frozen,
+			"stranded_crates": stranded,
+		}
+	for cell in analysis.get("frozen_crates", []):
+		if cell is Vector3i:
+			frozen.append(cell as Vector3i)
+	for cell in analysis.get("stranded_crates", []):
+		if cell is Vector3i:
+			stranded.append(cell as Vector3i)
+	return {
+		"ok": true,
+		"deadlocked": bool(analysis.get("deadlocked", false)),
+		"frozen_crates": frozen,
+		"stranded_crates": stranded,
+	}
+
+
 func reset() -> void:
 	if _use_native:
 		_native.reset()

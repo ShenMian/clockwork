@@ -114,13 +114,18 @@ func _test_controller_flow() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-func _has_overlay_material(node: Node) -> bool:
+func _get_overlay_material(node: Node) -> Material:
 	if node is MeshInstance3D and (node as MeshInstance3D).material_overlay != null:
-		return true
+		return (node as MeshInstance3D).material_overlay
 	for child in node.get_children():
-		if _has_overlay_material(child):
-			return true
-	return false
+		var mat: Material = _get_overlay_material(child)
+		if mat != null:
+			return mat
+	return null
+
+
+func _has_overlay_material(node: Node) -> bool:
+	return _get_overlay_material(node) != null
 
 
 func _test_dead_crate_feedback(main: Node, _sm: SaveManager) -> void:
@@ -172,6 +177,7 @@ r $ _ .
 """)
 	_assert(board.load_level(live), "live feedback level should load")
 	view.bind_board(board)
+	main.call("_update_hud")
 	var live_idx: int = CubeTopology.cell_index(CubeTopology.FACE_F, 0, 1, board.size)
 	var live_entities: Dictionary = view.get("_entity_nodes") as Dictionary
 	var live_crate: Node3D = live_entities.get(live_idx) as Node3D
@@ -179,6 +185,130 @@ r $ _ .
 		live_crate != null and not _has_overlay_material(live_crate),
 		"pooled crate should clear the hazard overlay"
 	)
+	var deadlock_label: Label = main.get_node(
+		"UI/Hud/SafeMargin/OverlayRoot/TopLeft/Info/DeadlockLabel"
+	) as Label
+	var btn_reset: Button = main.get_node(
+		"UI/Hud/SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnReset"
+	) as Button
+	_assert(not deadlock_label.visible, "live level should hide deadlock label")
+	_assert(btn_reset.modulate == Color.WHITE, "live level should not tint reset button")
+
+	# Dynamic deadlock: mutually blocked corridor pair + frozen-on-target stays clean
+	var dyn_cwl: String = """
+format = "cwl/1"
+id = "dyn-deadlock-feedback"
+size = 4
+par = 1
+default_face = "wall"
+[faces]
+F = \"\"\"
+# # # #
+r $ $ .
+# # * #
+. # # #
+\"\"\"
+"""
+	var dyn_lv: Dictionary = bridge.parse_level(dyn_cwl)
+	_assert(bool(dyn_lv.get("ok", false)), "dynamic deadlock level should parse")
+	_assert(board.load_level(dyn_lv), "dynamic deadlock level should load")
+	view.bind_board(board)
+	main.call("_update_hud")
+	var dyn_entities: Dictionary = view.get("_entity_nodes") as Dictionary
+	var frozen_a: Node3D = dyn_entities.get(
+		CubeTopology.cell_index(CubeTopology.FACE_F, 1, 1, board.size)
+	) as Node3D
+	var frozen_b: Node3D = dyn_entities.get(
+		CubeTopology.cell_index(CubeTopology.FACE_F, 1, 2, board.size)
+	) as Node3D
+	var frozen_on_target: Node3D = dyn_entities.get(
+		CubeTopology.cell_index(CubeTopology.FACE_F, 2, 2, board.size)
+	) as Node3D
+	_assert(
+		frozen_a != null and _has_overlay_material(frozen_a),
+		"frozen corridor crate A should show hazard overlay"
+	)
+	_assert(
+		frozen_b != null and _has_overlay_material(frozen_b),
+		"frozen corridor crate B should show hazard overlay"
+	)
+	_assert(
+		frozen_on_target != null and not _has_overlay_material(frozen_on_target),
+		"frozen crate sitting on a target should NOT show hazard overlay"
+	)
+	_assert(deadlock_label.visible, "deadlocked state should show HUD deadlock label")
+	_assert(btn_reset.modulate != Color.WHITE, "deadlocked state with no undo should tint reset button")
+
+	# Non-frozen stranded crate should use distinct amber warning overlay
+	var stranded_cwl: String = """
+format = "cwl/1"
+id = "stranded-feedback"
+size = 4
+par = 1
+default_face = "wall"
+[faces]
+F = \"\"\"
+# # # #
+_ $ _ #
+# # # #
+. # # #
+\"\"\"
+"""
+	var stranded_lv: Dictionary = bridge.parse_level(stranded_cwl)
+	_assert(bool(stranded_lv.get("ok", false)), "stranded level should parse")
+	_assert(board.load_level(stranded_lv), "stranded level should load")
+	view.bind_board(board)
+	main.call("_update_hud")
+	var str_report: Dictionary = board.deadlock_report()
+	_assert(bool(str_report.get("ok", false)), "stranded deadlock_report should succeed")
+	_assert(str_report.get("frozen_crates", []).is_empty(), "stranded crate should not be frozen")
+	_assert(
+		str_report.get("stranded_crates", []) == [Vector3i(CubeTopology.FACE_F, 1, 1)],
+		"stranded crate should be reported in stranded_crates"
+	)
+	var str_crate: Node3D = (view.get("_entity_nodes") as Dictionary).get(
+		CubeTopology.cell_index(CubeTopology.FACE_F, 1, 1, board.size)
+	) as Node3D
+	var str_mat: ShaderMaterial = view.call("_get_stranded_material") as ShaderMaterial
+	var haz_mat: ShaderMaterial = view.call("_get_hazard_material") as ShaderMaterial
+	_assert(
+		str_mat != null and haz_mat != null and str_mat != haz_mat,
+		"stranded warning material should be distinct from frozen hazard material"
+	)
+	_assert(
+		str_crate != null and _get_overlay_material(str_crate) == str_mat,
+		"non-frozen stranded crate should render amber stranded overlay"
+	)
+	_assert(
+		_get_overlay_material(frozen_a) != str_mat if is_instance_valid(frozen_a) else true,
+		"frozen crate should use red hazard overlay"
+	)
+	_assert(deadlock_label.visible, "stranded deadlock should show HUD deadlock label")
+
+	# No-pusher deadlock shows HUD label even without crate overlays
+	var np_lv: Dictionary = bridge.parse_level("""
+format = "cwl/1"
+id = "no-pusher-feedback"
+size = 4
+par = 1
+default_face = "wall"
+[faces]
+F = \"\"\"
+# # # #
+_ $ _ .
+# # # #
+# # # #
+\"\"\"
+""")
+	_assert(board.load_level(np_lv), "no-pusher feedback level should load")
+	view.bind_board(board)
+	main.call("_update_hud")
+	var np_crate: Node3D = (view.get("_entity_nodes") as Dictionary).get(
+		CubeTopology.cell_index(CubeTopology.FACE_F, 1, 1, board.size)
+	) as Node3D
+	_assert(np_crate != null and not _has_overlay_material(np_crate), "no-pusher crate should stay unshaded")
+	_assert(deadlock_label.visible, "no-pusher deadlock should still show HUD deadlock label")
+	_assert(btn_reset.modulate != Color.WHITE, "no-pusher deadlock should tint reset button")
 
 
 func _has_outline_layer(node: Node) -> bool:
