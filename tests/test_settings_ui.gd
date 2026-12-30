@@ -51,6 +51,13 @@ func _run() -> void:
 	_assert(not sm.get_wall_fade_enabled(), "wall fade switch did not save")
 	overlay._sw_hover.button_pressed = false
 	_assert(not sm.get_hover_highlight_enabled(), "hover switch did not save")
+	overlay._opt_algorithm.select(2)
+	overlay._opt_algorithm.item_selected.emit(2)
+	_assert(sm.get_solver_algorithm() == "idastar", "algorithm option did not save")
+	overlay._opt_strategy.select(0)
+	overlay._opt_strategy.item_selected.emit(0)
+	_assert(sm.get_solver_strategy() == "optimal", "strategy option did not save")
+	_assert(sections.back() == "gameplay", "solver options should emit gameplay")
 	_assert(overlay._opt_language.selected == 0, "language option sync mismatch")
 
 	# Gameplay reset
@@ -61,6 +68,15 @@ func _run() -> void:
 	_assert(sm.get_wall_fade_enabled() and sm.get_hover_highlight_enabled(), "gameplay reset switches mismatch")
 	_assert(overlay._opt_animation.selected == 1, "gameplay reset did not sync controls")
 	_assert(overlay._sw_wall_fade.button_pressed, "gameplay reset did not sync wall fade switch")
+	_assert(
+		sm.get_solver_algorithm() == "astar" and sm.get_solver_strategy() == "optimal",
+		"gameplay reset solver defaults mismatch"
+	)
+	_assert(
+		overlay._opt_algorithm.selected == SaveManager.SOLVER_ALGORITHMS.find("astar")
+		and overlay._opt_strategy.selected == SaveManager.SOLVER_STRATEGIES.find("optimal"),
+		"gameplay reset did not sync solver options"
+	)
 
 	# Video controls
 	overlay._tabs.current_tab = 1

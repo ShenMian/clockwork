@@ -10,6 +10,8 @@ const MODE_CHALLENGE: String = "challenge"
 const MODE_RELAX: String = "relax"
 
 const ANIMATION_SPEEDS: Array[String] = ["slow", "normal", "fast", "instant"]
+const SOLVER_ALGORITHMS: Array[String] = ["bfs", "astar", "idastar"]
+const SOLVER_STRATEGIES: Array[String] = ["optimal", "quick"]
 const WINDOW_MODES: Array[String] = ["windowed", "maximized", "fullscreen", "exclusive_fullscreen"]
 const MSAA_MODES: Array[String] = ["off", "2x", "4x", "8x"]
 const BINDABLE_ACTIONS: Array[String] = ["undo", "redo", "reset", "open_menu", "toggle_fullscreen"]
@@ -153,6 +155,30 @@ func set_hover_highlight_enabled(enabled: bool) -> void:
 	_cfg.set_value("settings", "hover_highlight_enabled", enabled)
 
 
+func get_solver_algorithm() -> String:
+	var algorithm: String = str(_cfg.get_value("settings", "solver_algorithm", "astar"))
+	if algorithm in SOLVER_ALGORITHMS:
+		return algorithm
+	return "astar"
+
+
+func set_solver_algorithm(algorithm: String) -> void:
+	if algorithm in SOLVER_ALGORITHMS:
+		_cfg.set_value("settings", "solver_algorithm", algorithm)
+
+
+func get_solver_strategy() -> String:
+	var strategy: String = str(_cfg.get_value("settings", "solver_strategy", "optimal"))
+	if strategy in SOLVER_STRATEGIES:
+		return strategy
+	return "optimal"
+
+
+func set_solver_strategy(strategy: String) -> void:
+	if strategy in SOLVER_STRATEGIES:
+		_cfg.set_value("settings", "solver_strategy", strategy)
+
+
 func get_wall_fade_enabled() -> bool:
 	return bool(_cfg.get_value("settings", "wall_fade_enabled", true))
 
@@ -285,6 +311,8 @@ func reset_settings_section(section: String) -> void:
 			set_wall_fade_enabled(true)
 			set_orbit_sensitivity(1.0)
 			set_hover_highlight_enabled(true)
+			set_solver_algorithm("astar")
+			set_solver_strategy("optimal")
 		"video":
 			set_shadows_mode(_default_shadows_mode())
 			set_ambient_mode(_default_ambient_mode())

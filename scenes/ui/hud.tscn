@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://dr1gg0rg6heph" path="res://assets/ui/icons/forward.svg" id="5_redo"]
 [ext_resource type="Texture2D" uid="uid://btdu5n5e747y1" path="res://assets/ui/icons/reset.svg" id="6_reset"]
 [ext_resource type="Texture2D" uid="uid://c4uuk86tyoehx" path="res://assets/ui/icons/next.svg" id="7_next"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/solve.svg" id="8_solve"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_icon"]
 content_margin_left = 8.0
@@ -159,7 +160,7 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -252.0
+offset_left = -296.0
 offset_top = -48.0
 grow_horizontal = 0
 grow_vertical = 0
@@ -212,6 +213,18 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
 icon = ExtResource("5_redo")
+icon_alignment = 1
+expand_icon = true
+
+[node name="BtnSolve" type="Button" parent="SafeMargin/OverlayRoot/ToolbarPanel/HBox" unique_id=1800000020]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "UI_HUD_SOLVE"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+icon = ExtResource("8_solve")
 icon_alignment = 1
 expand_icon = true
 

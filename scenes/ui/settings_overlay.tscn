@@ -856,6 +856,67 @@ clip_text = true
 layout_mode = 2
 size_flags_vertical = 4
 
+[node name="SolverSection" type="MarginContainer" parent="Center/Card/VBox/Body/Tabs/Gameplay/Rows" unique_id=1800000001]
+layout_mode = 2
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 6
+
+[node name="SolverLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Gameplay/Rows/SolverSection" unique_id=1800000002]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 0.9)
+theme_override_font_sizes/font_size = 12
+text = "UI_SETTINGS_SEC_SOLVER"
+
+[node name="AlgorithmRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Gameplay/Rows" unique_id=1800000003]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_xehcs")
+
+[node name="RowBox" type="HBoxContainer" parent="Center/Card/VBox/Body/Tabs/Gameplay/Rows/AlgorithmRow" unique_id=1800000004]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RowLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Gameplay/Rows/AlgorithmRow/RowBox" unique_id=1800000005]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "UI_SETTINGS_SOLVER_ALGORITHM"
+vertical_alignment = 1
+clip_text = true
+
+[node name="AlgorithmOption" type="OptionButton" parent="Center/Card/VBox/Body/Tabs/Gameplay/Rows/AlgorithmRow/RowBox" unique_id=1800000006]
+custom_minimum_size = Vector2(164, 0)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 14
+clip_text = true
+fit_to_longest_item = false
+
+[node name="StrategyRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Gameplay/Rows" unique_id=1800000007]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_oikd3")
+
+[node name="RowBox" type="HBoxContainer" parent="Center/Card/VBox/Body/Tabs/Gameplay/Rows/StrategyRow" unique_id=1800000008]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RowLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Gameplay/Rows/StrategyRow/RowBox" unique_id=1800000009]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "UI_SETTINGS_SOLVER_STRATEGY"
+vertical_alignment = 1
+clip_text = true
+
+[node name="StrategyOption" type="OptionButton" parent="Center/Card/VBox/Body/Tabs/Gameplay/Rows/StrategyRow/RowBox" unique_id=1800000010]
+custom_minimum_size = Vector2(164, 0)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 14
+clip_text = true
+fit_to_longest_item = false
+
 [node name="Video" type="ScrollContainer" parent="Center/Card/VBox/Body/Tabs" unique_id=1887792908]
 visible = false
 layout_mode = 2

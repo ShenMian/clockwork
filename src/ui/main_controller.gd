@@ -44,6 +44,14 @@ var _hover_refresh_pending: bool = false
 var _applied_window_mode: String = ""
 var _focus_muted: bool = false
 
+var _solver: AlgorithmBridge = AlgorithmBridge.new()
+var _solver_running: bool = false
+var _solver_autoplay: bool = false
+var _autoplay_moves: Array[Vector3i] = []
+var _autoplay_index: int = 0
+var _autoplay_stepping: bool = false
+var _solve_tween: Tween = null
+
 @onready var _camera_rig: OrbitCameraRig = $World/OrbitCameraRig
 @onready var _board_view: BoardView3D = $World/BoardView3D
 @onready var _sfx: SfxPlayer = $SfxPlayer
@@ -57,6 +65,7 @@ var _focus_muted: bool = false
 @onready var _hud: Control = $UI/Hud
 @onready var _victory_overlay: Control = $UI/VictoryOverlay
 @onready var _settings_overlay: SettingsOverlay = $UI/SettingsOverlay
+@onready var _solver_panel: SolverPanel = $UI/SolverPanel
 
 
 func _ready() -> void:
@@ -153,6 +162,9 @@ func _refresh_localized_ui() -> void:
 
 	if _virtual_grid != null:
 		_virtual_grid.refresh_translations()
+
+	if _solver_panel != null:
+		_solver_panel.refresh_translations()
 
 	if _board != null and not _board.level_id.is_empty():
 		_update_hud()
@@ -386,7 +398,7 @@ func _layout_hud(is_portrait: bool, inset_top: int, inset_bottom: int, inset_lef
 			toolbar.anchor_right = 1.0
 			toolbar.anchor_top = 1.0
 			toolbar.anchor_bottom = 1.0
-			toolbar.offset_left = -252.0
+			toolbar.offset_left = -296.0
 			toolbar.offset_right = 0.0
 			toolbar.offset_top = -48.0
 			toolbar.offset_bottom = 0.0
@@ -417,6 +429,8 @@ func _layout_overlays(vp_size: Vector2) -> void:
 		victory_card.custom_minimum_size.x = minf(340.0, vp_size.x - 32.0)
 	if _settings_overlay != null:
 		_settings_overlay.update_layout()
+	if _solver_panel != null:
+		_solver_panel.update_layout(vp_size)
 
 
 func _connect_world() -> void:
@@ -428,7 +442,10 @@ func _connect_world() -> void:
 
 
 func _on_cell_hovered(face: int, row: int, col: int) -> void:
-	if _screen != Screen.GAMEPLAY or _victory_overlay.visible or _settings_overlay.visible:
+	if (
+		_screen != Screen.GAMEPLAY or _victory_overlay.visible or _settings_overlay.visible
+		or _solver_running or _solver_autoplay
+	):
 		_board_view.set_hovered_pusher(Vector3i(-1, -1, -1))
 		return
 	if face < 0 or _board_view.is_animating():
@@ -480,6 +497,7 @@ func _connect_ui() -> void:
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo").pressed.connect(_do_undo)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo").pressed.connect(_do_redo)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnReset").pressed.connect(_do_reset)
+	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnSolve").pressed.connect(_on_solve_pressed)
 
 	# Victory Overlay
 	_victory_overlay.get_node("Center/Card/VBox/BtnNext").pressed.connect(func() -> void:
@@ -541,6 +559,9 @@ func _animate_overlay_in(overlay: Control) -> void:
 
 
 func _show_screen(scr: Screen) -> void:
+	if scr != Screen.GAMEPLAY:
+		_stop_solver()
+		_solver_panel.close()
 	_screen = scr
 	_main_menu.visible = (scr == Screen.MAIN_MENU)
 	_level_select.visible = (scr == Screen.LEVEL_SELECT)
@@ -665,6 +686,8 @@ func _on_continue_pressed() -> void:
 
 
 func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
+	_stop_solver()
+	_solver_panel.close()
 	var pack_name: String = str(diff["pack"])
 	var path: String = GameCatalog.pack_file_path(pack_name)
 	var lv: Dictionary = CwlLoader.load_level_from_pack(path, index_1based)
@@ -708,8 +731,127 @@ func _step_level(delta: int) -> void:
 	_sync_camera_interaction()
 
 
+func _process(_delta: float) -> void:
+	if not _solver_running:
+		return
+	var poll: Dictionary = _solver.poll_solve()
+	var state: String = str(poll.get("state", "idle"))
+	if state == "running":
+		_solver_panel.update_stats(int(poll.get("expanded", 0)), int(poll.get("generated", 0)))
+		return
+	_solver_running = false
+	_stop_solve_pulse()
+	if state == "done":
+		_solver_panel.update_stats(int(poll.get("expanded", 0)), int(poll.get("generated", 0)))
+		if bool(poll.get("ok", false)):
+			_solver_panel.finish("SOLVED")
+			_start_autoplay(poll.get("moves", []))
+		else:
+			var error: String = str(poll.get("error", ""))
+			var status: String = "NO_SOLUTION"
+			if error == "limit_exceeded":
+				status = "LIMIT_EXCEEDED"
+			elif error == "interrupted":
+				status = "IDLE"
+			elif error != "no_solution":
+				status = "ERROR"
+			_solver_panel.finish(status)
+			if status == "NO_SOLUTION":
+				_flash_solve_button_error()
+	else:
+		_solver_panel.finish("IDLE")
+	_update_hud()
+
+
+func _on_solve_pressed() -> void:
+	_sfx.play_ui_click()
+	if _solver_running or _solver_autoplay:
+		_stop_solver()
+		return
+	if (
+		_screen != Screen.GAMEPLAY or _victory_overlay.visible or _settings_overlay.visible
+		or _board.is_solved()
+	):
+		return
+	_clear_click_queue()
+	var algorithm: String = _save.get_solver_algorithm()
+	var strategy: String = _save.get_solver_strategy()
+	var options: Dictionary = {
+		"algorithm": maxi(0, SaveManager.SOLVER_ALGORITHMS.find(algorithm)),
+		"strategy": maxi(0, SaveManager.SOLVER_STRATEGIES.find(strategy)),
+	}
+	var started: Dictionary = _solver.start_solve(_board.size, _board.cells, _board.dest, options)
+	_solver_panel.open("UI_ALGO_" + algorithm.to_upper(), "UI_STRATEGY_" + strategy.to_upper())
+	if bool(started.get("ok", false)):
+		_solver_running = true
+		_start_solve_pulse()
+	else:
+		_solver_panel.finish("ERROR")
+	_update_hud()
+
+
+func _stop_solver() -> void:
+	var was_active: bool = _solver_running or _solver_autoplay
+	_solver_running = false
+	if _solver.available:
+		_solver.stop_solve()
+	_finish_autoplay()
+	_stop_solve_pulse()
+	if was_active:
+		_solver_panel.finish("IDLE")
+	_update_hud()
+
+
+func _start_autoplay(moves: Array) -> void:
+	_solver_autoplay = true
+	_autoplay_moves.clear()
+	for mv in moves:
+		if mv is Vector3i:
+			_autoplay_moves.append(mv as Vector3i)
+	_autoplay_index = 0
+	_autoplay_stepping = false
+	if _autoplay_moves.is_empty() or _board.is_solved():
+		_finish_autoplay()
+		return
+	call_deferred("_autoplay_step")
+
+
+func _finish_autoplay() -> void:
+	_solver_autoplay = false
+	_autoplay_moves.clear()
+	_autoplay_index = 0
+	_autoplay_stepping = false
+	_stop_solve_pulse()
+	_update_hud()
+
+
+func _autoplay_step() -> void:
+	if not _solver_autoplay or _autoplay_stepping:
+		return
+	if _screen != Screen.GAMEPLAY or _board.is_solved() or _autoplay_index >= _autoplay_moves.size():
+		_finish_autoplay()
+		return
+	var mv: Vector3i = _autoplay_moves[_autoplay_index]
+	_autoplay_index += 1
+	_autoplay_stepping = true
+	_try_activate(mv.x, mv.y, mv.z)
+	_autoplay_stepping = false
+	if not _solver_autoplay:
+		return
+	if _board.is_solved():
+		if not _victory_shown and not _board_view.is_animating():
+			_finish_autoplay()
+			_on_level_solved()
+		return
+	if not _board_view.is_animating():
+		call_deferred("_autoplay_step")
+
+
 func _on_cell_clicked(face: int, row: int, col: int) -> void:
-	if _screen != Screen.GAMEPLAY or _victory_overlay.visible or _settings_overlay.visible:
+	if (
+		_screen != Screen.GAMEPLAY or _victory_overlay.visible or _settings_overlay.visible
+		or _solver_running or _solver_autoplay
+	):
 		return
 	if _board_view.is_animating():
 		_camera_rig.enqueue_click(face, row, col)
@@ -719,7 +861,13 @@ func _on_cell_clicked(face: int, row: int, col: int) -> void:
 
 func _on_animation_finished() -> void:
 	if _board.is_solved() and not _victory_shown and _screen == Screen.GAMEPLAY:
+		if _solver_autoplay:
+			_finish_autoplay()
 		_on_level_solved()
+		return
+	if _solver_autoplay:
+		if not _autoplay_stepping:
+			_autoplay_step()
 		return
 	var queued: Vector3i = _camera_rig.pop_queued_click()
 	if queued.x >= 0:
@@ -804,6 +952,8 @@ func _on_level_solved() -> void:
 func _do_undo() -> void:
 	if _screen != Screen.GAMEPLAY or _victory_overlay.visible:
 		return
+	if _solver_running or _solver_autoplay:
+		_stop_solver()
 	_clear_click_queue()
 	if _board.undo():
 		_sfx.play_undo()
@@ -816,6 +966,8 @@ func _do_undo() -> void:
 func _do_redo() -> void:
 	if _screen != Screen.GAMEPLAY or _victory_overlay.visible:
 		return
+	if _solver_running or _solver_autoplay:
+		_stop_solver()
 	_clear_click_queue()
 	if _board.redo():
 		_sfx.play_redo()
@@ -828,6 +980,8 @@ func _do_redo() -> void:
 func _do_reset() -> void:
 	if _screen != Screen.GAMEPLAY:
 		return
+	if _solver_running or _solver_autoplay:
+		_stop_solver()
 	_clear_click_queue()
 	_victory_shown = false
 	_victory_overlay.visible = false
@@ -862,6 +1016,8 @@ func _update_hud() -> void:
 	var status: Label = _hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/StatusLabel")
 	var btn_undo: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo")
 	var btn_redo: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo")
+	var btn_reset: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnReset")
+	var btn_solve: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnSolve")
 
 	lv_title.text = "%s #%d" % [GameCatalog.get_difficulty_label(_selected_diff), _current_level_index]
 	if _current_mode == SaveManager.MODE_RELAX:
@@ -872,8 +1028,45 @@ func _update_hud() -> void:
 		var best_str: String = str(best) if best > 0 else "-"
 		status.text = tr("UI_HUD_STATUS") % [_board.moves_count, _board.par, best_str]
 
-	btn_undo.disabled = not _board.can_undo()
-	btn_redo.disabled = not _board.can_redo()
+	var solver_busy: bool = _solver_running or _solver_autoplay
+	btn_undo.disabled = solver_busy or not _board.can_undo()
+	btn_redo.disabled = solver_busy or not _board.can_redo()
+	btn_reset.disabled = solver_busy
+	btn_solve.disabled = not solver_busy and (_board.is_solved() or _victory_shown)
+	btn_solve.tooltip_text = tr("UI_HUD_SOLVE_CANCEL") if solver_busy else tr("UI_HUD_SOLVE")
+
+
+func _get_solve_button() -> Button:
+	return _hud.get_node_or_null("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnSolve") as Button
+
+
+func _start_solve_pulse() -> void:
+	_stop_solve_pulse()
+	var btn: Button = _get_solve_button()
+	if btn == null:
+		return
+	_solve_tween = create_tween().set_loops()
+	_solve_tween.tween_property(btn, "modulate", Color(0.5, 0.8, 1.0), 0.6).set_trans(Tween.TRANS_SINE)
+	_solve_tween.tween_property(btn, "modulate", Color(0.0, 0.567, 0.823, 1.0), 0.6).set_trans(Tween.TRANS_SINE)
+
+
+func _stop_solve_pulse() -> void:
+	if _solve_tween != null and _solve_tween.is_valid():
+		_solve_tween.kill()
+	_solve_tween = null
+	var btn: Button = _get_solve_button()
+	if btn != null:
+		btn.modulate = Color.WHITE
+
+
+func _flash_solve_button_error() -> void:
+	_stop_solve_pulse()
+	var btn: Button = _get_solve_button()
+	if btn == null:
+		return
+	btn.modulate = Color.RED
+	_solve_tween = create_tween()
+	_solve_tween.tween_property(btn, "modulate", Color.WHITE, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _count_satisfied_targets() -> int:
@@ -891,6 +1084,7 @@ func _open_main_menu() -> void:
 
 
 func _quit_game() -> void:
+	_stop_solver()
 	_flush_save()
 	get_tree().quit()
 

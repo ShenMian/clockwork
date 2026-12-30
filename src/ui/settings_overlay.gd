@@ -18,6 +18,8 @@ const AMBIENT_VALUES: Array[String] = ["sky", "color"]
 const AMBIENT_KEYS: Array[String] = ["UI_AMBIENT_SKY", "UI_AMBIENT_COLOR"]
 const ANIM_VALUES: Array[String] = ["slow", "normal", "fast", "instant"]
 const ANIM_KEYS: Array[String] = ["UI_ANIM_SLOW", "UI_ANIM_NORMAL", "UI_ANIM_FAST", "UI_ANIM_INSTANT"]
+const ALGORITHM_KEYS: Array[String] = ["UI_ALGO_BFS", "UI_ALGO_ASTAR", "UI_ALGO_IDASTAR"]
+const STRATEGY_KEYS: Array[String] = ["UI_STRATEGY_OPTIMAL", "UI_STRATEGY_QUICK"]
 const WINDOW_MODE_VALUES: Array[String] = ["windowed", "maximized", "fullscreen", "exclusive_fullscreen"]
 const WINDOW_MODE_KEYS: Array[String] = ["UI_WINDOWED", "UI_MAXIMIZED", "UI_BORDERLESS_FULLSCREEN", "UI_EXCLUSIVE_FULLSCREEN"]
 const MSAA_VALUES: Array[String] = ["off", "2x", "4x", "8x"]
@@ -33,6 +35,8 @@ const ROW_DEFS: Array[Dictionary] = [
 	{"tab": 0, "path": "Gameplay/Rows/SensitivityRow", "title": "UI_SETTINGS_SENSITIVITY"},
 	{"tab": 0, "path": "Gameplay/Rows/WallFadeRow", "title": "UI_SETTINGS_WALL_FADE"},
 	{"tab": 0, "path": "Gameplay/Rows/HoverRow", "title": "UI_SETTINGS_HOVER_HIGHLIGHT"},
+	{"tab": 0, "path": "Gameplay/Rows/AlgorithmRow", "title": "UI_SETTINGS_SOLVER_ALGORITHM"},
+	{"tab": 0, "path": "Gameplay/Rows/StrategyRow", "title": "UI_SETTINGS_SOLVER_STRATEGY"},
 	{"tab": 1, "path": "Video/Rows/WindowModeRow", "title": "UI_SETTINGS_WINDOW_MODE"},
 	{"tab": 1, "path": "Video/Rows/VsyncRow", "title": "UI_SETTINGS_VSYNC"},
 	{"tab": 1, "path": "Video/Rows/FpsRow", "title": "UI_SETTINGS_FPS_LIMIT"},
@@ -53,6 +57,7 @@ const ROW_DEFS: Array[Dictionary] = [
 const SECTION_DEFS: Array[Dictionary] = [
 	{"path": "Gameplay/Rows/GeneralSection/GeneralLabel", "key": "UI_SETTINGS_SEC_GENERAL"},
 	{"path": "Gameplay/Rows/BoardSection/BoardLabel", "key": "UI_SETTINGS_SEC_BOARD"},
+	{"path": "Gameplay/Rows/SolverSection/SolverLabel", "key": "UI_SETTINGS_SEC_SOLVER"},
 	{"path": "Video/Rows/DisplaySection/DisplayLabel", "key": "UI_SETTINGS_SEC_DISPLAY"},
 	{"path": "Video/Rows/GraphicsSection/GraphicsLabel", "key": "UI_SETTINGS_SEC_GRAPHICS"},
 	{"path": "Audio/Rows/AudioSection/AudioLabel", "key": "UI_SETTINGS_SEC_AUDIO"},
@@ -84,6 +89,8 @@ var _connected: bool = false
 @onready var _slider_sensitivity: HSlider = $Center/Card/VBox/Body/Tabs/Gameplay/Rows/SensitivityRow/RowBox/SensSlider
 @onready var _sw_wall_fade: CheckButton = $Center/Card/VBox/Body/Tabs/Gameplay/Rows/WallFadeRow/RowBox/WallFadeToggle
 @onready var _sw_hover: CheckButton = $Center/Card/VBox/Body/Tabs/Gameplay/Rows/HoverRow/RowBox/HoverToggle
+@onready var _opt_algorithm: OptionButton = $Center/Card/VBox/Body/Tabs/Gameplay/Rows/AlgorithmRow/RowBox/AlgorithmOption
+@onready var _opt_strategy: OptionButton = $Center/Card/VBox/Body/Tabs/Gameplay/Rows/StrategyRow/RowBox/StrategyOption
 @onready var _row_window_mode: Control = $Center/Card/VBox/Body/Tabs/Video/Rows/WindowModeRow
 @onready var _opt_window_mode: OptionButton = $Center/Card/VBox/Body/Tabs/Video/Rows/WindowModeRow/RowBox/WindowModeOption
 @onready var _sw_vsync: CheckButton = $Center/Card/VBox/Body/Tabs/Video/Rows/VsyncRow/RowBox/VsyncToggle
@@ -142,6 +149,8 @@ func sync_from_save() -> void:
 	_set_slider_value("sensitivity", clampf(_save.get_orbit_sensitivity(), 0.25, 3.0))
 	_sw_wall_fade.set_pressed_no_signal(_save.get_wall_fade_enabled())
 	_sw_hover.set_pressed_no_signal(_save.get_hover_highlight_enabled())
+	_opt_algorithm.select(maxi(0, SaveManager.SOLVER_ALGORITHMS.find(_save.get_solver_algorithm())))
+	_opt_strategy.select(maxi(0, SaveManager.SOLVER_STRATEGIES.find(_save.get_solver_strategy())))
 	_opt_window_mode.select(maxi(0, WINDOW_MODE_VALUES.find(_save.get_window_mode())))
 	_sw_vsync.set_pressed_no_signal(_save.get_vsync_enabled())
 	var fps_limit: int = _save.get_frame_rate_limit()
@@ -235,12 +244,12 @@ func _setup_hover_style() -> void:
 
 func _setup_options() -> void:
 	_option_controls = [
-		_opt_language, _opt_animation, _opt_window_mode,
-		_opt_shadows, _opt_ambient, _opt_msaa,
+		_opt_language, _opt_animation, _opt_algorithm, _opt_strategy,
+		_opt_window_mode, _opt_shadows, _opt_ambient, _opt_msaa,
 	]
 	var key_lists: Array = [
-		LANGUAGE_KEYS, ANIM_KEYS, WINDOW_MODE_KEYS,
-		SHADOWS_KEYS, AMBIENT_KEYS, MSAA_KEYS,
+		LANGUAGE_KEYS, ANIM_KEYS, ALGORITHM_KEYS, STRATEGY_KEYS,
+		WINDOW_MODE_KEYS, SHADOWS_KEYS, AMBIENT_KEYS, MSAA_KEYS,
 	]
 	for i in _option_controls.size():
 		var option := _option_controls[i] as OptionButton
@@ -320,6 +329,20 @@ func _connect_controls() -> void:
 		if _save == null:
 			return
 		_save.set_hover_highlight_enabled(on)
+		settings_changed.emit("gameplay")
+	)
+	_opt_algorithm.item_selected.connect(func(idx: int) -> void:
+		_play_click()
+		if _save == null:
+			return
+		_save.set_solver_algorithm(SaveManager.SOLVER_ALGORITHMS[idx])
+		settings_changed.emit("gameplay")
+	)
+	_opt_strategy.item_selected.connect(func(idx: int) -> void:
+		_play_click()
+		if _save == null:
+			return
+		_save.set_solver_strategy(SaveManager.SOLVER_STRATEGIES[idx])
 		settings_changed.emit("gameplay")
 	)
 

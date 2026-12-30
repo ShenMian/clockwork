@@ -355,6 +355,8 @@ func _test_settings_manager() -> void:
 	sm.set_vsync_enabled(false)
 	sm.set_mute_on_unfocused(false)
 	sm.set_hover_highlight_enabled(false)
+	sm.set_solver_algorithm("idastar")
+	sm.set_solver_strategy("optimal")
 	sm.set_orbit_sensitivity(9.0)
 	_assert(is_equal_approx(sm.get_orbit_sensitivity(), 3.0), "sensitivity clamp mismatch")
 	var ev := InputEventKey.new()
@@ -375,6 +377,8 @@ func _test_settings_manager() -> void:
 	_assert(not sm2.get_vsync_enabled(), "vsync reload mismatch")
 	_assert(not sm2.get_mute_on_unfocused(), "mute_on_unfocused reload mismatch")
 	_assert(not sm2.get_hover_highlight_enabled(), "hover highlight reload mismatch")
+	_assert(sm2.get_solver_algorithm() == "idastar", "solver algorithm reload mismatch")
+	_assert(sm2.get_solver_strategy() == "optimal", "solver strategy reload mismatch")
 	var loaded: Array[InputEvent] = sm2.get_binding_events("undo")
 	_assert(
 		loaded.size() == 1 and loaded[0] is InputEventKey
@@ -391,7 +395,8 @@ func _test_settings_manager() -> void:
 	sm2.reset_settings_section("gameplay")
 	_assert(
 		sm2.get_animation_speed() == "normal" and sm2.get_language() == "auto"
-		and is_equal_approx(sm2.get_orbit_sensitivity(), 1.0) and sm2.get_hover_highlight_enabled(),
+		and is_equal_approx(sm2.get_orbit_sensitivity(), 1.0) and sm2.get_hover_highlight_enabled()
+		and sm2.get_solver_algorithm() == "astar" and sm2.get_solver_strategy() == "optimal",
 		"gameplay reset mismatch"
 	)
 	sm2.reset_settings_section("audio")

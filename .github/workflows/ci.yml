@@ -89,3 +89,8 @@ jobs:
         env:
           CLOCKWORK_REQUIRE_GDEXTENSION: "1"
         run: godot --headless --path . --script res://tests/test_algorithm_bridge.gd --quit
+
+      - name: Run solver flow tests
+        env:
+          CLOCKWORK_REQUIRE_GDEXTENSION: "1"
+        run: godot --headless --path . --script res://tests/test_solver_flow.gd
