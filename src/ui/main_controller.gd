@@ -24,6 +24,7 @@ var _diff_active_style: StyleBoxFlat = null
 
 const SAVE_DEBOUNCE_SEC: float = 1.5
 const BASE_STEP_DURATION: float = 0.09
+const WEB_FONT_PATH: String = "res://assets/fonts/Sarasa-1.0.33/SarasaUiSC-Regular.woff2"
 const WINDOW_MODE_DISPLAY: Dictionary = {
 	"windowed": DisplayServer.WINDOW_MODE_WINDOWED,
 	"maximized": DisplayServer.WINDOW_MODE_MAXIMIZED,
@@ -69,6 +70,7 @@ var _solve_tween: Tween = null
 
 
 func _ready() -> void:
+	_apply_web_font()
 	_setup_save_debounce()
 	_settings_overlay.setup(_save, _sfx)
 	_settings_overlay.settings_changed.connect(_on_settings_changed)
@@ -94,6 +96,20 @@ func _ready() -> void:
 	_load_level(_selected_diff, init_idx, false)
 
 	_show_screen(Screen.MAIN_MENU)
+
+
+func _apply_web_font() -> void:
+	# Web builds cannot access host OS fonts via SystemFont; swap in the bundled font only on Web.
+	if not OS.has_feature("web"):
+		return
+	if not ResourceLoader.exists(WEB_FONT_PATH):
+		return
+	var web_font: Font = load(WEB_FONT_PATH) as Font
+	if web_font == null:
+		return
+	var theme: Theme = _main_menu.theme
+	if theme != null:
+		theme.default_font = web_font
 
 
 func _setup_save_debounce() -> void:
