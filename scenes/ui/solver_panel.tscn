@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://doomo5evt7fhm"]
 
 [ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
-[ext_resource type="Script" path="res://src/ui/solver_panel.gd" id="2_script"]
-[ext_resource type="Texture2D" path="res://assets/ui/icons/close.svg" id="3_close"]
+[ext_resource type="Script" uid="uid://ckvwo8i2n22oe" path="res://src/ui/solver_panel.gd" id="2_script"]
+[ext_resource type="Texture2D" uid="uid://bfwsguagsfojw" path="res://assets/ui/icons/close.svg" id="3_close"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 content_margin_left = 12.0
@@ -39,8 +39,8 @@ corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
-[node name="SolverPanel" type="PanelContainer"]
-layout_mode = 3
+[node name="SolverPanel" type="PanelContainer" unique_id=1407198856]
+visible = false
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -48,20 +48,19 @@ offset_left = -278.0
 offset_top = 14.0
 offset_right = -14.0
 grow_horizontal = 0
-visible = false
 theme = ExtResource("1_theme")
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 script = ExtResource("2_script")
 
-[node name="VBox" type="VBoxContainer" parent="."]
+[node name="VBox" type="VBoxContainer" parent="." unique_id=1857800952]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Header" type="HBoxContainer" parent="VBox"]
+[node name="Header" type="HBoxContainer" parent="VBox" unique_id=565247822]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TitleLabel" type="Label" parent="VBox/Header"]
+[node name="TitleLabel" type="Label" parent="VBox/Header" unique_id=893257437]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -70,29 +69,29 @@ theme_override_font_sizes/font_size = 16
 text = "SOLVER"
 vertical_alignment = 1
 
-[node name="CloseButton" type="Button" parent="VBox/Header"]
+[node name="CloseButton" type="Button" parent="VBox/Header" unique_id=276979393]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 size_flags_vertical = 4
 tooltip_text = "Close"
-flat = true
 icon = ExtResource("3_close")
+flat = true
 icon_alignment = 1
 expand_icon = true
 
-[node name="Section" type="PanelContainer" parent="VBox"]
+[node name="Section" type="PanelContainer" parent="VBox" unique_id=2029091502]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_section")
 
-[node name="Rows" type="VBoxContainer" parent="VBox/Section"]
+[node name="Rows" type="VBoxContainer" parent="VBox/Section" unique_id=930986513]
 layout_mode = 2
 theme_override_constants/separation = 5
 
-[node name="StatusRow" type="HBoxContainer" parent="VBox/Section/Rows"]
+[node name="StatusRow" type="HBoxContainer" parent="VBox/Section/Rows" unique_id=2077827761]
 layout_mode = 2
 
-[node name="StatusCaption" type="Label" parent="VBox/Section/Rows/StatusRow"]
+[node name="StatusCaption" type="Label" parent="VBox/Section/Rows/StatusRow" unique_id=1662838699]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -100,17 +99,17 @@ theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
 theme_override_font_sizes/font_size = 13
 text = "STATUS"
 
-[node name="StatusLabel" type="Label" parent="VBox/Section/Rows/StatusRow"]
+[node name="StatusLabel" type="Label" parent="VBox/Section/Rows/StatusRow" unique_id=876672778]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "IDLE"
 horizontal_alignment = 2
 
-[node name="AlgorithmRow" type="HBoxContainer" parent="VBox/Section/Rows"]
+[node name="AlgorithmRow" type="HBoxContainer" parent="VBox/Section/Rows" unique_id=621956492]
 layout_mode = 2
 
-[node name="AlgorithmCaption" type="Label" parent="VBox/Section/Rows/AlgorithmRow"]
+[node name="AlgorithmCaption" type="Label" parent="VBox/Section/Rows/AlgorithmRow" unique_id=1061248353]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -118,17 +117,17 @@ theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
 theme_override_font_sizes/font_size = 13
 text = "ALGORITHM"
 
-[node name="AlgorithmValue" type="Label" parent="VBox/Section/Rows/AlgorithmRow"]
+[node name="AlgorithmValue" type="Label" parent="VBox/Section/Rows/AlgorithmRow" unique_id=1853323543]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "A*"
 horizontal_alignment = 2
 
-[node name="StrategyRow" type="HBoxContainer" parent="VBox/Section/Rows"]
+[node name="StrategyRow" type="HBoxContainer" parent="VBox/Section/Rows" unique_id=1410614478]
 layout_mode = 2
 
-[node name="StrategyCaption" type="Label" parent="VBox/Section/Rows/StrategyRow"]
+[node name="StrategyCaption" type="Label" parent="VBox/Section/Rows/StrategyRow" unique_id=460349542]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -136,23 +135,23 @@ theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
 theme_override_font_sizes/font_size = 13
 text = "STRATEGY"
 
-[node name="StrategyValue" type="Label" parent="VBox/Section/Rows/StrategyRow"]
+[node name="StrategyValue" type="Label" parent="VBox/Section/Rows/StrategyRow" unique_id=1005926934]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "Optimal"
 horizontal_alignment = 2
 
-[node name="StatsTop" type="HBoxContainer" parent="VBox"]
+[node name="StatsTop" type="HBoxContainer" parent="VBox" unique_id=2107212220]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="SpeedBox" type="VBoxContainer" parent="VBox/StatsTop"]
+[node name="SpeedBox" type="VBoxContainer" parent="VBox/StatsTop" unique_id=1449860889]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="SpeedCaption" type="Label" parent="VBox/StatsTop/SpeedBox"]
+[node name="SpeedCaption" type="Label" parent="VBox/StatsTop/SpeedBox" unique_id=1329367279]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
@@ -160,19 +159,19 @@ theme_override_font_sizes/font_size = 11
 text = "SPEED"
 horizontal_alignment = 1
 
-[node name="SpeedValue" type="Label" parent="VBox/StatsTop/SpeedBox"]
+[node name="SpeedValue" type="Label" parent="VBox/StatsTop/SpeedBox" unique_id=2007587675]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
 text = "—"
 horizontal_alignment = 1
 
-[node name="TimeBox" type="VBoxContainer" parent="VBox/StatsTop"]
+[node name="TimeBox" type="VBoxContainer" parent="VBox/StatsTop" unique_id=688241835]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="TimeCaption" type="Label" parent="VBox/StatsTop/TimeBox"]
+[node name="TimeCaption" type="Label" parent="VBox/StatsTop/TimeBox" unique_id=954276743]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
@@ -180,23 +179,23 @@ theme_override_font_sizes/font_size = 11
 text = "TIME"
 horizontal_alignment = 1
 
-[node name="TimeValue" type="Label" parent="VBox/StatsTop/TimeBox"]
+[node name="TimeValue" type="Label" parent="VBox/StatsTop/TimeBox" unique_id=1731746337]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
 text = "0ms"
 horizontal_alignment = 1
 
-[node name="StatsBottom" type="HBoxContainer" parent="VBox"]
+[node name="StatsBottom" type="HBoxContainer" parent="VBox" unique_id=2060905536]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="ExpandedBox" type="VBoxContainer" parent="VBox/StatsBottom"]
+[node name="ExpandedBox" type="VBoxContainer" parent="VBox/StatsBottom" unique_id=974181297]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="ExpandedCaption" type="Label" parent="VBox/StatsBottom/ExpandedBox"]
+[node name="ExpandedCaption" type="Label" parent="VBox/StatsBottom/ExpandedBox" unique_id=362394973]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
@@ -204,19 +203,19 @@ theme_override_font_sizes/font_size = 11
 text = "EXPANDED"
 horizontal_alignment = 1
 
-[node name="ExpandedValue" type="Label" parent="VBox/StatsBottom/ExpandedBox"]
+[node name="ExpandedValue" type="Label" parent="VBox/StatsBottom/ExpandedBox" unique_id=2064665290]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
 text = "0"
 horizontal_alignment = 1
 
-[node name="GeneratedBox" type="VBoxContainer" parent="VBox/StatsBottom"]
+[node name="GeneratedBox" type="VBoxContainer" parent="VBox/StatsBottom" unique_id=1337180218]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="GeneratedCaption" type="Label" parent="VBox/StatsBottom/GeneratedBox"]
+[node name="GeneratedCaption" type="Label" parent="VBox/StatsBottom/GeneratedBox" unique_id=38350577]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
@@ -224,7 +223,7 @@ theme_override_font_sizes/font_size = 11
 text = "GENERATED"
 horizontal_alignment = 1
 
-[node name="GeneratedValue" type="Label" parent="VBox/StatsBottom/GeneratedBox"]
+[node name="GeneratedValue" type="Label" parent="VBox/StatsBottom/GeneratedBox" unique_id=2072438070]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 17

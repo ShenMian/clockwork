@@ -526,6 +526,13 @@ corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
+[sub_resource type="InputEventAction" id="InputEventAction_ui_cancel"]
+action = &"ui_cancel"
+pressed = true
+
+[sub_resource type="Shortcut" id="Shortcut_close"]
+events = [SubResource("InputEventAction_ui_cancel")]
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_olko6"]
 content_margin_left = 22.0
 content_margin_top = 20.0
@@ -605,13 +612,6 @@ corner_radius_top_left = 2
 corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
-
-[sub_resource type="InputEventAction" id="InputEventAction_ui_cancel"]
-action = &"ui_cancel"
-pressed = true
-
-[sub_resource type="Shortcut" id="Shortcut_close"]
-events = [SubResource("InputEventAction_ui_cancel")]
 
 [node name="SettingsOverlay" type="Control" unique_id=1288021515]
 layout_mode = 3
@@ -1478,12 +1478,12 @@ text = "UI_SETTINGS_DEFAULTS"
 [node name="BtnClose" type="Button" parent="Center/Card/VBox/Footer" unique_id=1714032236]
 custom_minimum_size = Vector2(120, 40)
 layout_mode = 2
-shortcut = SubResource("Shortcut_close")
 theme_override_colors/font_color = Color(0.98, 0.96, 0.9, 1)
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("StyleBoxFlat_h20ws")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_ynk8d")
 theme_override_styles/hover = SubResource("StyleBoxFlat_xpinl")
+shortcut = SubResource("Shortcut_close")
 text = "UI_SETTINGS_DONE"
 
 [node name="BindingPopup" type="Control" parent="." unique_id=1855332401]

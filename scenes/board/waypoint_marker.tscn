@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bktt4abq0hhwt"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_shell"]
 size = Vector3(0.9, 0.9, 0.9)
@@ -9,20 +9,20 @@ size = Vector3(0.8, 0.04, 0.8)
 [sub_resource type="BoxShape3D" id="BoxShape3D_marker"]
 size = Vector3(0.9, 0.9, 0.9)
 
-[node name="WaypointMarker" type="Node3D"]
+[node name="WaypointMarker" type="Node3D" unique_id=1202210819]
 
-[node name="Shell" type="MeshInstance3D" parent="."]
+[node name="Shell" type="MeshInstance3D" parent="." unique_id=1651365965]
 cast_shadow = 0
 mesh = SubResource("BoxMesh_shell")
 
-[node name="Pad" type="MeshInstance3D" parent="."]
+[node name="Pad" type="MeshInstance3D" parent="." unique_id=811079677]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.44, 0)
 cast_shadow = 0
 mesh = SubResource("BoxMesh_pad")
 
-[node name="ClickArea" type="Area3D" parent="."]
+[node name="ClickArea" type="Area3D" parent="." unique_id=1731399072]
 collision_mask = 0
 monitoring = false
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="ClickArea"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ClickArea" unique_id=1870696221]
 shape = SubResource("BoxShape3D_marker")

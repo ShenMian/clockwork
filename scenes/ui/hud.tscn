@@ -7,7 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://dr1gg0rg6heph" path="res://assets/ui/icons/forward.svg" id="5_redo"]
 [ext_resource type="Texture2D" uid="uid://btdu5n5e747y1" path="res://assets/ui/icons/reset.svg" id="6_reset"]
 [ext_resource type="Texture2D" uid="uid://c4uuk86tyoehx" path="res://assets/ui/icons/next.svg" id="7_next"]
-[ext_resource type="Texture2D" path="res://assets/ui/icons/solve.svg" id="8_solve"]
+[ext_resource type="Texture2D" uid="uid://dmqktrtr0b161" path="res://assets/ui/icons/solve.svg" id="8_solve"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_icon"]
 content_margin_left = 8.0
@@ -37,6 +37,13 @@ corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
+[sub_resource type="InputEventAction" id="InputEventAction_open_menu"]
+action = &"open_menu"
+pressed = true
+
+[sub_resource type="Shortcut" id="Shortcut_open_menu"]
+events = [SubResource("InputEventAction_open_menu")]
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toolbar"]
 content_margin_left = 6.0
 content_margin_top = 4.0
@@ -52,13 +59,6 @@ corner_radius_top_left = 2
 corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
-
-[sub_resource type="InputEventAction" id="InputEventAction_open_menu"]
-action = &"open_menu"
-pressed = true
-
-[sub_resource type="Shortcut" id="Shortcut_open_menu"]
-events = [SubResource("InputEventAction_open_menu")]
 
 [sub_resource type="InputEventAction" id="InputEventAction_reset"]
 action = &"reset"
@@ -120,11 +120,11 @@ custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 size_flags_vertical = 4
 tooltip_text = "UI_HUD_MENU"
-shortcut = SubResource("Shortcut_open_menu")
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+shortcut = SubResource("Shortcut_open_menu")
 icon = ExtResource("2_menu")
 icon_alignment = 1
 expand_icon = true
@@ -175,11 +175,11 @@ alignment = 1
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 tooltip_text = "UI_HUD_RESET"
-shortcut = SubResource("Shortcut_reset")
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+shortcut = SubResource("Shortcut_reset")
 icon = ExtResource("6_reset")
 icon_alignment = 1
 expand_icon = true
@@ -194,11 +194,11 @@ mouse_filter = 2
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 tooltip_text = "UI_HUD_UNDO"
-shortcut = SubResource("Shortcut_undo")
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+shortcut = SubResource("Shortcut_undo")
 icon = ExtResource("4_undo")
 icon_alignment = 1
 expand_icon = true
@@ -207,11 +207,11 @@ expand_icon = true
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 tooltip_text = "UI_HUD_REDO"
-shortcut = SubResource("Shortcut_redo")
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+shortcut = SubResource("Shortcut_redo")
 icon = ExtResource("5_redo")
 icon_alignment = 1
 expand_icon = true
