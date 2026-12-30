@@ -15,6 +15,7 @@ signal edge_flip_started
 signal crate_stopped
 signal pusher_stopped
 signal piston_exhausted
+signal deadlock_state_changed(deadlocked: bool)
 
 const CORE_MODEL: PackedScene = preload("res://assets/models/core_cell.glb")
 const OBSTACLE_MODEL: PackedScene = preload("res://assets/models/obstacle_block.glb")
@@ -112,6 +113,7 @@ var _active_pushers_available: bool = false
 var _hazard_material: ShaderMaterial = null
 var _stranded_material: ShaderMaterial = null
 var _algorithm_bridge: AlgorithmBridge = null
+var _is_deadlocked: bool = false
 var _is_animating: bool = false
 var _active_tween: Tween = null
 
@@ -172,6 +174,10 @@ func is_animating() -> bool:
 	return _is_animating
 
 
+func is_deadlocked() -> bool:
+	return _is_deadlocked
+
+
 ## Full rebuild of static core, walls, targets, entities, and pipes from `board`.
 func bind_board(board: BoardState) -> void:
 	_ensure_containers()
@@ -180,6 +186,7 @@ func bind_board(board: BoardState) -> void:
 	clear_crate_selection()
 	_board = board
 	if _board == null:
+		_set_deadlocked(false)
 		return
 
 	_build_core_multimesh()
@@ -884,11 +891,20 @@ func _set_overlay_recursive(node: Node, material: Material) -> void:
 		_set_overlay_recursive(child, material)
 
 
+func _set_deadlocked(deadlocked: bool) -> void:
+	if _is_deadlocked == deadlocked:
+		return
+	_is_deadlocked = deadlocked
+	deadlock_state_changed.emit(deadlocked)
+
+
 func _update_dead_crates() -> void:
 	if _board == null or _board.is_solved():
+		_set_deadlocked(false)
 		return
 	var report: Dictionary = _board.deadlock_report()
 	if not bool(report.get("ok", false)):
+		_set_deadlocked(false)
 		var fallback_mat: ShaderMaterial = _get_hazard_material()
 		for cell in _board.dead_crates():
 			var idx: int = CubeTopology.cell_index(cell.x, cell.y, cell.z, _board.size)
@@ -914,6 +930,7 @@ func _update_dead_crates() -> void:
 		if crate != null and is_instance_valid(crate):
 			var mat: ShaderMaterial = frozen_mat if frozen_set.has(idx) else stranded_mat
 			_set_overlay_recursive(crate, mat)
+	_set_deadlocked(bool(report.get("deadlocked", false)))
 
 
 func _apply_hover_outline(base_idx: int, enabled: bool) -> void:

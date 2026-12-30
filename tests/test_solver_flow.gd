@@ -189,6 +189,14 @@ r $ _ .
 		"UI/Hud/SafeMargin/OverlayRoot/TopLeft/Info/DeadlockLabel"
 	)
 	_assert(deadlock_label == null, "HUD should not add a deadlock label")
+	var border: ColorRect = main.get_node("UI/DeadlockBorder") as ColorRect
+	var border_mat: ShaderMaterial = border.material as ShaderMaterial
+	_assert(not view.is_deadlocked(), "live level should not be deadlocked")
+	_assert(not border.visible, "live level should hide deadlock border")
+	_assert(
+		is_equal_approx(float(border_mat.get_shader_parameter("progress")), 0.0),
+		"live level border progress should be 0"
+	)
 
 	# Dynamic deadlock: mutually blocked corridor pair + frozen-on-target stays clean
 	var dyn_cwl: String = """
@@ -231,6 +239,12 @@ r $ $ .
 	_assert(
 		frozen_on_target != null and not _has_overlay_material(frozen_on_target),
 		"frozen crate sitting on a target should NOT show hazard overlay"
+	)
+	_assert(view.is_deadlocked(), "dynamic deadlock should set board view deadlocked")
+	_assert(border.visible, "deadlocked state should show global deadlock border")
+	_assert(
+		is_equal_approx(float(border_mat.get_shader_parameter("progress")), 1.0),
+		"deadlocked border progress should reach 1"
 	)
 
 	# Non-frozen stranded crate should use distinct amber warning overlay
@@ -300,6 +314,28 @@ _ $ _ .
 		CubeTopology.cell_index(CubeTopology.FACE_F, 1, 1, board.size)
 	) as Node3D
 	_assert(np_crate != null and not _has_overlay_material(np_crate), "no-pusher crate should stay unshaded")
+	_assert(view.is_deadlocked(), "no-pusher deadlock should activate global deadlock state")
+	_assert(border.visible, "no-pusher deadlock should show global deadlock border")
+
+	# Leaving gameplay hides the global deadlock border; returning restores it
+	main.call("_show_screen", 0)
+	_assert(not border.visible, "main menu should hide deadlock border")
+	_assert(
+		is_equal_approx(float(border_mat.get_shader_parameter("progress")), 0.0),
+		"main menu should retract deadlock border progress to 0"
+	)
+	main.call("_show_screen", 2)
+	_assert(border.visible, "returning to deadlocked gameplay should restore border")
+
+	# Loading a live level retracts the global deadlock border
+	_assert(board.load_level(live), "live feedback level should reload")
+	view.bind_board(board)
+	_assert(not view.is_deadlocked(), "reloading live level should clear deadlocked state")
+	_assert(not border.visible, "reloading live level should hide deadlock border")
+	_assert(
+		is_equal_approx(float(border_mat.get_shader_parameter("progress")), 0.0),
+		"reloading live level should retract deadlock border progress to 0"
+	)
 
 
 func _has_outline_layer(node: Node) -> bool:

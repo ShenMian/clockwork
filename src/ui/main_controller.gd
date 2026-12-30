@@ -25,6 +25,8 @@ var _diff_active_style: StyleBoxFlat = null
 const SAVE_DEBOUNCE_SEC: float = 1.5
 const BASE_STEP_DURATION: float = 0.09
 const WAYPOINT_MAX_STATES: int = 50000
+const DEADLOCK_FX_IN_SEC: float = 0.28
+const DEADLOCK_FX_OUT_SEC: float = 0.20
 const WEB_FONT_PATH: String = "res://assets/fonts/Sarasa-1.0.33/SarasaUiSC-Regular.woff2"
 const WINDOW_MODE_DISPLAY: Dictionary = {
 	"windowed": DisplayServer.WINDOW_MODE_WINDOWED,
@@ -56,10 +58,16 @@ var _autoplay_stepping: bool = false
 var _solve_tween: Tween = null
 var _selected_crate: Vector3i = Vector3i(-1, -1, -1)
 var _waypoint_moves: Dictionary = {} # Vector3i -> Array[Vector3i]
+var _is_deadlocked: bool = false
+var _deadlock_fx_amount: float = 0.0
+var _deadlock_fx_target: bool = false
+var _deadlock_fx_tween: Tween = null
+var _deadlock_border_mat: ShaderMaterial = null
 
 @onready var _camera_rig: OrbitCameraRig = $World/OrbitCameraRig
 @onready var _board_view: BoardView3D = $World/BoardView3D
 @onready var _sfx: SfxPlayer = $SfxPlayer
+@onready var _deadlock_border: ColorRect = $UI/DeadlockBorder
 
 @onready var _main_menu: Control = $UI/MainMenu
 @onready var _level_select: Control = $UI/LevelSelect
@@ -76,6 +84,7 @@ var _waypoint_moves: Dictionary = {} # Vector3i -> Array[Vector3i]
 func _ready() -> void:
 	_apply_web_font()
 	_setup_save_debounce()
+	_setup_deadlock_fx()
 	_settings_overlay.setup(_save, _sfx)
 	_settings_overlay.settings_changed.connect(_on_settings_changed)
 	_settings_overlay.close_requested.connect(_close_settings)
@@ -479,6 +488,7 @@ func _connect_world() -> void:
 	_board_view.crate_stopped.connect(_sfx.play_impact_stop)
 	_board_view.pusher_stopped.connect(_sfx.play_pusher_stop)
 	_board_view.piston_exhausted.connect(_sfx.play_piston_exhaust)
+	_board_view.deadlock_state_changed.connect(_on_deadlock_state_changed)
 	_board_view.update_face_culling(_camera_rig.get_camera_world_position())
 
 
@@ -641,6 +651,7 @@ func _show_screen(scr: Screen) -> void:
 			_populate_level_browser(true)
 		Screen.GAMEPLAY:
 			_update_hud()
+	_sync_deadlock_effect()
 
 
 func _build_difficulty_bar() -> void:
@@ -1065,6 +1076,7 @@ func _try_activate(face: int, row: int, col: int) -> void:
 func _on_level_solved() -> void:
 	_clear_crate_selection()
 	_victory_shown = true
+	_sync_deadlock_effect()
 	_sfx.play_level_complete()
 	var title: Label = _victory_overlay.get_node("Center/Card/VBox/Title")
 	var stars_row: HBoxContainer = _victory_overlay.get_node("Center/Card/VBox/StarsRow")
@@ -1229,6 +1241,63 @@ func _flash_solve_button_error() -> void:
 	btn.modulate = Color.RED
 	_solve_tween = create_tween()
 	_solve_tween.tween_property(btn, "modulate", Color.WHITE, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _setup_deadlock_fx() -> void:
+	if _deadlock_border != null:
+		var mat: ShaderMaterial = _deadlock_border.material as ShaderMaterial
+		if mat != null:
+			_deadlock_border_mat = mat.duplicate() as ShaderMaterial
+			_deadlock_border.material = _deadlock_border_mat
+		if not _deadlock_border.resized.is_connected(_sync_deadlock_border_size):
+			_deadlock_border.resized.connect(_sync_deadlock_border_size)
+		_sync_deadlock_border_size()
+	_apply_deadlock_fx_amount(0.0)
+
+
+func _sync_deadlock_border_size() -> void:
+	if _deadlock_border == null or _deadlock_border_mat == null:
+		return
+	var sz: Vector2 = _deadlock_border.size
+	if sz.x > 0.0 and sz.y > 0.0:
+		_deadlock_border_mat.set_shader_parameter("rect_size", sz)
+
+
+func _on_deadlock_state_changed(deadlocked: bool) -> void:
+	_is_deadlocked = deadlocked
+	_sync_deadlock_effect()
+
+
+func _sync_deadlock_effect() -> void:
+	var should_show: bool = _is_deadlocked and _screen == Screen.GAMEPLAY and not _victory_shown
+	if should_show == _deadlock_fx_target:
+		if not _save.get_animations_enabled() or DisplayServer.get_name() == "headless":
+			_apply_deadlock_fx_amount(1.0 if should_show else 0.0)
+		return
+	_deadlock_fx_target = should_show
+	if _deadlock_fx_tween != null and _deadlock_fx_tween.is_valid():
+		_deadlock_fx_tween.kill()
+		_deadlock_fx_tween = null
+	var target_val: float = 1.0 if should_show else 0.0
+	if not _save.get_animations_enabled() or DisplayServer.get_name() == "headless":
+		_apply_deadlock_fx_amount(target_val)
+		return
+	var dur: float = DEADLOCK_FX_IN_SEC if should_show else DEADLOCK_FX_OUT_SEC
+	var ease_mode: int = Tween.EASE_OUT if should_show else Tween.EASE_IN
+	_deadlock_fx_tween = create_tween()
+	_deadlock_fx_tween.tween_method(
+		_apply_deadlock_fx_amount, _deadlock_fx_amount, target_val, dur
+	).set_trans(Tween.TRANS_CUBIC).set_ease(ease_mode)
+
+
+func _apply_deadlock_fx_amount(t: float) -> void:
+	var clamped: float = clampf(t, 0.0, 1.0)
+	_deadlock_fx_amount = clamped
+	if _deadlock_border != null:
+		_deadlock_border.visible = clamped > 0.001
+	if _deadlock_border_mat != null:
+		_sync_deadlock_border_size()
+		_deadlock_border_mat.set_shader_parameter("progress", clamped)
 
 
 func _count_satisfied_targets() -> int:
