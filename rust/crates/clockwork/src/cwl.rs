@@ -51,7 +51,33 @@ impl TomlValue {
             let inner = value[1..len - 1].trim();
             let mut array = Vec::new();
             if !inner.is_empty() {
-                for part in inner.split(',') {
+                let mut parts = Vec::new();
+                let mut current = String::new();
+                let mut in_quotes = false;
+                let mut escaped = false;
+                for ch in inner.chars() {
+                    if escaped {
+                        current.push(ch);
+                        escaped = false;
+                        continue;
+                    }
+                    match ch {
+                        '\\' if in_quotes => {
+                            current.push(ch);
+                            escaped = true;
+                        }
+                        '"' => {
+                            in_quotes = !in_quotes;
+                            current.push(ch);
+                        }
+                        ',' if !in_quotes => {
+                            parts.push(std::mem::take(&mut current));
+                        }
+                        _ => current.push(ch),
+                    }
+                }
+                parts.push(current);
+                for part in parts {
                     let mut item = part.trim();
                     if item.len() >= 2 && item.starts_with('"') && item.ends_with('"') {
                         item = &item[1..item.len() - 1];

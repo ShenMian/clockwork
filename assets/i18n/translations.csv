@@ -157,3 +157,85 @@ UI_SOLVER_LIMIT_EXCEEDED,Limit Exceeded,超出限制
 UI_SOLVER_ERROR,Error,错误
 UI_SOLVER_CLOSE,Close,关闭
 UI_HUD_DEADLOCK,Deadlock — Undo or Reset,死锁 — 请撤销或重置
+UI_MENU_EDITOR,Level Editor,关卡编辑器
+UI_LEVELS_CUSTOM,Custom,自定义
+UI_LEVELS_BUILTIN,Built-in,内置关卡
+UI_LEVELS_CUSTOM_EMPTY,No custom levels yet. Create one in the Level Editor.,还没有自定义关卡，请在关卡编辑器中创建。
+UI_LEVELS_EDIT,Edit,编辑
+UI_EDITOR_UNTITLED,Untitled,未命名关卡
+UI_EDITOR_BACK,Back,返回
+UI_EDITOR_NEW,New,新建
+UI_EDITOR_OPEN,Open,打开
+UI_EDITOR_SAVE,Save,保存
+UI_EDITOR_IMPORT,Import,导入
+UI_EDITOR_EXPORT,Export,导出
+UI_EDITOR_MENU,More,更多
+UI_EDITOR_INSPECTOR,Inspector,属性
+UI_EDITOR_PLAYTEST,Play,游玩
+UI_EDITOR_PLAYTEST_SHORT,Play,游玩
+UI_EDITOR_PLAYTEST_TIP,Enter play mode (F5 / Ctrl+P),进入游玩模式（F5 / Ctrl+P）
+UI_EDITOR_PLAYTEST_TITLE,PLAY,游玩模式
+UI_EDITOR_PLAYTEST_MOVES,Moves %d  ·  Par %d,步数 %d  ·  标准 %d
+UI_EDITOR_RETURN_EDIT,Back to Edit,返回编辑
+UI_EDITOR_UNDO,Undo,撤销
+UI_EDITOR_REDO,Redo,重做
+UI_EDITOR_SOLVE,Check / Solve,检查可解 / 求解
+UI_EDITOR_STOP,Stop,停止
+UI_EDITOR_TOOL_VIEW,Free View,自由观察
+UI_EDITOR_TOOL_ERASE,Erase,空地
+UI_EDITOR_TOOL_WALL,Wall,墙体
+UI_EDITOR_TOOL_CRATE,Crate,箱子
+UI_EDITOR_TOOL_TARGET,Target,目标点
+UI_EDITOR_TOOL_PUSHER,Pusher,推动器
+UI_EDITOR_LAYER_LABELS,Face Labels,面标签
+UI_EDITOR_SIZE,Size,尺寸
+UI_EDITOR_PAR,Par,目标步数
+UI_EDITOR_ISSUE_FOCUS,Click to focus this cell,点击定位此格
+UI_EDITOR_SOLVER_ERROR,Solver error: %s,求解出错：%s
+UI_EDITOR_SOLVE_BLOCKED,Fix blocking errors before solving or playing.,请先修复阻断错误后再求解或游玩。
+UI_EDITOR_VALID_OK,Valid,校验通过
+UI_EDITOR_VALID_STRICT,Strict issues,严格格式问题
+UI_EDITOR_VALID_WARNING,Warnings,有警告
+UI_EDITOR_VALID_ERROR,Errors,有错误
+UI_EDITOR_FACE_FILL_WALL,Fill Walls,填满墙体
+UI_EDITOR_FACE_CLEAR,Clear Face,清空该面
+UI_EDITOR_PT_COMPLETE_TITLE,Level Clear!,通关！
+UI_EDITOR_PT_COMPLETE_DETAIL,Moves %d  ·  Par %d,步数 %d  ·  标准 %d
+UI_EDITOR_PT_REPLAY,Replay,重玩
+UI_EDITOR_CWL_COPIED,Copied to clipboard,已复制到剪贴板
+UI_EDITOR_IMPORT_OK,Imported from clipboard,已从剪贴板导入
+UI_EDITOR_IMPORT_EMPTY,Clipboard is empty,剪贴板为空
+UI_EDITOR_CONFIRM_TITLE,Confirm,确认
+UI_EDITOR_INFO_TITLE,Information,提示
+UI_EDITOR_ERROR_TITLE,Error,错误
+UI_EDITOR_OK,OK,确定
+UI_EDITOR_CANCEL,Cancel,取消
+UI_EDITOR_CONTINUE,Continue,继续
+UI_EDITOR_OPEN_FAIL,Failed to open level: %s,打开关卡失败：%s
+UI_EDITOR_SAVE_FAIL,Failed to save level: %s,保存关卡失败：%s
+UI_EDITOR_SAVE_ERROR_BLOCK,Blocking errors must be fixed before saving.,存在阻断错误，无法保存。
+UI_EDITOR_IMPORT_FAIL,Failed to import CWL: %s,导入 CWL 失败：%s
+UI_EDITOR_STRICT_WARN_TITLE,Strict CWL Warning,严格 CWL 提示
+UI_EDITOR_STRICT_WARN_TEXT,The level does not satisfy strict cwl/1 constraints. Export draft text anyway?,当前关卡未满足严格 cwl/1 约束，仍要导出草稿文本吗？
+UI_EDITOR_RESIZE_TITLE,Resize to %dx%d,调整尺寸为 %dx%d
+UI_EDITOR_RESIZE_TEXT,How should existing cells be handled?,如何处理现有格子？
+UI_EDITOR_RESIZE_CENTER,Center,居中裁剪/扩展
+UI_EDITOR_RESIZE_TOPLEFT,Top-Left,从左上角对齐
+UI_EDITOR_RESIZE_CLEAR,Clear,清空新建
+UI_EDITOR_PLAYTEST_LOAD_FAIL,Unable to load draft into play mode.,无法将草稿载入游玩。
+UI_EDITOR_FILE_OPEN_TITLE,Open CWL Level,打开 CWL 关卡
+UI_EDITOR_SAVE_AS,Save As,另存为
+UI_EDITOR_FILE_SAVE_TITLE,Save CWL Level,保存 CWL 关卡
+UI_EDITOR_FACE_FILL_WALL_SHORT,Walls,填墙
+UI_EDITOR_FACE_CLEAR_SHORT,Clear,清空
+UI_EDITOR_ISSUE_INVALID_BUFFERS,Board buffers do not match size,棋盘数据尺寸不匹配
+UI_EDITOR_ISSUE_EXTENDED_INVALID,Invalid or blocked pusher extension,推动器延伸越界或被阻挡
+UI_EDITOR_ISSUE_DEST_CRATE_MISMATCH,Destination and crate counts differ,目标点与箱子数量不一致
+UI_EDITOR_ISSUE_NO_TARGETS,Level has no destination cells,关卡还没有目标点
+UI_EDITOR_ISSUE_NO_PUSHERS,Level has no pushers,关卡还没有推动器
+UI_EDITOR_ISSUE_INITIAL_SOLVED,Level is already solved at start,初始状态已处于通关状态
+UI_EDITOR_ISSUE_PAR_ZERO,Par is not set (0),尚未设置目标步数 (0)
+UI_EDITOR_ISSUE_SOLUTION_INVALID,Stored solution cannot replay to solved,参考解法无法回放通关
+UI_EDITOR_ISSUE_CRATE_DEAD,Crate placed on a dead cell,箱子位于死格上
+UI_EDITOR_ISSUE_CRATE_FROZEN,Crate is frozen,箱子已冻结
+UI_EDITOR_ISSUE_CRATE_STRANDED,Crate is stranded,箱子无法到达任何目标

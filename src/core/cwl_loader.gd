@@ -270,7 +270,28 @@ static func _parse_scalar(val: String) -> Variant:
 		var arr: Array[String] = []
 		if inner.is_empty():
 			return arr
-		for part in inner.split(","):
+		var parts: Array[String] = []
+		var current: String = ""
+		var in_quotes: bool = false
+		var escaped: bool = false
+		for ch in inner:
+			if escaped:
+				current += ch
+				escaped = false
+				continue
+			if ch == "\\" and in_quotes:
+				current += ch
+				escaped = true
+			elif ch == "\"":
+				in_quotes = not in_quotes
+				current += ch
+			elif ch == "," and not in_quotes:
+				parts.append(current)
+				current = ""
+			else:
+				current += ch
+		parts.append(current)
+		for part in parts:
 			var p: String = part.strip_edges()
 			if p.begins_with("\"") and p.ends_with("\"") and p.length() >= 2:
 				p = p.substr(1, p.length() - 2)

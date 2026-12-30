@@ -1,0 +1,1138 @@
+[gd_scene format=3 uid="uid://4db6745gt2co"]
+
+[ext_resource type="Theme" uid="uid://sxci6c1wl6ht" path="res://assets/ui/editor_theme.tres" id="1_r2uog"]
+[ext_resource type="Script" uid="uid://bh2l7dodlj5yx" path="res://src/ui/level_editor_controller.gd" id="2_script"]
+[ext_resource type="Texture2D" uid="uid://3o8aooe3mk8l" path="res://assets/ui/icons/backward.svg" id="3_mwrjn"]
+[ext_resource type="Texture2D" uid="uid://jj3ryygab07m" path="res://assets/ui/icons/new.svg" id="4_pxeb0"]
+[ext_resource type="Texture2D" uid="uid://bskir257iptxx" path="res://assets/ui/icons/open.svg" id="5_b586d"]
+[ext_resource type="Texture2D" uid="uid://bxuynd57vnh2l" path="res://assets/ui/icons/save.svg" id="6_lmd28"]
+[ext_resource type="Texture2D" uid="uid://b0fh8e1m1k3py" path="res://assets/ui/icons/import.svg" id="7_eeqsg"]
+[ext_resource type="Texture2D" uid="uid://bnjwo30g83k5v" path="res://assets/ui/icons/export.svg" id="7_px530"]
+[ext_resource type="Texture2D" uid="uid://b38rfvsqvagje" path="res://assets/ui/icons/playtest.svg" id="10_ndlxs"]
+[ext_resource type="Texture2D" uid="uid://c1qw82mcm4y8i" path="res://assets/ui/icons/erase.svg" id="12_p1ujt"]
+[ext_resource type="Texture2D" uid="uid://1rphagm40f0h" path="res://assets/ui/icons/wall.svg" id="13_35chk"]
+[ext_resource type="Texture2D" uid="uid://n0338ajykotl" path="res://assets/ui/icons/crate.svg" id="14_1kksj"]
+[ext_resource type="Texture2D" uid="uid://eterwraecti7" path="res://assets/ui/icons/target.svg" id="15_h4iri"]
+[ext_resource type="Texture2D" uid="uid://18msg1opxdwp" path="res://assets/ui/icons/pusher.svg" id="16_3tqmt"]
+[ext_resource type="Texture2D" uid="uid://bgpvwi7e765fi" path="res://assets/ui/icons/rotate.svg" id="20_ais8n"]
+[ext_resource type="Texture2D" uid="uid://dorarfdj2mew2" path="res://assets/ui/icons/labels.svg" id="23_bmqk8"]
+[ext_resource type="Script" uid="uid://b0ikj4anwctgm" path="res://src/ui/editor_net_view_2d.gd" id="26_2y1dx"]
+[ext_resource type="Texture2D" uid="uid://dmqktrtr0b161" path="res://assets/ui/icons/solve.svg" id="27_j6t4u"]
+[ext_resource type="Texture2D" uid="uid://btdu5n5e747y1" path="res://assets/ui/icons/reset.svg" id="28_m78wo"]
+[ext_resource type="Texture2D" uid="uid://dr1gg0rg6heph" path="res://assets/ui/icons/forward.svg" id="29_fwd"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ltg2d"]
+content_margin_left = 10.0
+content_margin_top = 5.0
+content_margin_right = 10.0
+content_margin_bottom = 5.0
+bg_color = Color(0.06666667, 0.078431375, 0.101960786, 0.9490196)
+border_width_bottom = 1
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jn4nd"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mivji"]
+content_margin_left = 3.0
+content_margin_top = 2.0
+content_margin_right = 3.0
+content_margin_bottom = 2.0
+bg_color = Color(0.043137256, 0.05490196, 0.07450981, 0.8)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.078431375)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_r2uog"]
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1ifwg"]
+content_margin_left = 7.0
+content_margin_top = 2.0
+content_margin_right = 7.0
+content_margin_bottom = 2.0
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nafq1"]
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(0.043137256, 0.05490196, 0.07450981, 0.8)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.078431375)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1mwo2"]
+content_margin_left = 6.0
+content_margin_top = 2.0
+content_margin_right = 6.0
+content_margin_bottom = 2.0
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2w46b"]
+content_margin_left = 12.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+bg_color = Color(0.23137255, 0.18431373, 0.09019608, 0.9607843)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9098039, 0.72156864, 0.2901961, 0.9019608)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pgnfg"]
+content_margin_left = 12.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+bg_color = Color(0.30588236, 0.24313726, 0.10980392, 0.98039216)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9647059, 0.8156863, 0.41568628, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hcmo1"]
+content_margin_left = 5.0
+content_margin_top = 6.0
+content_margin_right = 5.0
+content_margin_bottom = 6.0
+bg_color = Color(0.07450981, 0.09019608, 0.11764706, 0.9019608)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.10980392)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_6d3i7"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jm2kl"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.06666667, 0.078431375, 0.101960786, 0.9490196)
+border_width_top = 1
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_t752j"]
+content_margin_left = 6.0
+content_margin_top = 1.0
+content_margin_right = 6.0
+content_margin_bottom = 1.0
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_a2kpk"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.0627451, 0.07450981, 0.09803922, 0.972549)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.11764706)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jha66"]
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
+bg_color = Color(0.075, 0.09, 0.118, 0.91)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.851, 0.878, 0.941, 0.12)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_opn71"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.13725491, 0.15686275, 0.2, 0.9019608)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_eeqsg"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.075, 0.09, 0.118, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.851, 0.878, 0.941, 0.18)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hpgi8"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.075, 0.09, 0.118, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.851, 0.878, 0.941, 0.22)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0, 0, 0, 0.4)
+shadow_size = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2h4s4"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(0.078431375, 0.09411765, 0.12156863, 0.8784314)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.11764706)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cos3v"]
+content_margin_left = 6.0
+content_margin_top = 3.0
+content_margin_right = 6.0
+content_margin_bottom = 3.0
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ptret_hov"]
+content_margin_left = 6.0
+content_margin_top = 3.0
+content_margin_right = 6.0
+content_margin_bottom = 3.0
+bg_color = Color(0.1882353, 0.21568628, 0.27058825, 0.84)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9098039, 0.72156864, 0.2901961, 0.65882355)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ptret_prs"]
+content_margin_left = 6.0
+content_margin_top = 3.0
+content_margin_right = 6.0
+content_margin_bottom = 3.0
+bg_color = Color(0.20784314, 0.16862746, 0.09019608, 0.9607843)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9098039, 0.72156864, 0.2901961, 0.9019608)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pt_toolbar"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+bg_color = Color(0.09, 0.105, 0.135, 0.78)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.85, 0.88, 0.94, 0.12)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_pt_icon"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pt_icon_hover"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(1, 1, 1, 0.1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pt_icon_pressed"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.91, 0.72, 0.29, 0.18)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_d2kmq"]
+content_margin_left = 18.0
+content_margin_top = 16.0
+content_margin_right = 18.0
+content_margin_bottom = 16.0
+bg_color = Color(0.07450981, 0.09019608, 0.12156863, 0.98039216)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.15686275)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[node name="LevelEditor" type="Control" unique_id=1836353742]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("1_r2uog")
+script = ExtResource("2_script")
+
+[node name="EditChrome" type="Control" parent="." unique_id=1859818801]
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="TopBar" type="PanelContainer" parent="EditChrome" unique_id=2123358346]
+layout_mode = 0
+anchor_right = 1.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_ltg2d")
+
+[node name="TopRow" type="HBoxContainer" parent="EditChrome/TopBar" unique_id=1690457616]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BtnBack" type="Button" parent="EditChrome/TopBar/TopRow" unique_id=473307724]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "UI_EDITOR_BACK"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_jn4nd")
+icon = ExtResource("3_mwrjn")
+icon_alignment = 1
+expand_icon = true
+
+[node name="VSeparator" type="VSeparator" parent="EditChrome/TopBar/TopRow" unique_id=1049218008]
+custom_minimum_size = Vector2(1, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="TitleLabel" type="Label" parent="EditChrome/TopBar/TopRow" unique_id=390302848]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 1)
+theme_override_font_sizes/font_size = 14
+text = "Untitled"
+vertical_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="FileGroup" type="PanelContainer" parent="EditChrome/TopBar/TopRow" unique_id=1548365432]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_mivji")
+
+[node name="FileButtons" type="HBoxContainer" parent="EditChrome/TopBar/TopRow/FileGroup" unique_id=1885664945]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="BtnNew" type="Button" parent="EditChrome/TopBar/TopRow/FileGroup/FileButtons" unique_id=141828391]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+focus_mode = 0
+theme_override_constants/icon_max_width = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_r2uog")
+text = "UI_EDITOR_NEW"
+icon = ExtResource("4_pxeb0")
+
+[node name="BtnOpen" type="Button" parent="EditChrome/TopBar/TopRow/FileGroup/FileButtons" unique_id=402780335]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+focus_mode = 0
+theme_override_constants/icon_max_width = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_r2uog")
+text = "UI_EDITOR_OPEN"
+icon = ExtResource("5_b586d")
+
+[node name="BtnSave" type="Button" parent="EditChrome/TopBar/TopRow/FileGroup/FileButtons" unique_id=938635027]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+focus_mode = 0
+theme_override_constants/icon_max_width = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_r2uog")
+text = "UI_EDITOR_SAVE"
+icon = ExtResource("6_lmd28")
+
+[node name="BtnSaveAs" type="Button" parent="EditChrome/TopBar/TopRow/FileGroup/FileButtons" unique_id=722351857]
+visible = false
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_1ifwg")
+text = "UI_EDITOR_SAVE_AS"
+
+[node name="BtnImport" type="Button" parent="EditChrome/TopBar/TopRow/FileGroup/FileButtons" unique_id=753577398]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+focus_mode = 0
+theme_override_constants/icon_max_width = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_r2uog")
+text = "UI_EDITOR_IMPORT"
+icon = ExtResource("7_eeqsg")
+
+[node name="BtnExport" type="Button" parent="EditChrome/TopBar/TopRow/FileGroup/FileButtons" unique_id=450983597]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+focus_mode = 0
+theme_override_constants/icon_max_width = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_r2uog")
+text = "UI_EDITOR_EXPORT"
+icon = ExtResource("7_px530")
+
+[node name="BtnOverflow" type="Button" parent="EditChrome/TopBar/TopRow" unique_id=1946282707]
+visible = false
+custom_minimum_size = Vector2(30, 28)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+text = "⋯"
+
+[node name="BtnInspectorToggle" type="Button" parent="EditChrome/TopBar/TopRow" unique_id=1691225191]
+visible = false
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+text = "UI_EDITOR_INSPECTOR"
+
+[node name="ViewSwitchGroup" type="PanelContainer" parent="EditChrome/TopBar/TopRow" unique_id=935052274]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_nafq1")
+
+[node name="ViewSwitchRow" type="HBoxContainer" parent="EditChrome/TopBar/TopRow/ViewSwitchGroup" unique_id=675646938]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="BtnView3D" type="Button" parent="EditChrome/TopBar/TopRow/ViewSwitchGroup/ViewSwitchRow" unique_id=1432141210]
+custom_minimum_size = Vector2(38, 28)
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_1mwo2")
+text = "3D"
+
+[node name="BtnView2D" type="Button" parent="EditChrome/TopBar/TopRow/ViewSwitchGroup/ViewSwitchRow" unique_id=2029613976]
+custom_minimum_size = Vector2(38, 28)
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_1mwo2")
+text = "2D"
+
+[node name="VSeparator2" type="VSeparator" parent="EditChrome/TopBar/TopRow" unique_id=1307070468]
+custom_minimum_size = Vector2(1, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="BtnPlaytest" type="Button" parent="EditChrome/TopBar/TopRow" unique_id=1493552793]
+custom_minimum_size = Vector2(82, 30)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+theme_override_colors/font_color = Color(0.98, 0.91, 0.72, 1)
+theme_override_constants/h_separation = 5
+theme_override_constants/icon_max_width = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_2w46b")
+theme_override_styles/hover = SubResource("StyleBoxFlat_pgnfg")
+text = "UI_EDITOR_PLAYTEST"
+icon = ExtResource("10_ndlxs")
+
+[node name="Toolbox" type="PanelContainer" parent="EditChrome" unique_id=89097824]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 52.0
+offset_right = 62.0
+offset_bottom = -40.0
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hcmo1")
+
+[node name="ToolboxScroll" type="ScrollContainer" parent="EditChrome/Toolbox" unique_id=2058228220]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="ToolboxContainer" type="VBoxContainer" parent="EditChrome/Toolbox/ToolboxScroll" unique_id=1864000449]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="BtnTool_view" type="Button" parent="EditChrome/Toolbox/ToolboxScroll/ToolboxContainer" unique_id=1299826465]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+tooltip_text = "UI_EDITOR_TOOL_VIEW"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_6d3i7")
+icon = ExtResource("20_ais8n")
+icon_alignment = 1
+expand_icon = true
+
+[node name="BtnTool_erase" type="Button" parent="EditChrome/Toolbox/ToolboxScroll/ToolboxContainer" unique_id=529497903]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+tooltip_text = "UI_EDITOR_TOOL_ERASE"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_6d3i7")
+icon = ExtResource("12_p1ujt")
+icon_alignment = 1
+expand_icon = true
+
+[node name="BtnTool_wall" type="Button" parent="EditChrome/Toolbox/ToolboxScroll/ToolboxContainer" unique_id=29407302]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+tooltip_text = "UI_EDITOR_TOOL_WALL"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_6d3i7")
+icon = ExtResource("13_35chk")
+icon_alignment = 1
+expand_icon = true
+
+[node name="BtnTool_crate" type="Button" parent="EditChrome/Toolbox/ToolboxScroll/ToolboxContainer" unique_id=414467479]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+tooltip_text = "UI_EDITOR_TOOL_CRATE"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_6d3i7")
+icon = ExtResource("14_1kksj")
+icon_alignment = 1
+expand_icon = true
+
+[node name="BtnTool_target" type="Button" parent="EditChrome/Toolbox/ToolboxScroll/ToolboxContainer" unique_id=34001495]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+tooltip_text = "UI_EDITOR_TOOL_TARGET"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_6d3i7")
+icon = ExtResource("15_h4iri")
+icon_alignment = 1
+expand_icon = true
+
+[node name="BtnTool_pusher" type="Button" parent="EditChrome/Toolbox/ToolboxScroll/ToolboxContainer" unique_id=53779949]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+tooltip_text = "UI_EDITOR_TOOL_PUSHER"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_6d3i7")
+icon = ExtResource("16_3tqmt")
+icon_alignment = 1
+expand_icon = true
+
+[node name="ToolSep2" type="HSeparator" parent="EditChrome/Toolbox/ToolboxScroll/ToolboxContainer" unique_id=843550484]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BtnToggleLabels" type="Button" parent="EditChrome/Toolbox/ToolboxScroll/ToolboxContainer" unique_id=1162472849]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+tooltip_text = "UI_EDITOR_LAYER_LABELS"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_6d3i7")
+toggle_mode = true
+icon = ExtResource("23_bmqk8")
+icon_alignment = 1
+expand_icon = true
+
+[node name="StatusBar" type="PanelContainer" parent="EditChrome" unique_id=823452081]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_jm2kl")
+
+[node name="StatusRow" type="HBoxContainer" parent="EditChrome/StatusBar" unique_id=1837811010]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="BtnViewU" type="Button" parent="EditChrome/StatusBar/StatusRow" unique_id=1658303243]
+custom_minimum_size = Vector2(26, 22)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_t752j")
+text = "U"
+
+[node name="BtnViewF" type="Button" parent="EditChrome/StatusBar/StatusRow" unique_id=1255096662]
+custom_minimum_size = Vector2(26, 22)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_t752j")
+text = "F"
+
+[node name="BtnViewR" type="Button" parent="EditChrome/StatusBar/StatusRow" unique_id=489808844]
+custom_minimum_size = Vector2(26, 22)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_t752j")
+text = "R"
+
+[node name="BtnViewL" type="Button" parent="EditChrome/StatusBar/StatusRow" unique_id=1793503808]
+custom_minimum_size = Vector2(26, 22)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_t752j")
+text = "L"
+
+[node name="BtnViewB" type="Button" parent="EditChrome/StatusBar/StatusRow" unique_id=969910093]
+custom_minimum_size = Vector2(26, 22)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_t752j")
+text = "B"
+
+[node name="BtnViewD" type="Button" parent="EditChrome/StatusBar/StatusRow" unique_id=505932019]
+custom_minimum_size = Vector2(26, 22)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_t752j")
+text = "D"
+
+[node name="StatusSpacer" type="Control" parent="EditChrome/StatusBar/StatusRow" unique_id=1172106696]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="CoordLabel" type="Label" parent="EditChrome/StatusBar/StatusRow" unique_id=496492443]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.7, 0.75, 1)
+theme_override_font_sizes/font_size = 11
+vertical_alignment = 1
+
+[node name="VSeparator3" type="VSeparator" parent="EditChrome/StatusBar/StatusRow" unique_id=1820470694]
+visible = false
+custom_minimum_size = Vector2(1, 16)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="StatusDot" type="ColorRect" parent="EditChrome/StatusBar/StatusRow" unique_id=1045232230]
+custom_minimum_size = Vector2(7, 7)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.95, 0.72, 0.29, 1)
+
+[node name="StatusLight" type="Label" parent="EditChrome/StatusBar/StatusRow" unique_id=2110993810]
+layout_mode = 2
+mouse_filter = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 11
+text = "UI_EDITOR_VALID_OK"
+vertical_alignment = 1
+
+[node name="View2DPanel" type="PanelContainer" parent="EditChrome" unique_id=97028369]
+visible = false
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 68.0
+offset_top = 52.0
+offset_right = -232.0
+offset_bottom = -40.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_a2kpk")
+
+[node name="View2DVBox" type="VBoxContainer" parent="EditChrome/View2DPanel" unique_id=1445943470]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="FaceToolbar" type="HBoxContainer" parent="EditChrome/View2DPanel/View2DVBox" unique_id=2099783737]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BtnFaceFillWall" type="Button" parent="EditChrome/View2DPanel/View2DVBox/FaceToolbar" unique_id=2068132088]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+tooltip_text = "UI_EDITOR_FACE_FILL_WALL"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_1mwo2")
+text = "UI_EDITOR_FACE_FILL_WALL_SHORT"
+
+[node name="BtnFaceClear" type="Button" parent="EditChrome/View2DPanel/View2DVBox/FaceToolbar" unique_id=886531956]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+tooltip_text = "UI_EDITOR_FACE_CLEAR"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_1mwo2")
+text = "UI_EDITOR_FACE_CLEAR_SHORT"
+
+[node name="NetView2D" type="Control" parent="EditChrome/View2DPanel/View2DVBox" unique_id=263746060]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("26_2y1dx")
+
+[node name="Inspector" type="PanelContainer" parent="EditChrome" unique_id=145380760]
+layout_mode = 0
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -224.0
+offset_top = 52.0
+offset_right = -8.0
+grow_horizontal = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_jha66")
+
+[node name="InspectorVBox" type="VBoxContainer" parent="EditChrome/Inspector" unique_id=1967200691]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SizeRow" type="HBoxContainer" parent="EditChrome/Inspector/InspectorVBox" unique_id=1967200692]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LblSize" type="Label" parent="EditChrome/Inspector/InspectorVBox/SizeRow" unique_id=1967200693]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.66, 0.73, 1)
+theme_override_font_sizes/font_size = 12
+text = "UI_EDITOR_SIZE"
+vertical_alignment = 1
+
+[node name="SpinSize" type="SpinBox" parent="EditChrome/Inspector/InspectorVBox/SizeRow" unique_id=1967200694]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 64.0
+value = 4.0
+
+[node name="ParRow" type="HBoxContainer" parent="EditChrome/Inspector/InspectorVBox" unique_id=1967200695]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LblPar" type="Label" parent="EditChrome/Inspector/InspectorVBox/ParRow" unique_id=1967200696]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.66, 0.73, 1)
+theme_override_font_sizes/font_size = 12
+text = "UI_EDITOR_PAR"
+vertical_alignment = 1
+
+[node name="SpinPar" type="SpinBox" parent="EditChrome/Inspector/InspectorVBox/ParRow" unique_id=1967200697]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 9999.0
+
+[node name="BtnSolveShort" type="Button" parent="EditChrome/Inspector/InspectorVBox/ParRow" unique_id=340053961]
+custom_minimum_size = Vector2(28, 26)
+layout_mode = 2
+tooltip_text = "UI_EDITOR_SOLVE"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_opn71")
+icon = ExtResource("27_j6t4u")
+icon_alignment = 1
+expand_icon = true
+
+[node name="IssuesPopup" type="PanelContainer" parent="EditChrome" unique_id=600687808]
+visible = false
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -268.0
+offset_top = -38.0
+offset_right = -8.0
+offset_bottom = -38.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_eeqsg")
+
+[node name="IssuesList" type="VBoxContainer" parent="EditChrome/IssuesPopup" unique_id=170240153]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ToastPanel" type="PanelContainer" parent="EditChrome" unique_id=1913064969]
+visible = false
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -60.0
+offset_top = 54.0
+offset_right = 60.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hpgi8")
+
+[node name="ToastLabel" type="Label" parent="EditChrome/ToastPanel" unique_id=964370298]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+
+[node name="PlaytestHud" type="Control" parent="." unique_id=350042791]
+visible = false
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="PlaytestTopLeft" type="PanelContainer" parent="PlaytestHud" unique_id=2135656916]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 14.0
+offset_right = 196.0
+offset_bottom = 60.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_2h4s4")
+
+[node name="PTRowLeft" type="HBoxContainer" parent="PlaytestHud/PlaytestTopLeft" unique_id=518480173]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BtnPlaytestReturn" type="Button" parent="PlaytestHud/PlaytestTopLeft/PTRowLeft" unique_id=954978051]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_cos3v")
+theme_override_styles/hover = SubResource("StyleBoxFlat_ptret_hov")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_ptret_prs")
+text = "UI_EDITOR_RETURN_EDIT"
+
+[node name="VSeparator" type="VSeparator" parent="PlaytestHud/PlaytestTopLeft/PTRowLeft" unique_id=846780603]
+custom_minimum_size = Vector2(1, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="PTInfo" type="VBoxContainer" parent="PlaytestHud/PlaytestTopLeft/PTRowLeft" unique_id=1685905359]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 0
+
+[node name="PlaytestTitleLabel" type="Label" parent="PlaytestHud/PlaytestTopLeft/PTRowLeft/PTInfo" unique_id=980660405]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 1)
+theme_override_font_sizes/font_size = 13
+text = "UI_EDITOR_PLAYTEST_TITLE"
+
+[node name="PlaytestMovesLabel" type="Label" parent="PlaytestHud/PlaytestTopLeft/PTRowLeft/PTInfo" unique_id=1755558582]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+theme_override_font_sizes/font_size = 11
+text = "Moves 0  ·  Par 0"
+
+[node name="PlaytestToolbar" type="PanelContainer" parent="PlaytestHud" unique_id=2082328835]
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -222.0
+offset_top = -62.0
+offset_right = -18.0
+offset_bottom = -14.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_pt_toolbar")
+
+[node name="PTRowRight" type="HBoxContainer" parent="PlaytestHud/PlaytestToolbar" unique_id=1672564960]
+layout_mode = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="BtnPlaytestReset" type="Button" parent="PlaytestHud/PlaytestToolbar/PTRowRight" unique_id=1916879883]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "UI_HUD_RESET"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_pt_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_pt_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_pt_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_pt_icon")
+icon = ExtResource("28_m78wo")
+icon_alignment = 1
+expand_icon = true
+
+[node name="VSeparator" type="VSeparator" parent="PlaytestHud/PlaytestToolbar/PTRowRight" unique_id=1567366616]
+custom_minimum_size = Vector2(1, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="BtnPlaytestUndo" type="Button" parent="PlaytestHud/PlaytestToolbar/PTRowRight" unique_id=507868262]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "UI_HUD_UNDO"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_pt_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_pt_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_pt_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_pt_icon")
+icon = ExtResource("3_mwrjn")
+icon_alignment = 1
+expand_icon = true
+
+[node name="BtnPlaytestRedo" type="Button" parent="PlaytestHud/PlaytestToolbar/PTRowRight" unique_id=958324236]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "UI_HUD_REDO"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_pt_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_pt_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_pt_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_pt_icon")
+icon = ExtResource("29_fwd")
+icon_alignment = 1
+expand_icon = true
+
+[node name="BtnPlaytestSolve" type="Button" parent="PlaytestHud/PlaytestToolbar/PTRowRight" unique_id=1353179838]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "UI_HUD_SOLVE"
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_pt_icon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_pt_icon_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_pt_icon_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_pt_icon")
+icon = ExtResource("27_j6t4u")
+icon_alignment = 1
+expand_icon = true
+
+[node name="PlaytestCompleteDialog" type="Control" parent="." unique_id=1041631226]
+visible = false
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Dim" type="ColorRect" parent="PlaytestCompleteDialog" unique_id=1800280258]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02, 0.03, 0.04, 0.68)
+
+[node name="Card" type="PanelContainer" parent="PlaytestCompleteDialog" unique_id=595586152]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_d2kmq")
+
+[node name="VBox" type="VBoxContainer" parent="PlaytestCompleteDialog/Card" unique_id=744999531]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PTCompleteTitle" type="Label" parent="PlaytestCompleteDialog/Card/VBox" unique_id=608540215]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 1)
+theme_override_font_sizes/font_size = 19
+text = "UI_EDITOR_PT_COMPLETE_TITLE"
+horizontal_alignment = 1
+
+[node name="PTCompleteDetail" type="Label" parent="PlaytestCompleteDialog/Card/VBox" unique_id=1846706420]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="HSeparator" type="HSeparator" parent="PlaytestCompleteDialog/Card/VBox" unique_id=84519672]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BtnPlaytestReplay" type="Button" parent="PlaytestCompleteDialog/Card/VBox" unique_id=26209895]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+focus_mode = 0
+text = "UI_EDITOR_PT_REPLAY"
+
+[node name="BtnPlaytestReturnEdit" type="Button" parent="PlaytestCompleteDialog/Card/VBox" unique_id=1972699571]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+focus_mode = 0
+text = "UI_EDITOR_RETURN_EDIT"
+
+[node name="ModalOverlay" type="Control" parent="." unique_id=868932042]
+visible = false
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Dim" type="ColorRect" parent="ModalOverlay" unique_id=74204772]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02, 0.03, 0.04, 0.68)
+
+[node name="Card" type="PanelContainer" parent="ModalOverlay" unique_id=189413130]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_d2kmq")
+
+[node name="VBox" type="VBoxContainer" parent="ModalOverlay/Card" unique_id=51547579]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ModalTitle" type="Label" parent="ModalOverlay/Card/VBox" unique_id=843806116]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 1)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+
+[node name="ModalText" type="Label" parent="ModalOverlay/Card/VBox" unique_id=1279399819]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.71, 0.76, 1)
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ModalButtons" type="HBoxContainer" parent="ModalOverlay/Card/VBox" unique_id=1953623765]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="TopOverflowMenu" type="PopupMenu" parent="." unique_id=1580952252]

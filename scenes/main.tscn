@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" uid="uid://fa1ug2bhe38d" path="res://scenes/ui/settings_overlay.tscn" id="11_settings"]
 [ext_resource type="Script" uid="uid://c3qb2jycenfb8" path="res://src/view/screen_space_outline.gd" id="12_outline"]
 [ext_resource type="PackedScene" path="res://scenes/ui/solver_panel.tscn" id="13_solver"]
+[ext_resource type="PackedScene" path="res://scenes/ui/level_editor.tscn" id="15_editor"]
 [ext_resource type="Shader" uid="uid://bdeg0oiu7rjxe" path="res://assets/shaders/deadlock_border.gdshader" id="14_deadlock_border"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_bg"]
@@ -137,3 +138,6 @@ visible = false
 visible = false
 
 [node name="SolverPanel" parent="UI" unique_id=1800000030 instance=ExtResource("13_solver")]
+
+[node name="LevelEditor" parent="UI" unique_id=1800000040 instance=ExtResource("15_editor")]
+visible = false

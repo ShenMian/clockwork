@@ -44,6 +44,24 @@ func active_pushers(size: int, cells: PackedByteArray, dest: PackedByteArray) ->
 	return _bridge.active_pushers(size, cells, dest)
 
 
+func write_level(level: Dictionary) -> Dictionary:
+	if not available:
+		return {"ok": false, "error": "extension_unavailable"}
+	return _bridge.write_level(level)
+
+
+func write_pack(levels: Array) -> Dictionary:
+	if not available:
+		return {"ok": false, "error": "extension_unavailable"}
+	return _bridge.write_pack(levels)
+
+
+func validate_level(level: Dictionary) -> Dictionary:
+	if not available:
+		return {"ok": false, "error": "extension_unavailable"}
+	return _bridge.validate_level(level)
+
+
 func parse_level(text: String) -> Dictionary:
 	if not available:
 		return {"ok": false, "error": "extension_unavailable"}

@@ -93,6 +93,34 @@ r $ _ .
 }
 
 #[test]
+fn parse_extended_with_comma_coordinates() {
+    let size = 10usize;
+    let total = FACE_COUNT * size * size;
+    let mut cells = vec![CELL_EMPTY; total];
+    // F(10,1) facing up -> F(9,1) pipe, serialized as "F10,1:1"
+    cells[cell_index(Face::F, 9, 0, size)] = pusher_value(Dir::U);
+    cells[cell_index(Face::F, 8, 0, size)] = pipe_value(Dir::U);
+    // R(1,10) facing right -> B(1,1) pipe, serialized as "R1,10:1"
+    cells[cell_index(Face::R, 0, 9, size)] = pusher_value(Dir::R);
+    cells[cell_index(Face::B, 0, 0, size)] = pipe_value(Dir::R);
+    let level = Level {
+        id: "large-ext".to_owned(),
+        size,
+        par: 4,
+        default_face: DefaultFace::Empty,
+        cells,
+        dest: vec![0; total],
+        ..Level::default()
+    };
+    let text = write_level(&level).unwrap();
+    assert!(text.contains("F10,1:1"), "{text}");
+    assert!(text.contains("R1,10:1"), "{text}");
+    let roundtrip = parse_level(&text).unwrap();
+    assert_eq!(roundtrip.cells, level.cells);
+    assert_eq!(roundtrip.extended.len(), 2);
+}
+
+#[test]
 fn write_level_round_trip() {
     let level = load_level_from_pack(pack_path("12_impossible"), 1).unwrap();
     let text = write_level(&level).unwrap();

@@ -6,6 +6,7 @@ enum Screen {
 	MAIN_MENU,
 	LEVEL_SELECT,
 	GAMEPLAY,
+	EDITOR,
 }
 
 var _save: SaveManager = SaveManager.new()
@@ -64,6 +65,19 @@ var _deadlock_fx_target: bool = false
 var _deadlock_fx_tween: Tween = null
 var _deadlock_border_mat: ShaderMaterial = null
 
+var _editor_return_screen: Screen = Screen.MAIN_MENU
+var _playing_custom: bool = false
+var _custom_current_entry: Dictionary = {}
+var _custom_play_list: Array[Dictionary] = []
+var _custom_store: CustomLevelStore = null
+var _show_custom_levels: bool = false
+var _custom_scroll: ScrollContainer = null
+var _custom_grid: GridContainer = null
+var _custom_tab_btn: Button = null
+var _custom_entries_by_idx: Dictionary = {}
+var _custom_card_by_key: Dictionary = {}
+var _custom_cards: Array[LevelPreviewCard] = []
+
 @onready var _camera_rig: OrbitCameraRig = $World/OrbitCameraRig
 @onready var _board_view: BoardView3D = $World/BoardView3D
 @onready var _sfx: SfxPlayer = $SfxPlayer
@@ -79,6 +93,7 @@ var _deadlock_border_mat: ShaderMaterial = null
 @onready var _victory_overlay: Control = $UI/VictoryOverlay
 @onready var _settings_overlay: SettingsOverlay = $UI/SettingsOverlay
 @onready var _solver_panel: SolverPanel = $UI/SolverPanel
+@onready var _level_editor: LevelEditorController = $UI/LevelEditor
 
 
 func _ready() -> void:
@@ -89,8 +104,10 @@ func _ready() -> void:
 	_settings_overlay.settings_changed.connect(_on_settings_changed)
 	_settings_overlay.close_requested.connect(_close_settings)
 	_apply_settings()
+	_setup_editor_integration()
 	_connect_world()
 	_connect_ui()
+	_build_custom_tab_ui()
 	_apply_responsive_layout()
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 
@@ -123,6 +140,8 @@ func _apply_web_font() -> void:
 	var theme: Theme = _main_menu.theme
 	if theme != null:
 		theme.default_font = web_font
+	if _level_editor != null and _level_editor.theme != null:
+		_level_editor.theme.default_font = web_font
 
 
 func _setup_save_debounce() -> void:
@@ -191,9 +210,18 @@ func _refresh_localized_ui() -> void:
 
 	if _virtual_grid != null:
 		_virtual_grid.refresh_translations()
+	if _custom_tab_btn != null:
+		_custom_tab_btn.text = tr("UI_LEVELS_BUILTIN") if _show_custom_levels else tr("UI_LEVELS_CUSTOM")
+	if _custom_scroll != null and _custom_scroll.visible:
+		_populate_custom_levels()
+	if _board != null and _playing_custom and _hud != null:
+		_update_hud()
 
 	if _solver_panel != null:
 		_solver_panel.refresh_translations()
+
+	if _level_editor != null:
+		_level_editor.refresh_translations()
 
 	if _board != null and not _board.level_id.is_empty():
 		_update_hud()
@@ -336,6 +364,8 @@ func _apply_responsive_layout() -> void:
 	_layout_hud(is_portrait, inset_top, inset_bottom, inset_left, inset_right)
 	_layout_level_select(is_portrait, inset_top, inset_bottom, inset_left, inset_right)
 	_layout_overlays(vp_size)
+	if _level_editor != null:
+		_level_editor.update_layout(vp_size)
 
 
 func _layout_main_menu(is_portrait: bool, inset_top: int, inset_bottom: int) -> void:
@@ -347,6 +377,7 @@ func _layout_main_menu(is_portrait: bool, inset_top: int, inset_bottom: int) -> 
 	var rule: ColorRect = header.get_node("AccentRule") as ColorRect
 	var btn_cont: Button = actions.get_node("BtnContinue") as Button
 	var btn_levels: Button = actions.get_node("BtnLevels") as Button
+	var btn_editor: Button = actions.get_node_or_null("BtnEditor") as Button
 	var btn_settings: Button = actions.get_node("BtnSettings") as Button
 	var btn_quit: Button = actions.get_node("BtnQuit") as Button
 	btn_quit.visible = _should_show_quit_option()
@@ -372,10 +403,12 @@ func _layout_main_menu(is_portrait: bool, inset_top: int, inset_bottom: int) -> 
 		actions.offset_right = -24.0
 		var bot_pad: float = float(maxi(28, inset_bottom + 20))
 		actions.offset_bottom = -bot_pad
-		actions.offset_top = -bot_pad - 244.0
+		actions.offset_top = -bot_pad - 300.0
 		actions.alignment = BoxContainer.ALIGNMENT_END
 		actions.add_theme_constant_override("separation", 12)
-		for btn in [btn_cont, btn_levels, btn_settings, btn_quit]:
+		for btn in [btn_cont, btn_levels, btn_editor, btn_settings, btn_quit]:
+			if btn == null:
+				continue
 			btn.custom_minimum_size.y = 52.0
 			btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:
@@ -398,14 +431,18 @@ func _layout_main_menu(is_portrait: bool, inset_top: int, inset_bottom: int) -> 
 		actions.offset_left = 48.0
 		actions.offset_right = 272.0
 		actions.offset_top = -32.0
-		actions.offset_bottom = 178.0
+		actions.offset_bottom = 232.0
 		actions.alignment = BoxContainer.ALIGNMENT_BEGIN
 		actions.add_theme_constant_override("separation", 10)
 		btn_cont.custom_minimum_size.y = 46.0
 		btn_levels.custom_minimum_size.y = 46.0
+		if btn_editor != null:
+			btn_editor.custom_minimum_size.y = 44.0
 		btn_settings.custom_minimum_size.y = 44.0
 		btn_quit.custom_minimum_size.y = 44.0
-		for btn in [btn_cont, btn_levels, btn_settings, btn_quit]:
+		for btn in [btn_cont, btn_levels, btn_editor, btn_settings, btn_quit]:
+			if btn == null:
+				continue
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 
@@ -465,6 +502,9 @@ func _layout_level_select(is_portrait: bool, inset_top: int, inset_bottom: int, 
 		diff_scroll.custom_minimum_size.y = 44.0 if is_portrait else 38.0
 	for btn in _diff_buttons:
 		btn.custom_minimum_size.y = 42.0 if is_portrait else 36.0
+	if _custom_grid != null:
+		var vp_w: float = get_viewport().get_visible_rect().size.x
+		_custom_grid.columns = clampi(int((vp_w - 70.0) / 164.0), 2, 6)
 
 
 func _layout_overlays(vp_size: Vector2) -> void:
@@ -529,6 +569,10 @@ func _connect_ui() -> void:
 		_sfx.play_ui_click()
 		_current_mode = SaveManager.MODE_CHALLENGE
 		_show_screen(Screen.LEVEL_SELECT)
+	)
+	_main_menu.get_node("ActionsBox/BtnEditor").pressed.connect(func() -> void:
+		_sfx.play_ui_click()
+		_open_editor_from_main()
 	)
 	_main_menu.get_node("ActionsBox/BtnSettings").pressed.connect(func() -> void:
 		_sfx.play_ui_click()
@@ -607,7 +651,7 @@ func _close_settings() -> void:
 func _sync_camera_interaction() -> void:
 	if _camera_rig != null:
 		_camera_rig.interaction_enabled = (
-			_screen == Screen.GAMEPLAY
+			(_screen == Screen.GAMEPLAY or _screen == Screen.EDITOR)
 			and not _victory_overlay.visible
 			and not _settings_overlay.visible
 		)
@@ -626,19 +670,27 @@ func _animate_overlay_in(overlay: Control) -> void:
 
 
 func _show_screen(scr: Screen) -> void:
+	var leaving_editor: bool = _screen == Screen.EDITOR and scr != Screen.EDITOR
 	if scr != Screen.GAMEPLAY:
 		_clear_crate_selection()
 		_stop_solver()
 		_solver_panel.close()
+	if leaving_editor and _level_editor != null:
+		_level_editor.deactivate()
+		_restore_world_from_editor()
 	_screen = scr
 	_main_menu.visible = (scr == Screen.MAIN_MENU)
 	_level_select.visible = (scr == Screen.LEVEL_SELECT)
 	_hud.visible = (scr == Screen.GAMEPLAY)
+	if _level_editor != null:
+		_level_editor.visible = (scr == Screen.EDITOR)
 	_victory_overlay.visible = false
 	_settings_overlay.visible = false
 	var vp: Viewport = get_viewport()
 	if vp != null:
 		vp.disable_3d = (scr == Screen.LEVEL_SELECT)
+	if scr == Screen.EDITOR and _level_editor != null:
+		_level_editor.activate()
 	_sync_camera_interaction()
 	if scr != Screen.LEVEL_SELECT and _thumb_renderer != null:
 		_thumb_renderer.cancel_all()
@@ -651,6 +703,8 @@ func _show_screen(scr: Screen) -> void:
 			_populate_level_browser(true)
 		Screen.GAMEPLAY:
 			_update_hud()
+		Screen.EDITOR:
+			pass
 	_sync_deadlock_effect()
 
 
@@ -706,6 +760,24 @@ func _update_diff_bar_selection() -> void:
 
 
 func _populate_level_browser(scroll_to_current: bool) -> void:
+	var diff_group: Control = _level_select.get_node_or_null("Margin/VBox/DiffGroup") as Control
+	if _custom_tab_btn != null:
+		_custom_tab_btn.text = tr("UI_LEVELS_BUILTIN") if _show_custom_levels else tr("UI_LEVELS_CUSTOM")
+	if _show_custom_levels:
+		if diff_group != null:
+			diff_group.visible = false
+		_virtual_scroll.visible = false
+		if _custom_scroll != null:
+			_custom_scroll.visible = true
+		if _thumb_renderer != null:
+			_thumb_renderer.cancel_all()
+		_populate_custom_levels()
+		return
+	if diff_group != null:
+		diff_group.visible = true
+	_virtual_scroll.visible = true
+	if _custom_scroll != null:
+		_custom_scroll.visible = false
 	_update_diff_bar_selection()
 	var prog: Dictionary = GameCatalog.get_difficulty_progress(_save, _selected_diff, _current_mode)
 	var prog_label: Label = _level_select.get_node("Margin/VBox/TopBar/ProgressLabel")
@@ -758,6 +830,8 @@ func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
 	_clear_crate_selection()
 	_stop_solver()
 	_solver_panel.close()
+	_playing_custom = false
+	_custom_current_entry = {}
 	var pack_name: String = str(diff["pack"])
 	var path: String = GameCatalog.pack_file_path(pack_name)
 	var lv: Dictionary = CwlLoader.load_level_from_pack(path, index_1based)
@@ -787,6 +861,17 @@ func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
 
 
 func _step_level(delta: int) -> void:
+	if _playing_custom and not _custom_play_list.is_empty():
+		var cur_pos: int = 0
+		for i in _custom_play_list.size():
+			var e: Dictionary = _custom_play_list[i]
+			if str(e.get("path", "")) == str(_custom_current_entry.get("path", "")) \
+				and int(e.get("index", 0)) == int(_custom_current_entry.get("index", 0)):
+				cur_pos = i
+				break
+		cur_pos = posmod(cur_pos + delta, _custom_play_list.size())
+		_play_custom_entry(_custom_play_list[cur_pos], false)
+		return
 	var next_idx: int = _current_level_index + delta
 	if next_idx > GameCatalog.LEVELS_PER_PACK * GameCatalog.PACKS_PER_DIFF:
 		var next_diff_idx: int = int(_selected_diff["num"]) % GameCatalog.DIFFICULTIES.size()
@@ -1082,7 +1167,24 @@ func _on_level_solved() -> void:
 	var stars_row: HBoxContainer = _victory_overlay.get_node("Center/Card/VBox/StarsRow")
 	var detail: Label = _victory_overlay.get_node("Center/Card/VBox/DetailLabel")
 
-	if _current_mode == SaveManager.MODE_RELAX:
+	if _playing_custom:
+		if _board.par > 0:
+			var c_stars: int = BoardState.compute_stars(_board.par, _board.moves_count)
+			title.text = tr(BoardState.star_message_key(c_stars))
+			stars_row.visible = true
+			var sf: Texture2D = preload("res://assets/ui/icons/star_filled.svg")
+			var se: Texture2D = preload("res://assets/ui/icons/star_empty.svg")
+			for i in range(3):
+				var st: TextureRect = stars_row.get_child(i) as TextureRect
+				var fl: bool = (i + 1) <= c_stars
+				st.texture = sf if fl else se
+				st.modulate = Color(0.95, 0.78, 0.3, 1.0) if fl else Color(0.55, 0.59, 0.66, 0.75)
+			detail.text = tr("UI_VICTORY_MOVES") % _board.moves_count
+		else:
+			title.text = tr("UI_VICTORY_EXCELLENT")
+			stars_row.visible = false
+			detail.text = tr("UI_VICTORY_MOVES") % _board.moves_count
+	elif _current_mode == SaveManager.MODE_RELAX:
 		_save.mark_relax_passed(str(_selected_diff["pack"]), _board.level_id)
 		title.text = tr("UI_VICTORY_EXCELLENT")
 		stars_row.visible = false
@@ -1112,9 +1214,11 @@ func _on_level_solved() -> void:
 			star_tex.modulate = Color(0.95, 0.78, 0.3, 1.0) if filled else Color(0.55, 0.59, 0.66, 0.75)
 		detail.text = tr("UI_VICTORY_DETAIL") % [_board.moves_count, _board.par, best]
 
-	_save.clear_level_session(_board.level_id)
-	_save.clear_active_session()
-	_save.save_to_disk()
+	if not _playing_custom:
+		_save.clear_level_session(_board.level_id)
+		_save.clear_active_session()
+		_save.save_to_disk()
+	_clear_crate_selection()
 	_update_hud()
 	_animate_overlay_in(_victory_overlay)
 	_sync_camera_interaction()
@@ -1174,6 +1278,8 @@ func _clear_click_queue() -> void:
 
 
 func _persist_session() -> void:
+	if _playing_custom:
+		return
 	if _board.level_id.is_empty():
 		return
 	if _board.is_solved():
@@ -1193,6 +1299,21 @@ func _update_hud() -> void:
 	var btn_reset: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnReset")
 	var btn_solve: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnSolve")
 
+	if _playing_custom:
+		var c_title: String = str(_custom_current_entry.get("title", ""))
+		if c_title.is_empty():
+			c_title = str(_custom_current_entry.get("id", ""))
+		if c_title.is_empty():
+			c_title = tr("UI_LEVELS_CUSTOM")
+		lv_title.text = c_title
+		var c_best: String = "-"
+		status.text = tr("UI_HUD_STATUS") % [_board.moves_count, _board.par, c_best]
+		btn_undo.disabled = _solver_running or _solver_autoplay or not _board.can_undo()
+		btn_redo.disabled = _solver_running or _solver_autoplay or not _board.can_redo()
+		btn_reset.disabled = _solver_running or _solver_autoplay
+		btn_solve.disabled = not (_solver_running or _solver_autoplay) and (_board.is_solved() or _victory_shown)
+		btn_solve.tooltip_text = tr("UI_HUD_SOLVE_CANCEL") if (_solver_running or _solver_autoplay) else tr("UI_HUD_SOLVE")
+		return
 	lv_title.text = "%s #%d" % [GameCatalog.get_difficulty_label(_selected_diff), _current_level_index]
 	if _current_mode == SaveManager.MODE_RELAX:
 		var passed: bool = _save.is_relax_passed(str(_selected_diff["pack"]), _board.level_id)
@@ -1269,7 +1390,12 @@ func _on_deadlock_state_changed(deadlocked: bool) -> void:
 
 
 func _sync_deadlock_effect() -> void:
-	var should_show: bool = _is_deadlocked and _screen == Screen.GAMEPLAY and not _victory_shown
+	var editor_playtest: bool = (
+		_screen == Screen.EDITOR and _level_editor != null and _level_editor.is_playtesting()
+	)
+	var should_show: bool = (
+		_is_deadlocked and (_screen == Screen.GAMEPLAY or editor_playtest) and not _victory_shown
+	)
 	if should_show == _deadlock_fx_target:
 		if not _save.get_animations_enabled() or DisplayServer.get_name() == "headless":
 			_apply_deadlock_fx_amount(1.0 if should_show else 0.0)
@@ -1336,3 +1462,189 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_fullscreen"):
 		_toggle_fullscreen()
 		get_viewport().set_input_as_handled()
+
+
+# --- Editor and custom-level integration ---
+
+func _setup_editor_integration() -> void:
+	_custom_store = CustomLevelStore.new()
+	if _level_editor == null:
+		return
+	_level_editor.setup(_save, _sfx, _camera_rig, _board_view, _solver_panel)
+	if not _level_editor.close_requested.is_connected(_on_editor_close_requested):
+		_level_editor.close_requested.connect(_on_editor_close_requested)
+
+
+func _open_editor_from_main() -> void:
+	_editor_return_screen = Screen.MAIN_MENU
+	_show_screen(Screen.EDITOR)
+
+
+func _open_editor_with_entry(entry: Dictionary) -> void:
+	_editor_return_screen = Screen.LEVEL_SELECT
+	_show_screen(Screen.EDITOR)
+	_level_editor.open_custom_entry(entry)
+
+
+func _on_editor_close_requested() -> void:
+	_show_screen(_editor_return_screen)
+
+
+func _restore_world_from_editor() -> void:
+	if _camera_rig == null or _board_view == null:
+		return
+	_camera_rig.lmb_orbit_enabled = true
+	_camera_rig.lmb_click_enabled = true
+	_camera_rig.rmb_orbit_enabled = false
+	_camera_rig.mmb_orbit_enabled = false
+	_camera_rig.hover_include_empty = false
+	_camera_rig.context_click_enabled = false
+	_camera_rig.touch_orbit_enabled = true
+	_camera_rig.interaction_enabled = true
+	_board_view.deadlock_warning_enabled = true
+	_camera_rig.set_board_size(_board.size)
+	_board_view.bind_board(_board)
+	_board_view.update_face_culling(_camera_rig.get_camera_world_position())
+	_sync_deadlock_effect()
+
+
+func _build_custom_tab_ui() -> void:
+	if _level_select == null or _custom_scroll != null:
+		return
+	var top_bar: HBoxContainer = _level_select.get_node_or_null("Margin/VBox/TopBar") as HBoxContainer
+	if top_bar != null:
+		_custom_tab_btn = Button.new()
+		_custom_tab_btn.name = "BtnCustomTab"
+		_custom_tab_btn.custom_minimum_size = Vector2(84, 36)
+		_custom_tab_btn.text = tr("UI_LEVELS_CUSTOM")
+		_custom_tab_btn.pressed.connect(_on_custom_tab_pressed)
+		top_bar.add_child(_custom_tab_btn)
+		top_bar.move_child(_custom_tab_btn, 1)
+	var vbox: VBoxContainer = _level_select.get_node_or_null("Margin/VBox") as VBoxContainer
+	if vbox == null:
+		return
+	_custom_scroll = ScrollContainer.new()
+	_custom_scroll.name = "CustomScroll"
+	_custom_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_custom_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_custom_scroll.visible = false
+	vbox.add_child(_custom_scroll)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_left", 4)
+	margin.add_theme_constant_override("margin_right", 14)
+	_custom_scroll.add_child(margin)
+	_custom_grid = GridContainer.new()
+	_custom_grid.name = "CustomGrid"
+	_custom_grid.columns = 4
+	_custom_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_custom_grid.add_theme_constant_override("h_separation", 12)
+	_custom_grid.add_theme_constant_override("v_separation", 12)
+	margin.add_child(_custom_grid)
+	if _thumb_renderer != null:
+		_thumb_renderer.thumbnail_ready.connect(_on_custom_thumbnail_ready)
+
+
+func _on_custom_tab_pressed() -> void:
+	_show_custom_levels = not _show_custom_levels
+	_sfx.play_ui_click()
+	_populate_level_browser(false)
+
+
+func _on_custom_thumbnail_ready(key: String, tex: Texture2D) -> void:
+	if _custom_card_by_key.has(key):
+		var card: LevelPreviewCard = _custom_card_by_key[key]
+		if is_instance_valid(card) and card.get_cache_key() == key:
+			card.set_thumbnail(tex)
+
+
+func _populate_custom_levels() -> void:
+	if _custom_grid == null:
+		return
+	for c in _custom_grid.get_children():
+		c.queue_free()
+	_custom_cards.clear()
+	_custom_card_by_key.clear()
+	_custom_entries_by_idx.clear()
+	var entries: Array[Dictionary] = _custom_store.list_custom_levels() if _custom_store != null else []
+	_custom_play_list = entries
+	var progress: Label = _level_select.get_node_or_null("Margin/VBox/TopBar/ProgressLabel") as Label
+	if progress != null:
+		progress.text = str(entries.size())
+	if entries.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.text = tr("UI_LEVELS_CUSTOM_EMPTY")
+		empty_lbl.add_theme_font_size_override("font_size", 14)
+		empty_lbl.add_theme_color_override("font_color", Color(0.62, 0.66, 0.73, 1.0))
+		_custom_grid.add_child(empty_lbl)
+		return
+	var card_scene: PackedScene = load("res://scenes/ui/level_preview_card.tscn") as PackedScene
+	for i in entries.size():
+		var entry: Dictionary = entries[i]
+		var key: String = "custom:%s#%d" % [str(entry.get("path", "")), int(entry.get("index", 0))]
+		var wrapper := VBoxContainer.new()
+		wrapper.add_theme_constant_override("separation", 4)
+		wrapper.custom_minimum_size = Vector2(152, 0)
+		var card: LevelPreviewCard = card_scene.instantiate() as LevelPreviewCard
+		card.custom_minimum_size = Vector2(152, 180)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cached_tex: Texture2D = _thumb_renderer.get_cached(key) if _thumb_renderer != null else null
+		card.bind(i + 1, key, int(entry.get("par", 0)), 0, false, cached_tex)
+		card.level_selected.connect(_on_custom_card_selected)
+		wrapper.add_child(card)
+		_custom_cards.append(card)
+		_custom_card_by_key[key] = card
+		_custom_entries_by_idx[i + 1] = entry
+		var title_lbl := Label.new()
+		var title_text: String = str(entry.get("title", ""))
+		if title_text.is_empty():
+			title_text = str(entry.get("id", "Untitled"))
+		title_lbl.text = title_text
+		title_lbl.clip_text = true
+		title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title_lbl.add_theme_font_size_override("font_size", 12)
+		title_lbl.add_theme_color_override("font_color", Color(0.9, 0.92, 0.95, 1.0))
+		wrapper.add_child(title_lbl)
+		var edit_btn := Button.new()
+		edit_btn.text = tr("UI_LEVELS_EDIT")
+		edit_btn.custom_minimum_size = Vector2(0, 30)
+		edit_btn.add_theme_font_size_override("font_size", 12)
+		edit_btn.pressed.connect(func() -> void:
+			_sfx.play_ui_click()
+			_open_editor_with_entry(entry)
+		)
+		wrapper.add_child(edit_btn)
+		_custom_grid.add_child(wrapper)
+		if _thumb_renderer != null and cached_tex == null:
+			_thumb_renderer.request(key, str(entry.get("grid", "")))
+
+
+func _on_custom_card_selected(lv_idx: int) -> void:
+	if not _custom_entries_by_idx.has(lv_idx):
+		return
+	var entry: Dictionary = _custom_entries_by_idx[lv_idx]
+	_sfx.play_level_load()
+	_play_custom_entry(entry, true)
+
+
+func _play_custom_entry(entry: Dictionary, show_screen: bool) -> void:
+	var lv: Dictionary = entry.get("level", {})
+	if not bool(lv.get("ok", false)):
+		return
+	if not _board.load_level(lv):
+		return
+	_playing_custom = true
+	_custom_current_entry = entry.duplicate()
+	_victory_shown = false
+	_clear_crate_selection()
+	if _solver_running or _solver_autoplay:
+		_stop_solver()
+	_victory_overlay.visible = false
+	_camera_rig.set_board_size(_board.size)
+	_board_view.bind_board(_board)
+	_prev_satisfied_count = _count_satisfied_targets()
+	if show_screen:
+		_show_screen(Screen.GAMEPLAY)
+	else:
+		_update_hud()

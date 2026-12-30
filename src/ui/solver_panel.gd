@@ -38,6 +38,8 @@ const STATUS_KEYS := {
 @onready var _generated_value: Label = %GeneratedValue
 
 var status: String = "IDLE"
+var right_margin: float = 14.0
+var top_margin: float = 14.0
 var _algorithm_key: String = "UI_ALGO_ASTAR"
 var _strategy_key: String = "UI_STRATEGY_OPTIMAL"
 var _expanded: int = 0
@@ -121,7 +123,7 @@ func finish(new_status: String) -> void:
 func update_layout(vp_size: Vector2) -> void:
 	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
 		return
-	var margin: float = 14.0
+	var margin: float = right_margin
 	var width: float = minf(264.0, maxf(180.0, vp_size.x - margin * 2.0))
 	custom_minimum_size.x = width
 	anchor_left = 1.0
@@ -129,7 +131,7 @@ func update_layout(vp_size: Vector2) -> void:
 	anchor_top = 0.0
 	offset_right = -margin
 	offset_left = -margin - width
-	offset_top = margin
+	offset_top = top_margin
 
 
 func _process(_delta: float) -> void:

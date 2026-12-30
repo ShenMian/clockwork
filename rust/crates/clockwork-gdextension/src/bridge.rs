@@ -380,6 +380,61 @@ impl ClockworkBridge {
     }
 
     #[func]
+    fn write_level(&self, level: VarDictionary) -> VarDictionary {
+        match level_from_dict(&level).and_then(|level| {
+            clockwork::cwl::write_level(&level).map_err(|error| error.to_string())
+        }) {
+            Ok(text) => text_result(&text),
+            Err(error) => error_result(&error),
+        }
+    }
+
+    #[func]
+    fn write_pack(&self, levels: Array<Variant>) -> VarDictionary {
+        let mut parsed = Vec::with_capacity(levels.len());
+        for item in levels.iter_shared() {
+            let dict = match item.try_to::<VarDictionary>() {
+                Ok(dict) => dict,
+                Err(_) => return error_result("invalid_level_entry"),
+            };
+            match level_from_dict(&dict) {
+                Ok(level) => parsed.push(level),
+                Err(error) => return error_result(&error),
+            }
+        }
+        match clockwork::cwl::write_pack(&parsed) {
+            Ok(text) => text_result(&text),
+            Err(error) => error_result(&error.to_string()),
+        }
+    }
+
+    #[func]
+    fn validate_level(&self, level: VarDictionary) -> VarDictionary {
+        let level = match level_from_dict(&level) {
+            Ok(level) => level,
+            Err(error) => return error_result(&error),
+        };
+        if let Err(error) = clockwork::cwl::write_level(&level) {
+            return error_result(&error.to_string());
+        }
+        let dest_count = level.dest.iter().filter(|&&d| d != 0).count();
+        let crate_count = level
+            .cells
+            .iter()
+            .filter(|&&c| c == clockwork::board::CELL_CRATE)
+            .count();
+        if dest_count != crate_count {
+            return error_result(&format!(
+                "Destination count ({dest_count}) != crate count ({crate_count})"
+            ));
+        }
+        let mut result = VarDictionary::new();
+        set_value(&mut result, "ok", true);
+        set_value(&mut result, "error", GString::new());
+        result
+    }
+
+    #[func]
     fn parse_level(&self, text: GString) -> VarDictionary {
         match parse_level(&text.to_string()) {
             Ok(level) => level_to_dict(&level),
@@ -689,6 +744,101 @@ impl ClockworkBridge {
             worker.cancel();
         }
     }
+}
+
+fn text_result(text: &str) -> VarDictionary {
+    let mut result = VarDictionary::new();
+    set_value(&mut result, "ok", true);
+    set_value(&mut result, "text", GString::from(text));
+    set_value(&mut result, "error", GString::new());
+    result
+}
+
+fn dict_string(dict: &VarDictionary, key: &str, default: &str) -> Result<String, String> {
+    match dict.get(key) {
+        None => Ok(default.to_owned()),
+        Some(value) => value
+            .try_to::<GString>()
+            .map(|text| text.to_string())
+            .map_err(|_| format!("invalid_field: {key}")),
+    }
+}
+
+fn dict_int(dict: &VarDictionary, key: &str, default: i64) -> Result<i64, String> {
+    match dict.get(key) {
+        None => Ok(default),
+        Some(value) => value
+            .try_to::<i64>()
+            .map_err(|_| format!("invalid_field: {key}")),
+    }
+}
+
+fn dict_bytes(dict: &VarDictionary, key: &str) -> Result<Vec<u8>, String> {
+    let Some(value) = dict.get(key) else {
+        return Err(format!("missing_field: {key}"));
+    };
+    value
+        .try_to::<PackedByteArray>()
+        .map(|bytes| bytes.to_vec())
+        .map_err(|_| format!("invalid_field: {key}"))
+}
+
+fn dict_string_array(dict: &VarDictionary, key: &str) -> Result<Vec<String>, String> {
+    let Some(value) = dict.get(key) else {
+        return Ok(Vec::new());
+    };
+    if let Ok(array) = value.try_to::<Array<Variant>>() {
+        let mut out = Vec::with_capacity(array.len());
+        for item in array.iter_shared() {
+            out.push(
+                item.try_to::<GString>()
+                    .map_err(|_| format!("invalid_field: {key}"))?
+                    .to_string(),
+            );
+        }
+        return Ok(out);
+    }
+    if let Ok(array) = value.try_to::<PackedStringArray>() {
+        return Ok(array
+            .to_vec()
+            .into_iter()
+            .map(|item| item.to_string())
+            .collect());
+    }
+    Err(format!("invalid_field: {key}"))
+}
+
+fn level_from_dict(dict: &VarDictionary) -> Result<Level, String> {
+    let size_i = dict_int(dict, "size", 4)?;
+    if size_i <= 0 || size_i as usize > MAX_SIZE {
+        return Err(format!("invalid_field: size ({size_i})"));
+    }
+    let par_i = dict_int(dict, "par", 0)?;
+    if par_i < 0 || par_i > i64::from(u32::MAX) {
+        return Err(format!("invalid_field: par ({par_i})"));
+    }
+    let size = size_i as usize;
+    let default_face = match dict_string(dict, "default_face", "wall")?
+        .to_lowercase()
+        .as_str()
+    {
+        "empty" => DefaultFace::Empty,
+        _ => DefaultFace::Wall,
+    };
+    let solution = Solution::parse_lossy(&dict_string(dict, "solution", "")?, size);
+    Ok(Level {
+        id: dict_string(dict, "id", "")?,
+        title: dict_string(dict, "title", "")?,
+        pack: dict_string(dict, "pack", "")?,
+        difficulty: dict_string(dict, "difficulty", "")?,
+        size,
+        par: par_i as u32,
+        default_face,
+        extended: dict_string_array(dict, "extended")?,
+        solution,
+        cells: dict_bytes(dict, "cells")?,
+        dest: dict_bytes(dict, "dest")?,
+    })
 }
 
 fn make_level(size: i32, cells: &PackedByteArray, dest: &PackedByteArray) -> Result<Level, String> {

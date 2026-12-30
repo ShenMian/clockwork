@@ -12,7 +12,9 @@ extends Node3D
 ## - Includes a 2-slot click buffer queue during animations.
 
 signal cell_clicked(face: int, row: int, col: int)
+signal cell_right_clicked(face: int, row: int, col: int)
 signal cell_hovered(face: int, row: int, col: int)
+signal cell_hovered_raw(face: int, row: int, col: int)
 signal camera_moved(cam_pos: Vector3)
 
 const TAP_MAX_DIST_PX: float = 10.0
@@ -28,6 +30,10 @@ const PITCH_MAX_RAD: float = deg_to_rad(80.0)
 		if not interaction_enabled:
 			_lmb_down = false
 			_lmb_dragging = false
+			_rmb_down = false
+			_rmb_dragging = false
+			_mmb_down = false
+			_mmb_dragging = false
 			_touches.clear()
 			_prev_pinch_dist = 0.0
 			_last_hover_screen_pos = Vector2(-1.0, -1.0)
@@ -38,6 +44,14 @@ const PITCH_MAX_RAD: float = deg_to_rad(80.0)
 @export var min_distance: float = 7.0
 @export var max_distance: float = 24.0
 @export var portrait_v_offset: float = -0.35
+
+@export var lmb_orbit_enabled: bool = true
+@export var lmb_click_enabled: bool = true
+@export var rmb_orbit_enabled: bool = false
+@export var mmb_orbit_enabled: bool = false
+@export var hover_include_empty: bool = false
+@export var context_click_enabled: bool = false
+@export var touch_orbit_enabled: bool = true
 
 var distance: float = 12.0
 var _target_distance: float = 12.0
@@ -51,6 +65,12 @@ var _camera: Camera3D = null
 var _lmb_down: bool = false
 var _lmb_dragging: bool = false
 var _press_pos: Vector2 = Vector2.ZERO
+var _rmb_down: bool = false
+var _rmb_dragging: bool = false
+var _rmb_press_pos: Vector2 = Vector2.ZERO
+var _mmb_down: bool = false
+var _mmb_dragging: bool = false
+var _mmb_press_pos: Vector2 = Vector2.ZERO
 
 var _touches: Dictionary = {} # finger_idx -> Vector2
 var _touch_moved: bool = false
@@ -164,6 +184,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		_last_hover_screen_pos = mb.position
 		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if not lmb_orbit_enabled and not lmb_click_enabled:
+				return
 			if mb.pressed:
 				_lmb_down = true
 				_lmb_dragging = false
@@ -172,8 +194,29 @@ func _unhandled_input(event: InputEvent) -> void:
 				_lmb_down = false
 				var was_drag: bool = _lmb_dragging
 				_lmb_dragging = false
-				if not was_drag and mb.position.distance_to(_press_pos) < TAP_MAX_DIST_PX:
+				if not was_drag and lmb_click_enabled and mb.position.distance_to(_press_pos) < TAP_MAX_DIST_PX:
 					_pick_cell(mb.position)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			if mb.pressed:
+				if rmb_orbit_enabled or context_click_enabled:
+					_rmb_down = true
+					_rmb_dragging = false
+					_rmb_press_pos = mb.position
+			elif _rmb_down:
+				_rmb_down = false
+				var was_drag: bool = _rmb_dragging
+				_rmb_dragging = false
+				if not was_drag and context_click_enabled and mb.position.distance_to(_rmb_press_pos) < TAP_MAX_DIST_PX:
+					var c: Vector3i = raycast_cell_screen(mb.position, true)
+					cell_right_clicked.emit(c.x, c.y, c.z)
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+			if mb.pressed and mmb_orbit_enabled:
+				_mmb_down = true
+				_mmb_dragging = false
+				_mmb_press_pos = mb.position
+			elif _mmb_down:
+				_mmb_down = false
+				_mmb_dragging = false
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			_target_distance = clampf(_target_distance - zoom_speed, min_distance, max_distance)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
@@ -187,7 +230,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _lmb_down:
 			if not _lmb_dragging and mm.position.distance_to(_press_pos) >= TAP_MAX_DIST_PX:
 				_lmb_dragging = true
-			if _lmb_dragging:
+			if _lmb_dragging and lmb_orbit_enabled:
+				_orbit_by_pixels(mm.relative)
+				_update_hover(Vector2(-1.0, -1.0))
+		elif _rmb_down:
+			if not _rmb_dragging and mm.position.distance_to(_rmb_press_pos) >= TAP_MAX_DIST_PX:
+				_rmb_dragging = true
+			if _rmb_dragging and rmb_orbit_enabled:
+				_orbit_by_pixels(mm.relative)
+				_update_hover(Vector2(-1.0, -1.0))
+		elif _mmb_down:
+			if not _mmb_dragging and mm.position.distance_to(_mmb_press_pos) >= TAP_MAX_DIST_PX:
+				_mmb_dragging = true
+			if _mmb_dragging and mmb_orbit_enabled:
 				_orbit_by_pixels(mm.relative)
 				_update_hover(Vector2(-1.0, -1.0))
 		else:
@@ -218,7 +273,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _touches.size() == 1:
 			if sd.position.distance_to(_touch_start_pos) >= TAP_MAX_DIST_PX:
 				_touch_moved = true
-			_orbit_by_pixels(sd.relative, TOUCH_ORBIT_SCALE)
+			if touch_orbit_enabled:
+				_orbit_by_pixels(sd.relative, TOUCH_ORBIT_SCALE)
 		elif _touches.size() == 2:
 			_touch_moved = true
 			var cur_dist: float = _current_pinch_dist()
@@ -257,28 +313,119 @@ func _update_hover(screen_pos: Vector2) -> void:
 	if hit_cell != _last_hovered:
 		_last_hovered = hit_cell
 		cell_hovered.emit(hit_cell.x, hit_cell.y, hit_cell.z)
+		cell_hovered_raw.emit(hit_cell.x, hit_cell.y, hit_cell.z)
 
 
-func _raycast_cell(screen_pos: Vector2) -> Vector3i:
+## Public picking helper used by the editor for empty cells as well.
+func raycast_cell_screen(screen_pos: Vector2, include_empty: bool = false) -> Vector3i:
 	if _camera == null:
 		return Vector3i(-1, -1, -1)
 	var origin: Vector3 = _camera.project_ray_origin(screen_pos)
 	var dir: Vector3 = _camera.project_ray_normal(screen_pos)
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-		origin, origin + dir * (max_distance * 3.0)
+		origin, origin + dir * (max_distance * 4.0)
 	)
 	query.collide_with_areas = true
 	query.collide_with_bodies = false
 	var hit: Dictionary = space.intersect_ray(query)
-	if hit.is_empty():
-		return Vector3i(-1, -1, -1)
-	var area: Area3D = hit.get("collider") as Area3D
-	if area != null and area.has_meta("cell"):
-		return area.get_meta("cell") as Vector3i
+	if not hit.is_empty():
+		var area: Area3D = hit.get("collider") as Area3D
+		if area != null and area.has_meta("cell"):
+			return area.get_meta("cell") as Vector3i
+	if include_empty and board_size > 0:
+		var raw: Dictionary = CubeTransform.raycast_cube(origin, dir, board_size, 0.0)
+		if bool(raw.get("hit", false)):
+			return Vector3i(int(raw["face"]), int(raw["row"]), int(raw["col"]))
 	return Vector3i(-1, -1, -1)
 
 
+func _raycast_cell(screen_pos: Vector2) -> Vector3i:
+	return raycast_cell_screen(screen_pos, hover_include_empty)
+
+
 func _pick_cell(screen_pos: Vector2) -> void:
-	var c: Vector3i = _raycast_cell(screen_pos)
+	var c: Vector3i = raycast_cell_screen(screen_pos, hover_include_empty)
 	cell_clicked.emit(c.x, c.y, c.z)
+
+
+## Smoothly moves the rig to a named orthographic-style face preset.
+## Supported names: iso, U, F, R, L, B, D (case-insensitive).
+func set_view_preset(preset: String, animate: bool = true) -> void:
+	var key: String = preset.strip_edges().to_upper()
+	var yaw_deg: float = 45.0
+	var pitch_deg: float = -35.26
+	match key:
+		"ISO":
+			yaw_deg = 45.0
+			pitch_deg = -35.26
+		"U":
+			yaw_deg = 0.0
+			pitch_deg = -89.9
+		"D":
+			yaw_deg = 0.0
+			pitch_deg = 89.9
+		"F":
+			yaw_deg = 0.0
+			pitch_deg = 0.0
+		"B":
+			yaw_deg = 180.0
+			pitch_deg = 0.0
+		"R":
+			yaw_deg = 90.0
+			pitch_deg = 0.0
+		"L":
+			yaw_deg = -90.0
+			pitch_deg = 0.0
+		_:
+			yaw_deg = 45.0
+			pitch_deg = -35.26
+	var target_yaw: float = deg_to_rad(yaw_deg)
+	var current_yaw: float = _target_yaw
+	while target_yaw - current_yaw > PI:
+		target_yaw -= TAU
+	while target_yaw - current_yaw < -PI:
+		target_yaw += TAU
+	_target_yaw = target_yaw
+	_target_pitch = deg_to_rad(pitch_deg)
+	if not animate:
+		_yaw = _target_yaw
+		_pitch = _target_pitch
+		_apply_transform()
+
+
+func get_view_preset_name() -> String:
+	var yaw_deg: float = rad_to_deg(wrapf(_target_yaw, -PI, PI))
+	var pitch_deg: float = rad_to_deg(_target_pitch)
+	if pitch_deg < -80.0:
+		return "U"
+	if pitch_deg > 80.0:
+		return "D"
+	if absf(pitch_deg) < 1.0:
+		if absf(yaw_deg) < 1.0:
+			return "F"
+		if absf(absf(yaw_deg) - 180.0) < 1.0:
+			return "B"
+		if absf(yaw_deg - 90.0) < 1.0:
+			return "R"
+		if absf(yaw_deg + 90.0) < 1.0:
+			return "L"
+	return "ISO"
+
+
+func snapshot_camera_state() -> Dictionary:
+	return {
+		"yaw": _yaw, "pitch": _pitch, "distance": distance,
+		"target_yaw": _target_yaw, "target_pitch": _target_pitch,
+		"target_distance": _target_distance,
+	}
+
+
+func restore_camera_state(state: Dictionary) -> void:
+	_yaw = float(state.get("yaw", _yaw))
+	_pitch = float(state.get("pitch", _pitch))
+	distance = float(state.get("distance", distance))
+	_target_yaw = float(state.get("target_yaw", _yaw))
+	_target_pitch = float(state.get("target_pitch", _pitch))
+	_target_distance = float(state.get("target_distance", distance))
+	_apply_transform()

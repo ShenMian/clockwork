@@ -121,6 +121,12 @@ layout_mode = 2
 text = "UI_MENU_LEVELS"
 alignment = 0
 
+[node name="BtnEditor" type="Button" parent="ActionsBox" unique_id=1180170648]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "UI_MENU_EDITOR"
+alignment = 0
+
 [node name="BtnSettings" type="Button" parent="ActionsBox" unique_id=1180170647]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2

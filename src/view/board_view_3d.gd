@@ -65,6 +65,11 @@ const WALL_FADE_EPSILON: float = 0.01
 		if _last_cam_pos.is_finite():
 			update_face_culling(_last_cam_pos)
 @export var step_duration: float = 0.09
+@export var deadlock_warning_enabled: bool = true:
+	set(value):
+		deadlock_warning_enabled = value
+		if not deadlock_warning_enabled:
+			_set_deadlocked(false)
 
 var _core_face_mmis: Array[MultiMeshInstance3D] = []
 var _wall_face_mmis: Array[MultiMeshInstance3D] = []
@@ -899,6 +904,9 @@ func _set_deadlocked(deadlocked: bool) -> void:
 
 
 func _update_dead_crates() -> void:
+	if not deadlock_warning_enabled:
+		_set_deadlocked(false)
+		return
 	if _board == null or _board.is_solved():
 		_set_deadlocked(false)
 		return
