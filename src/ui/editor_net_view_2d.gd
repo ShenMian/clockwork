@@ -15,6 +15,7 @@ signal cell_drag_started(face: int, row: int, col: int)
 signal cell_dragged(face: int, row: int, col: int)
 signal cell_released
 signal face_selected(face: int)
+signal expand_requested(face: int, corner: String)
 
 const COL_BG: Color = Color(0.068, 0.080, 0.102, 0.96)
 const COL_FACE_BG: Color = Color(0.095, 0.110, 0.138, 1.0)
@@ -47,6 +48,8 @@ const COL_GRID: Color = Color(0.82, 0.86, 0.95, 0.10)
 const COL_MUTED: Color = Color(0.56, 0.61, 0.69, 0.92)
 const COL_BADGE_BG: Color = Color(0.14, 0.16, 0.20, 0.95)
 const COL_BADGE_ACTIVE_BG: Color = Color(0.26, 0.21, 0.11, 0.98)
+const EXPAND_CORNERS: Array[String] = ["top_left", "top_right", "bottom_left", "bottom_right"]
+const EXPAND_HANDLE_RADIUS: float = 7.0
 
 const NET_FACE_LAYOUT: Array[Vector3i] = [
 	Vector3i(1, 0, CubeTopology.FACE_U),
@@ -65,9 +68,10 @@ var _selected_face: int = CubeTopology.FACE_F
 var _dragging: bool = false
 var _drag_button: int = 0
 var _last_drag_cell: Vector3i = Vector3i(-1, -1, -1)
+var _hover_expand_corner: String = ""
 var _pad_x: float = 20.0
 var _pad_top: float = 34.0
-var _pad_bottom: float = 14.0
+var _pad_bottom: float = 22.0
 var _face_gap_x: float = 18.0
 var _face_gap_y: float = 36.0
 
@@ -97,6 +101,8 @@ func set_selected_cell(cell: Vector3i) -> void:
 
 
 func set_selected_face(face: int) -> void:
+	if face != _selected_face:
+		_hover_expand_corner = ""
 	_selected_face = face
 	queue_redraw()
 
@@ -153,6 +159,37 @@ func cell_rect_for(face: int, row: int, col: int) -> Rect2:
 	return Rect2(origin + Vector2(float(col) * cell_px, float(row) * cell_px), Vector2(cell_px, cell_px))
 
 
+func face_rect(face: int) -> Rect2:
+	var m: Dictionary = get_grid_metrics()
+	var block_px: float = float(m["block_px"])
+	return Rect2(face_origin(face), Vector2(block_px, block_px))
+
+
+func get_expand_handles() -> Dictionary:
+	var handles: Dictionary = {}
+	if _doc == null or _doc.size >= EditorDocument.MAX_SIZE:
+		return handles
+	var rect: Rect2 = face_rect(_selected_face)
+	var r: float = EXPAND_HANDLE_RADIUS
+	for corner in EXPAND_CORNERS:
+		var cx: float = rect.position.x if corner.ends_with("left") else rect.end.x
+		var cy: float = rect.position.y if corner.begins_with("top") else rect.end.y
+		var center := Vector2(
+			cx + (-1.0 if corner.ends_with("left") else 1.0) * r,
+			cy + (-1.0 if corner.begins_with("top") else 1.0) * r
+		)
+		handles[corner] = Rect2(center - Vector2(r, r), Vector2(r * 2.0, r * 2.0))
+	return handles
+
+
+func expand_handle_at(pos: Vector2) -> String:
+	var handles: Dictionary = get_expand_handles()
+	for corner in EXPAND_CORNERS:
+		if handles.has(corner) and (handles[corner] as Rect2).grow(4.0).has_point(pos):
+			return corner
+	return ""
+
+
 func cell_at_position(pos: Vector2) -> Vector3i:
 	if _doc == null:
 		return Vector3i(-1, -1, -1)
@@ -181,6 +218,11 @@ func _gui_input(event: InputEvent) -> void:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
+				var corner: String = expand_handle_at(mb.position)
+				if not corner.is_empty():
+					expand_requested.emit(_selected_face, corner)
+					accept_event()
+					return
 				var cell: Vector3i = cell_at_position(mb.position)
 				_drag_button = MOUSE_BUTTON_LEFT
 				if cell.x >= 0:
@@ -197,6 +239,11 @@ func _gui_input(event: InputEvent) -> void:
 				accept_event()
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		if not _dragging:
+			var hover_corner: String = expand_handle_at(mm.position)
+			if hover_corner != _hover_expand_corner:
+				_hover_expand_corner = hover_corner
+				queue_redraw()
 		var cell: Vector3i = cell_at_position(mm.position)
 		set_hovered_cell(cell)
 		if _dragging and _drag_button == MOUSE_BUTTON_LEFT:
@@ -210,6 +257,9 @@ func _gui_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_MOUSE_EXIT:
 		set_hovered_cell(Vector3i(-1, -1, -1))
+		if not _hover_expand_corner.is_empty():
+			_hover_expand_corner = ""
+			queue_redraw()
 	elif what == NOTIFICATION_RESIZED:
 		queue_redraw()
 
@@ -313,6 +363,36 @@ func _draw() -> void:
 			false,
 			1.8 if is_active_face else 1.0
 		)
+
+	_draw_expand_handles()
+
+
+func _draw_expand_handles() -> void:
+	var handles: Dictionary = get_expand_handles()
+	if handles.is_empty():
+		return
+	var radius: float = EXPAND_HANDLE_RADIUS
+	for corner in EXPAND_CORNERS:
+		if not handles.has(corner):
+			continue
+		var rect: Rect2 = handles[corner]
+		var center: Vector2 = rect.get_center()
+		var hot: bool = corner == _hover_expand_corner
+		draw_circle(center, radius, COL_BADGE_ACTIVE_BG if hot else COL_BADGE_BG)
+		draw_arc(
+			center,
+			radius,
+			0.0,
+			TAU,
+			24,
+			Color(0.98, 0.86, 0.52, 1.0) if hot else Color(0.91, 0.72, 0.29, 0.88),
+			1.3,
+			true
+		)
+		var arm: float = radius * 0.44
+		var plus_color: Color = Color(1.0, 0.93, 0.74, 1.0) if hot else Color(0.91, 0.72, 0.29, 0.9)
+		draw_line(center - Vector2(arm, 0.0), center + Vector2(arm, 0.0), plus_color, 1.5, true)
+		draw_line(center - Vector2(0.0, arm), center + Vector2(0.0, arm), plus_color, 1.5, true)
 
 
 func _draw_fold_connectors(block_px: float) -> void:

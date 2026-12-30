@@ -22,6 +22,7 @@ const TAP_MAX_TIME_MS: int = 250
 const CLICK_QUEUE_CAPACITY: int = 2
 const PITCH_MIN_RAD: float = deg_to_rad(-80.0)
 const PITCH_MAX_RAD: float = deg_to_rad(80.0)
+const ZOOM_OUT_DISTANCE_PER_CELL: float = 6.0
 
 @export var board_size: int = 4
 @export var interaction_enabled: bool = true:
@@ -77,6 +78,7 @@ var _touch_moved: bool = false
 var _touch_start_pos: Vector2 = Vector2.ZERO
 var _touch_start_ms: int = 0
 var _prev_pinch_dist: float = 0.0
+var _base_max_distance: float = 24.0
 
 var _click_queue: Array[Vector3i] = []
 var _last_hovered: Vector3i = Vector3i(-1, -1, -1)
@@ -84,6 +86,7 @@ var _last_hover_screen_pos: Vector2 = Vector2(-1.0, -1.0)
 
 
 func _ready() -> void:
+	_base_max_distance = max_distance
 	_camera = get_node_or_null("Camera3D") as Camera3D
 	if _camera == null:
 		_camera = Camera3D.new()
@@ -119,9 +122,16 @@ func _process(delta: float) -> void:
 		_apply_transform()
 
 
-func set_board_size(new_size: int) -> void:
+func set_board_size(new_size: int, preserve_view: bool = false) -> void:
+	var snapshot: Dictionary = snapshot_camera_state() if preserve_view else {}
 	board_size = new_size
-	reset_view()
+	max_distance = maxf(_base_max_distance, float(board_size) * ZOOM_OUT_DISTANCE_PER_CELL)
+	if preserve_view:
+		snapshot["target_distance"] = clampf(float(snapshot.get("target_distance", max_distance)), min_distance, max_distance)
+		snapshot["distance"] = clampf(float(snapshot.get("distance", max_distance)), min_distance, max_distance)
+		restore_camera_state(snapshot)
+	else:
+		reset_view()
 	_update_camera_framing()
 
 
@@ -163,6 +173,12 @@ func _apply_transform() -> void:
 
 func get_camera_world_position() -> Vector3:
 	return _camera.global_position if _camera != null else Vector3(8.0, 8.0, 8.0)
+
+
+func unproject_world_position(world_pos: Vector3) -> Vector2:
+	if _camera == null or _camera.is_position_behind(world_pos):
+		return Vector2(-100000.0, -100000.0)
+	return _camera.unproject_position(world_pos)
 
 
 const MOUSE_ORBIT_SCALE: float = 0.005

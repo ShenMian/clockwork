@@ -493,23 +493,23 @@ focus_mode = 0
 theme_override_styles/normal = SubResource("StyleBoxFlat_1ifwg")
 text = "UI_EDITOR_SAVE_AS"
 
-[node name="BtnImport" type="Button" parent="EditChrome/TopBar/TopRow/FileGroup/FileButtons" unique_id=753577398]
-custom_minimum_size = Vector2(0, 28)
-layout_mode = 2
-focus_mode = 0
-theme_override_constants/icon_max_width = 14
-theme_override_styles/normal = SubResource("StyleBoxFlat_r2uog")
-text = "UI_EDITOR_IMPORT"
-icon = ExtResource("7_eeqsg")
-
 [node name="BtnExport" type="Button" parent="EditChrome/TopBar/TopRow/FileGroup/FileButtons" unique_id=450983597]
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 focus_mode = 0
 theme_override_constants/icon_max_width = 14
 theme_override_styles/normal = SubResource("StyleBoxFlat_r2uog")
-text = "UI_EDITOR_EXPORT"
+text = "UI_EDITOR_COPY"
 icon = ExtResource("7_px530")
+
+[node name="BtnImport" type="Button" parent="EditChrome/TopBar/TopRow/FileGroup/FileButtons" unique_id=753577398]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+focus_mode = 0
+theme_override_constants/icon_max_width = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_r2uog")
+text = "UI_EDITOR_PASTE"
+icon = ExtResource("7_eeqsg")
 
 [node name="BtnOverflow" type="Button" parent="EditChrome/TopBar/TopRow" unique_id=1946282707]
 visible = false

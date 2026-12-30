@@ -167,8 +167,8 @@ UI_EDITOR_BACK,Back,返回
 UI_EDITOR_NEW,New,新建
 UI_EDITOR_OPEN,Open,打开
 UI_EDITOR_SAVE,Save,保存
-UI_EDITOR_IMPORT,Import,导入
-UI_EDITOR_EXPORT,Export,导出
+UI_EDITOR_PASTE,Paste,粘贴
+UI_EDITOR_COPY,Copy,复制
 UI_EDITOR_MENU,More,更多
 UI_EDITOR_INSPECTOR,Inspector,属性
 UI_EDITOR_PLAYTEST,Play,游玩
@@ -203,9 +203,11 @@ UI_EDITOR_PT_COMPLETE_TITLE,Level Clear!,通关！
 UI_EDITOR_PT_COMPLETE_DETAIL,Moves %d  ·  Par %d,步数 %d  ·  标准 %d
 UI_EDITOR_PT_REPLAY,Replay,重玩
 UI_EDITOR_CWL_COPIED,Copied to clipboard,已复制到剪贴板
-UI_EDITOR_IMPORT_OK,Imported from clipboard,已从剪贴板导入
+UI_EDITOR_IMPORT_OK,Pasted from clipboard,已从剪贴板粘贴
 UI_EDITOR_IMPORT_EMPTY,Clipboard is empty,剪贴板为空
 UI_EDITOR_CONFIRM_TITLE,Confirm,确认
+UI_EDITOR_DISCARD_TITLE,Discard current result?,丢弃当前结果？
+UI_EDITOR_DISCARD_TEXT,Unsaved changes will be lost. Create a new level?,未保存的修改将丢失，仍要新建关卡？
 UI_EDITOR_INFO_TITLE,Information,提示
 UI_EDITOR_ERROR_TITLE,Error,错误
 UI_EDITOR_OK,OK,确定
@@ -214,9 +216,9 @@ UI_EDITOR_CONTINUE,Continue,继续
 UI_EDITOR_OPEN_FAIL,Failed to open level: %s,打开关卡失败：%s
 UI_EDITOR_SAVE_FAIL,Failed to save level: %s,保存关卡失败：%s
 UI_EDITOR_SAVE_ERROR_BLOCK,Blocking errors must be fixed before saving.,存在阻断错误，无法保存。
-UI_EDITOR_IMPORT_FAIL,Failed to import CWL: %s,导入 CWL 失败：%s
+UI_EDITOR_IMPORT_FAIL,Failed to paste CWL: %s,粘贴 CWL 失败：%s
 UI_EDITOR_STRICT_WARN_TITLE,Strict CWL Warning,严格 CWL 提示
-UI_EDITOR_STRICT_WARN_TEXT,The level does not satisfy strict cwl/1 constraints. Export draft text anyway?,当前关卡未满足严格 cwl/1 约束，仍要导出草稿文本吗？
+UI_EDITOR_STRICT_WARN_TEXT,The level does not satisfy strict cwl/1 constraints. Copy draft text anyway?,当前关卡未满足严格 cwl/1 约束，仍要复制草稿文本吗？
 UI_EDITOR_RESIZE_TITLE,Resize to %dx%d,调整尺寸为 %dx%d
 UI_EDITOR_RESIZE_TEXT,How should existing cells be handled?,如何处理现有格子？
 UI_EDITOR_RESIZE_CENTER,Center,居中裁剪/扩展

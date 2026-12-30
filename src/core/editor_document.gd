@@ -467,7 +467,102 @@ func set_meta_value(key: String, value: Variant) -> bool:
 	return true
 
 
+## Manual resizing is only allowed while every face is uniformly empty or wall.
+func can_resize() -> bool:
+	var total: int = cell_count()
+	if cells.size() != total or dest.size() != total:
+		return false
+	for f in FACE_COUNT:
+		var first: int = CubeTopology.cell_index(f, 0, 0, size)
+		var fill_v: int = int(cells[first])
+		if fill_v != CELL_EMPTY and fill_v != CELL_WALL:
+			return false
+		for r in size:
+			for c in size:
+				var cell_i: int = CubeTopology.cell_index(f, r, c, size)
+				if int(dest[cell_i]) != 0 or int(cells[cell_i]) != fill_v:
+					return false
+	return true
+
+
+func _uniform_face_fills(old_size: int, old_cells: PackedByteArray, old_dest: PackedByteArray) -> Array[Vector2i]:
+	var fills: Array[Vector2i] = []
+	for f in FACE_COUNT:
+		var first: int = CubeTopology.cell_index(f, 0, 0, old_size)
+		var fill_v: int = int(old_cells[first])
+		var fill_d: int = 1 if int(old_dest[first]) != 0 else 0
+		var uniform: bool = true
+		for r in old_size:
+			for c in old_size:
+				var cell_i: int = CubeTopology.cell_index(f, r, c, old_size)
+				var d: int = 1 if int(old_dest[cell_i]) != 0 else 0
+				if int(old_cells[cell_i]) != fill_v or d != fill_d:
+					uniform = false
+					break
+			if not uniform:
+				break
+		if uniform and fill_v == CELL_WALL:
+			fills.append(Vector2i(CELL_WALL, 0))
+		else:
+			fills.append(Vector2i(CELL_EMPTY, 0))
+	return fills
+
+
 func resize_with_mode(new_size: int, mode: String = "center") -> bool:
+	new_size = clampi(new_size, 1, MAX_SIZE)
+	if new_size == size:
+		return false
+	var diff: int = new_size - size
+	var row_offset: int = 0
+	var col_offset: int = 0
+	match mode:
+		"center":
+			row_offset = int(diff / 2.0)
+			col_offset = row_offset
+		"top_left":
+			row_offset = diff
+			col_offset = diff
+		"top_right":
+			row_offset = diff
+		"bottom_left":
+			col_offset = diff
+	var row_offsets: Array[int] = []
+	var col_offsets: Array[int] = []
+	for f in FACE_COUNT:
+		row_offsets.append(row_offset)
+		col_offsets.append(col_offset)
+	return _resize_with_offsets(new_size, row_offsets, col_offsets, mode == "clear")
+
+
+## Expands or shrinks toward the chosen 3D corner of `face`, keeping every face
+## aligned to the same world-space anchor corner.
+func resize_toward_corner(new_size: int, face: int, corner: String) -> bool:
+	if face < 0 or face >= FACE_COUNT:
+		return false
+	if not (corner in ["top_left", "top_right", "bottom_left", "bottom_right"]):
+		return false
+	new_size = clampi(new_size, 1, MAX_SIZE)
+	if new_size == size:
+		return false
+	var sx: float = -1.0 if corner.ends_with("left") else 1.0
+	var sy: float = -1.0 if corner.begins_with("top") else 1.0
+	var dir_vec: Vector3 = (
+		CubeTransform.FACE_NORMALS[face]
+		+ CubeTransform.FACE_COL_DIRS[face] * sx
+		+ CubeTransform.FACE_ROW_DIRS[face] * sy
+	)
+	var diff: int = new_size - size
+	var row_offsets: Array[int] = []
+	var col_offsets: Array[int] = []
+	for f in FACE_COUNT:
+		row_offsets.append(diff if CubeTransform.FACE_ROW_DIRS[f].dot(dir_vec) < -0.5 else 0)
+		col_offsets.append(diff if CubeTransform.FACE_COL_DIRS[f].dot(dir_vec) < -0.5 else 0)
+	return _resize_with_offsets(new_size, row_offsets, col_offsets, false)
+
+
+func _resize_with_offsets(
+	new_size: int, row_offsets: Array[int], col_offsets: Array[int], clear_all: bool
+) -> bool:
 	new_size = clampi(new_size, 1, MAX_SIZE)
 	if new_size == size:
 		return false
@@ -482,30 +577,31 @@ func resize_with_mode(new_size: int, mode: String = "center") -> bool:
 	new_dest.resize(total)
 	new_cells.fill(default_cell)
 	new_dest.fill(0)
-	var offset: int = 0
-	if mode == "center":
-		offset = int((new_size - old_size) / 2.0)
-	if mode != "clear":
+	if not clear_all:
+		var face_fills: Array[Vector2i] = _uniform_face_fills(old_size, old_cells, old_dest)
 		for f in FACE_COUNT:
+			var fill: Vector2i = face_fills[f]
+			var row_offset: int = row_offsets[f] if f < row_offsets.size() else 0
+			var col_offset: int = col_offsets[f] if f < col_offsets.size() else 0
 			for r in new_size:
 				for c in new_size:
-					var sr: int = r - offset
-					var sc: int = c - offset
+					var sr: int = r - row_offset
+					var sc: int = c - col_offset
+					var dst_i: int = CubeTopology.cell_index(f, r, c, new_size)
 					if sr < 0 or sc < 0 or sr >= old_size or sc >= old_size:
+						new_cells[dst_i] = fill.x
+						new_dest[dst_i] = fill.y
 						continue
 					var src_i: int = CubeTopology.cell_index(f, sr, sc, old_size)
-					var dst_i: int = CubeTopology.cell_index(f, r, c, new_size)
 					new_cells[dst_i] = old_cells[src_i]
 					new_dest[dst_i] = old_dest[src_i]
 	var new_extended: Dictionary = {}
-	if mode != "clear":
+	if not clear_all:
 		for base in extended.keys():
 			var b: Vector3i = base
-			var mapped: Vector3i
-			if mode == "center":
-				mapped = Vector3i(b.x, b.y + offset, b.z + offset)
-			else:
-				mapped = b
+			var row_offset: int = row_offsets[b.x] if b.x < row_offsets.size() else 0
+			var col_offset: int = col_offsets[b.x] if b.x < col_offsets.size() else 0
+			var mapped: Vector3i = Vector3i(b.x, b.y + row_offset, b.z + col_offset)
 			if mapped.y >= 0 and mapped.z >= 0 and mapped.y < new_size and mapped.z < new_size:
 				new_extended[mapped] = int(extended[base])
 	size = new_size

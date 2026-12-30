@@ -175,6 +175,89 @@ func _test_resize_and_face_ops() -> void:
 	_assert(doc_tl.get_cell(CubeTopology.FACE_U, 0, 1) == EditorDocument.CELL_CRATE, "topleft keeps top-left crate")
 	_assert(doc_tl.get_dest(CubeTopology.FACE_U, 0, 1), "topleft keeps dest")
 
+	# Corner anchored resize modes keep existing cells relative to the opposite corner
+	var corner_cases: Dictionary = {
+		"top_left": Vector2i(2, 3),
+		"top_right": Vector2i(2, 2),
+		"bottom_left": Vector2i(1, 3),
+		"bottom_right": Vector2i(1, 2),
+	}
+	for mode in corner_cases.keys():
+		var cdoc: EditorDocument = EditorDocument.create_empty(4, "empty")
+		cdoc.set_cell_full(CubeTopology.FACE_F, 1, 2, EditorDocument.CELL_CRATE, true)
+		cdoc.set_cell_full(CubeTopology.FACE_F, 0, 0, EditorDocument.CELL_PUSHER_BASE + CubeTopology.DIR_R, false)
+		cdoc.set_extension(Vector3i(CubeTopology.FACE_F, 0, 0), 2)
+		_assert(cdoc.resize_with_mode(5, mode), "resize 4->5 %s should change" % mode)
+		var mapped: Vector2i = corner_cases[mode]
+		_assert(cdoc.get_cell(CubeTopology.FACE_F, mapped.x, mapped.y) == EditorDocument.CELL_CRATE,
+			"%s resize crate position" % mode)
+		_assert(cdoc.get_dest(CubeTopology.FACE_F, mapped.x, mapped.y), "%s resize dest flag" % mode)
+		var row_off: int = mapped.x - 1
+		var col_off: int = mapped.y - 2
+		var mapped_pusher := Vector3i(CubeTopology.FACE_F, row_off, col_off)
+		_assert(cdoc.get_cell(mapped_pusher.x, mapped_pusher.y, mapped_pusher.z)
+			== EditorDocument.CELL_PUSHER_BASE + CubeTopology.DIR_R, "%s resize pusher position" % mode)
+		_assert(cdoc.get_extension(mapped_pusher) == 2, "%s resize extension remap" % mode)
+
+	# 3D corner expansion keeps all faces aligned to the same world corner.
+	var world_doc: EditorDocument = EditorDocument.create_empty(4, "empty")
+	for f in EditorDocument.FACE_COUNT:
+		world_doc.set_cell_full(f, 1, 1, EditorDocument.CELL_CRATE, true)
+	_assert(world_doc.resize_toward_corner(5, CubeTopology.FACE_F, "top_right"),
+		"world corner expansion should change")
+	var expected_offsets: Dictionary = {
+		CubeTopology.FACE_U: Vector2i(0, 0),
+		CubeTopology.FACE_F: Vector2i(1, 0),
+		CubeTopology.FACE_R: Vector2i(1, 1),
+		CubeTopology.FACE_L: Vector2i(1, 0),
+		CubeTopology.FACE_B: Vector2i(1, 1),
+		CubeTopology.FACE_D: Vector2i(1, 0),
+	}
+	for f in EditorDocument.FACE_COUNT:
+		var off: Vector2i = expected_offsets[f]
+		_assert(
+			world_doc.get_cell(f, 1 + off.x, 1 + off.y) == EditorDocument.CELL_CRATE
+			and world_doc.get_dest(f, 1 + off.x, 1 + off.y),
+			"world corner expansion mapping mismatch on face %d" % f
+		)
+
+	# New border cells inherit a uniform wall face; all other faces default to empty floor.
+	var uniform_doc: EditorDocument = EditorDocument.create_empty(4, "wall", true)
+	uniform_doc.set_cell_full(CubeTopology.FACE_F, 2, 2, EditorDocument.CELL_CRATE, false)
+	_assert(uniform_doc.resize_with_mode(5, "top_left"), "uniform fill resize should change")
+	_assert(uniform_doc.get_cell(CubeTopology.FACE_F, 0, 0) == EditorDocument.CELL_EMPTY,
+		"mixed face new border should be empty even with default_face wall")
+	_assert(uniform_doc.get_cell(CubeTopology.FACE_U, 0, 0) == EditorDocument.CELL_EMPTY,
+		"uniform empty face new border should stay empty")
+	_assert(uniform_doc.get_cell(CubeTopology.FACE_L, 0, 0) == EditorDocument.CELL_WALL,
+		"uniform wall face new border should inherit wall")
+	_assert(uniform_doc.get_cell(CubeTopology.FACE_D, 4, 4) == EditorDocument.CELL_WALL,
+		"uniform wall face far border should inherit wall")
+
+	var crate_face_doc: EditorDocument = EditorDocument.create_empty(3, "empty")
+	for r in 3:
+		for c in 3:
+			crate_face_doc.set_cell_full(CubeTopology.FACE_F, r, c, EditorDocument.CELL_CRATE, true)
+	_assert(crate_face_doc.resize_with_mode(4, "bottom_right"), "uniform crate face resize should change")
+	_assert(crate_face_doc.get_cell(CubeTopology.FACE_F, 3, 0) == EditorDocument.CELL_EMPTY
+		and not crate_face_doc.get_dest(CubeTopology.FACE_F, 3, 0),
+		"uniform non-wall face new border should be empty floor")
+	_assert(crate_face_doc.get_cell(CubeTopology.FACE_U, 0, 0) == EditorDocument.CELL_EMPTY,
+		"uniform empty neighboring face should stay empty on expansion")
+
+	# Manual resizing is only allowed when every face is uniformly empty or wall.
+	var resize_lock_doc: EditorDocument = EditorDocument.create_empty(4, "wall", true)
+	_assert(resize_lock_doc.can_resize(), "empty/wall template should allow resizing")
+	resize_lock_doc.set_cell_full(CubeTopology.FACE_F, 1, 1, EditorDocument.CELL_WALL, false)
+	_assert(not resize_lock_doc.can_resize(), "face mixing empty and wall must lock resizing")
+	resize_lock_doc.set_cell_full(CubeTopology.FACE_F, 1, 1, EditorDocument.CELL_EMPTY, false)
+	_assert(resize_lock_doc.can_resize(), "restored empty/wall template should allow resizing")
+	resize_lock_doc.toggle_dest(CubeTopology.FACE_U, 0, 0)
+	_assert(not resize_lock_doc.can_resize(), "target marker must lock resizing")
+	resize_lock_doc.toggle_dest(CubeTopology.FACE_U, 0, 0)
+	resize_lock_doc.set_cell_full(CubeTopology.FACE_R, 2, 2, EditorDocument.CELL_CRATE, false)
+	_assert(not resize_lock_doc.can_resize(), "non-empty/wall entity must lock resizing")
+
 	# Clear mode wipes everything
 	var doc_clear: EditorDocument = EditorDocument.create_empty(4, "empty")
 	doc_clear.set_cell_full(CubeTopology.FACE_F, 1, 1, EditorDocument.CELL_CRATE, true)

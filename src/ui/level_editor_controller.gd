@@ -36,6 +36,8 @@ const TOOL_SHORTCUT_HINTS: Dictionary = {
 	Tool.PUSHER: "6",
 }
 const DIR_ARROWS: Array[String] = ["↑", "→", "↓", "←"]
+const EXPAND_CORNERS: Array[String] = ["top_left", "top_right", "bottom_left", "bottom_right"]
+const EXPAND_HANDLE_RADIUS: float = 10.0
 const LEVEL_COLORS: Dictionary = {
 	EditorDocument.LEVEL_ERROR: Color(0.95, 0.44, 0.42, 1.0),
 	EditorDocument.LEVEL_STRICT: Color(0.95, 0.72, 0.29, 1.0),
@@ -118,6 +120,9 @@ var _autoplay_moves: Array[Vector3i] = []
 var _autoplay_index: int = 0
 var _autoplay_active: bool = false
 var _autoplay_tick_pending: bool = false
+var _expand_handles_3d: Dictionary = {}
+var _hover_expand_corner_3d: String = ""
+var _expand_face_3d: int = -1
 
 var _tool_buttons: Dictionary = {}
 var _toolbox_items: Array[Control] = []
@@ -144,8 +149,8 @@ var _style_solve_idle: StyleBox = null
 @onready var _btn_open: Button = $EditChrome/TopBar/TopRow/FileGroup/FileButtons/BtnOpen
 @onready var _btn_save: Button = $EditChrome/TopBar/TopRow/FileGroup/FileButtons/BtnSave
 @onready var _btn_save_as: Button = $EditChrome/TopBar/TopRow/FileGroup/FileButtons/BtnSaveAs
-@onready var _btn_import: Button = $EditChrome/TopBar/TopRow/FileGroup/FileButtons/BtnImport
-@onready var _btn_export: Button = $EditChrome/TopBar/TopRow/FileGroup/FileButtons/BtnExport
+@onready var _btn_paste: Button = $EditChrome/TopBar/TopRow/FileGroup/FileButtons/BtnImport
+@onready var _btn_copy: Button = $EditChrome/TopBar/TopRow/FileGroup/FileButtons/BtnExport
 @onready var _btn_top_overflow: Button = $EditChrome/TopBar/TopRow/BtnOverflow
 @onready var _top_overflow_menu: PopupMenu = $TopOverflowMenu
 @onready var _btn_inspector_toggle: Button = $EditChrome/TopBar/TopRow/BtnInspectorToggle
@@ -274,8 +279,8 @@ func _sync_overflow_menu_labels() -> void:
 		tr("UI_EDITOR_NEW"),
 		tr("UI_EDITOR_OPEN"),
 		tr("UI_EDITOR_SAVE"),
-		tr("UI_EDITOR_IMPORT"),
-		tr("UI_EDITOR_EXPORT"),
+		tr("UI_EDITOR_COPY"),
+		tr("UI_EDITOR_PASTE"),
 		tr("UI_EDITOR_SAVE_AS"),
 	]
 	if _top_overflow_menu.item_count != labels.size():
@@ -294,11 +299,11 @@ func _connect_scene_signals() -> void:
 	_btn_open.pressed.connect(_on_open_pressed)
 	_btn_save.pressed.connect(_on_save_pressed)
 	_btn_save_as.pressed.connect(_on_save_as_pressed)
-	_btn_import.pressed.connect(func() -> void:
+	_btn_paste.pressed.connect(func() -> void:
 		_open_overlay_dialogs_hidden()
 		_import_from_clipboard()
 	)
-	_btn_export.pressed.connect(_on_export_text_pressed)
+	_btn_copy.pressed.connect(_on_export_text_pressed)
 	_btn_top_overflow.pressed.connect(_on_overflow_pressed)
 	_top_overflow_menu.id_pressed.connect(_on_overflow_menu_id)
 	_btn_inspector_toggle.pressed.connect(_on_inspector_toggle_pressed)
@@ -329,6 +334,7 @@ func _connect_scene_signals() -> void:
 	_net2d.cell_dragged.connect(_on_net_cell_dragged)
 	_net2d.cell_released.connect(_on_net_cell_released)
 	_net2d.face_selected.connect(_on_net_face_selected)
+	_net2d.expand_requested.connect(_on_net_expand_requested)
 
 	# Status bar
 	_status_light.mouse_entered.connect(_show_issues_popup)
@@ -341,8 +347,11 @@ func _connect_scene_signals() -> void:
 		var vb: Button = _status_bar.get_node_or_null("StatusRow/BtnView%s" % preset) as Button
 		if vb != null:
 			vb.pressed.connect(func() -> void:
+				_selected_face = CubeTopology.face_from_name(preset)
 				if _rig != null:
 					_rig.set_view_preset(preset, true)
+				_sync_selected_face_ui()
+				_refresh_expand_handles_3d()
 			)
 
 	# Playtest HUD & completion
@@ -450,6 +459,7 @@ func activate() -> void:
 		_refresh_all(true)
 		refresh_translations()
 		_maybe_restore_autosave()
+		_refresh_expand_handles_3d()
 
 
 func deactivate() -> void:
@@ -466,6 +476,10 @@ func deactivate() -> void:
 		_toast_panel.visible = false
 	if _overlay != null:
 		_overlay.set_editor_visible(false)
+	_expand_handles_3d.clear()
+	_expand_face_3d = -1
+	_hover_expand_corner_3d = ""
+	queue_redraw()
 	if _board_view != null:
 		_board_view.deadlock_warning_enabled = true
 	if _solver_panel != null:
@@ -565,8 +579,8 @@ func refresh_translations() -> void:
 	_btn_open.text = tr("UI_EDITOR_OPEN")
 	_btn_save.text = tr("UI_EDITOR_SAVE")
 	_btn_save_as.text = tr("UI_EDITOR_SAVE_AS")
-	_btn_import.text = tr("UI_EDITOR_IMPORT")
-	_btn_export.text = tr("UI_EDITOR_EXPORT")
+	_btn_copy.text = tr("UI_EDITOR_COPY")
+	_btn_paste.text = tr("UI_EDITOR_PASTE")
 	_btn_playtest.text = tr("UI_EDITOR_PLAYTEST_SHORT") if _is_portrait else tr("UI_EDITOR_PLAYTEST")
 	_btn_playtest.tooltip_text = tr("UI_EDITOR_PLAYTEST_TIP")
 	_btn_inspector_toggle.text = tr("UI_EDITOR_INSPECTOR")
@@ -788,8 +802,10 @@ func _on_overflow_menu_id(id: int) -> void:
 		2: _on_save_pressed()
 		3:
 			_open_overlay_dialogs_hidden()
+			_on_export_text_pressed()
+		4:
+			_open_overlay_dialogs_hidden()
 			_import_from_clipboard()
-		4: _on_export_text_pressed()
 		5: _on_save_as_pressed()
 
 
@@ -983,6 +999,30 @@ func _sync_all_ui_from_doc() -> void:
 	_spin_par.value = _doc.par
 	_spin_size.value = _doc.size
 	_syncing_ui = false
+	_refresh_size_controls()
+
+
+func _refresh_size_controls() -> void:
+	if _spin_size == null:
+		return
+	var allowed: bool = _doc != null and _doc.can_resize()
+	_spin_size.editable = true
+	_spin_size.modulate = Color.WHITE
+	_spin_size.mouse_filter = Control.MOUSE_FILTER_STOP if allowed else Control.MOUSE_FILTER_IGNORE
+	_spin_size.focus_mode = Control.FOCUS_ALL if allowed else Control.FOCUS_NONE
+	if not allowed:
+		_spin_size.release_focus()
+	var value_color := Color(0.91, 0.93, 0.96, 1.0) if allowed else Color(0.78, 0.82, 0.88, 1.0)
+	_spin_size.add_theme_color_override("font_uneditable_color", value_color)
+	var line_edit: LineEdit = _spin_size.get_line_edit()
+	if line_edit != null:
+		line_edit.editable = true
+		line_edit.mouse_filter = Control.MOUSE_FILTER_STOP if allowed else Control.MOUSE_FILTER_IGNORE
+		line_edit.focus_mode = Control.FOCUS_ALL if allowed else Control.FOCUS_NONE
+		if not allowed:
+			line_edit.release_focus()
+		line_edit.add_theme_color_override("font_color", value_color)
+		line_edit.add_theme_color_override("font_uneditable_color", value_color)
 
 
 func _apply_meta_change(key: String, value: Variant, merge_key: String) -> void:
@@ -998,6 +1038,8 @@ func _apply_meta_change(key: String, value: Variant, merge_key: String) -> void:
 func _after_edit(rebind_board: bool) -> void:
 	if _solver_running:
 		_stop_solver(true)
+	if _rig != null and _doc != null and _rig.board_size != _doc.size:
+		_rig.set_board_size(_doc.size, true)
 	_solver_result = {}
 	_update_solver_buttons()
 	if rebind_board:
@@ -1007,6 +1049,8 @@ func _after_edit(rebind_board: bool) -> void:
 		_apply_extension_preview()
 	_refresh_validation()
 	_update_title_label()
+	_refresh_size_controls()
+	_refresh_expand_handles_3d()
 	if _autosave_timer != null:
 		_autosave_timer.start()
 
@@ -1021,6 +1065,8 @@ func _refresh_all(rebind_board: bool) -> void:
 	_update_title_label()
 	if _overlay != null:
 		_overlay.set_editor_visible(_active and not _playtesting)
+	_refresh_size_controls()
+	_refresh_expand_handles_3d()
 
 
 func _refresh_preview_and_view() -> void:
@@ -1045,6 +1091,11 @@ func _refresh_net2d() -> void:
 	_net2d.bind_document(_doc)
 	_net2d.set_selected_cell(_selected_cell)
 	_net2d.set_selected_face(_selected_face)
+
+
+func _sync_selected_face_ui() -> void:
+	if _net2d != null:
+		_net2d.set_selected_face(_selected_face)
 
 
 func _refresh_validation() -> void:
@@ -1273,6 +1324,7 @@ func _select_cell(cell: Vector3i) -> void:
 		_net2d.set_selected_cell(cell)
 		_net2d.set_selected_face(_selected_face)
 	_apply_extension_preview()
+	_refresh_expand_handles_3d()
 
 
 func _apply_selection_to_overlay() -> void:
@@ -1365,7 +1417,7 @@ func _apply_rig_mode_for_tool() -> void:
 	_rig.context_click_enabled = _tool != Tool.VIEW
 	if _tool == Tool.VIEW:
 		_rig.lmb_orbit_enabled = true
-		_rig.lmb_click_enabled = false
+		_rig.lmb_click_enabled = true
 		_rig.touch_orbit_enabled = true
 	else:
 		_rig.lmb_orbit_enabled = false
@@ -1392,6 +1444,8 @@ func _input(event: InputEvent) -> void:
 	if _playtesting:
 		_input_playtest(event)
 		return
+	if not _view_2d:
+		_update_expand_hover_3d(event)
 	_input_editing(event)
 
 
@@ -1471,6 +1525,11 @@ func _input_editing(event: InputEvent) -> void:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
+				var corner: String = _expand_handle_at_3d(mb.position)
+				if not corner.is_empty():
+					_expand_toward(corner, _expand_face_3d)
+					get_viewport().set_input_as_handled()
+					return
 				if _tool == Tool.VIEW or _mouse_over_ui():
 					return
 				var cell: Vector3i = _rig.raycast_cell_screen(mb.position, true)
@@ -1545,7 +1604,12 @@ func _on_rig_cell_clicked(face: int, row: int, col: int) -> void:
 		else:
 			_clear_playtest_crate_selection()
 		return
-	if _view_2d or face < 0 or _tool == Tool.VIEW:
+	if _view_2d or face < 0:
+		return
+	if _tool == Tool.VIEW:
+		_selected_face = face
+		_sync_selected_face_ui()
+		_refresh_expand_handles_3d()
 		return
 	_begin_stroke()
 	_apply_tool_at(cell, _stroke_merge_key, false, true)
@@ -1648,9 +1712,10 @@ func _apply_erase_at(cell: Vector3i, merge_key: String, also_clear_dest: bool = 
 
 func _on_net_face_selected(face: int) -> void:
 	_selected_face = face
-	_net2d.set_selected_face(face)
+	_sync_selected_face_ui()
 	if _rig != null and _tool == Tool.VIEW:
 		_rig.set_view_preset(CubeTopology.FACE_NAMES[face], true)
+	_refresh_expand_handles_3d()
 
 
 func _on_net_cell_drag_started(face: int, row: int, col: int) -> void:
@@ -1701,12 +1766,25 @@ func _set_view_mode(two_d: bool) -> void:
 	if two_d:
 		_refresh_net2d()
 	_refresh_ghost()
+	_refresh_expand_handles_3d()
 
 
 # --- File actions ---
 
 func _on_new_pressed() -> void:
 	_open_overlay_dialogs_hidden()
+	if _is_dirty():
+		_ask_confirm(
+			"new_level",
+			tr("UI_EDITOR_DISCARD_TITLE"),
+			tr("UI_EDITOR_DISCARD_TEXT"),
+			tr("UI_EDITOR_NEW")
+		)
+		return
+	_create_new_level()
+
+
+func _create_new_level() -> void:
 	_load_new_document(EditorDocument.create_empty(4, "wall", true), true)
 
 
@@ -1740,14 +1818,11 @@ func _show_open_file_dialog() -> void:
 				_sfx.play_level_load()
 		)
 	_file_open_dialog.title = tr("UI_EDITOR_FILE_OPEN_TITLE")
-	var base_abs: String = ProjectSettings.globalize_path(_store.base_dir)
-	if DirAccess.dir_exists_absolute(base_abs):
-		_file_open_dialog.current_dir = base_abs
 	_file_open_dialog.popup_centered()
 
 
 func _on_save_pressed() -> void:
-	_save_current()
+	_on_save_as_pressed()
 
 
 func _on_save_as_pressed() -> void:
@@ -1767,13 +1842,13 @@ func _show_save_as_dialog() -> void:
 			_save_current(path)
 		)
 	_file_save_dialog.title = tr("UI_EDITOR_FILE_SAVE_TITLE")
-	var base_abs: String = ProjectSettings.globalize_path(_store.base_dir)
-	if DirAccess.dir_exists_absolute(base_abs):
-		_file_save_dialog.current_dir = base_abs
 	var default_name: String = "custom_pack" if _is_pack else _doc.id.strip_edges()
 	if default_name.is_empty():
 		default_name = "custom-level"
-	_file_save_dialog.current_file = default_name + ".cwl"
+	var current_file_name: String = default_name + ".cwl"
+	if not _current_path.is_empty():
+		current_file_name = _current_path.get_file()
+	_file_save_dialog.current_file = current_file_name
 	_file_save_dialog.popup_centered()
 
 
@@ -1948,6 +2023,7 @@ func _on_confirm_confirmed() -> void:
 	_pending_confirm_action = ""
 	match action_key:
 		"export_text": _export_to_clipboard()
+		"new_level": _create_new_level()
 
 
 func _open_overlay_dialogs_hidden() -> void:
@@ -1969,21 +2045,10 @@ func _request_resize(new_size: int) -> void:
 	new_size = clampi(new_size, 1, EditorDocument.MAX_SIZE)
 	if new_size == _doc.size:
 		return
-	_reset_size_spin()
-	_show_resize_modal(new_size)
-
-
-func _show_resize_modal(new_size: int) -> void:
-	_open_modal(
-		tr("UI_EDITOR_RESIZE_TITLE") % [new_size, new_size],
-		tr("UI_EDITOR_RESIZE_TEXT"),
-		[
-			[tr("UI_EDITOR_RESIZE_CENTER"), func() -> void: _apply_resize(new_size, "center")],
-			[tr("UI_EDITOR_RESIZE_TOPLEFT"), func() -> void: _apply_resize(new_size, "topleft")],
-			[tr("UI_EDITOR_RESIZE_CLEAR"), func() -> void: _apply_resize(new_size, "clear")],
-			[tr("UI_EDITOR_CANCEL"), func() -> void: _reset_size_spin()],
-		]
-	)
+	if not _doc.can_resize():
+		_reset_size_spin()
+		return
+	_apply_resize(new_size, "center")
 
 
 func _reset_size_spin() -> void:
@@ -1993,20 +2058,39 @@ func _reset_size_spin() -> void:
 		_syncing_ui = false
 
 
-func _apply_resize(new_size: int, mode: String) -> void:
-	if _doc == null:
+func _on_net_expand_requested(face: int, corner: String) -> void:
+	_selected_face = face
+	_sync_selected_face_ui()
+	_expand_toward(corner, face)
+
+
+func _expand_toward(corner: String, face: int = -1) -> void:
+	if _doc == null or _doc.size >= EditorDocument.MAX_SIZE:
 		return
+	var target_face: int = face if face >= 0 else _selected_face
+	if _apply_resize(_doc.size + 1, corner, target_face) and _sfx != null:
+		_sfx.play_ui_click()
+
+
+func _apply_resize(new_size: int, mode: String, corner_face: int = -1) -> bool:
+	if _doc == null:
+		return false
+	new_size = clampi(new_size, 1, EditorDocument.MAX_SIZE)
 	var changed: bool = _history.execute(_doc, func() -> void:
-		_doc.resize_with_mode(new_size, mode)
+		if corner_face >= 0:
+			_doc.resize_toward_corner(new_size, corner_face, mode)
+		else:
+			_doc.resize_with_mode(new_size, mode)
 	, "")
 	if changed:
 		_selected_cell = Vector3i(-1, -1, -1)
 		if _rig != null:
-			_rig.set_board_size(_doc.size)
+			_rig.set_board_size(_doc.size, true)
 		_sync_all_ui_from_doc()
 		_after_edit(true)
 	else:
 		_reset_size_spin()
+	return changed
 
 
 # --- Autosave & unknown fields ---
@@ -2184,7 +2268,110 @@ func _stop_solver(finish_panel: bool) -> void:
 	_update_solver_buttons()
 
 
+func _refresh_expand_handles_3d() -> void:
+	var next: Dictionary = {}
+	var active_face: int = -1
+	if (
+		_active and not _playtesting and not _view_2d and _doc != null
+		and _doc.size < EditorDocument.MAX_SIZE and _rig != null
+	):
+		var cam_pos: Vector3 = _rig.get_camera_world_position()
+		var cam_dir: Vector3 = cam_pos.normalized() if cam_pos.length_squared() > 0.0001 else Vector3.FORWARD
+		var best_dot: float = 0.14
+		for f in CubeTopology.FACE_COUNT:
+			var ndot: float = CubeTransform.FACE_NORMALS[f].dot(cam_dir)
+			if ndot > best_dot + 0.001:
+				best_dot = ndot
+				active_face = f
+			elif ndot > 0.14 and absf(ndot - best_dot) <= 0.001 and f == _selected_face:
+				active_face = f
+		if active_face >= 0:
+			var half: float = float(_doc.size) * 0.5
+			for corner in EXPAND_CORNERS:
+				var sx: float = -1.0 if corner.ends_with("left") else 1.0
+				var sy: float = -1.0 if corner.begins_with("top") else 1.0
+				var local: Vector3 = (
+					CubeTransform.FACE_NORMALS[active_face] * (half + 0.26)
+					+ CubeTransform.FACE_COL_DIRS[active_face] * (sx * (half + 0.08))
+					+ CubeTransform.FACE_ROW_DIRS[active_face] * (sy * (half + 0.08))
+				)
+				var world: Vector3 = _board_view.to_global(local) if _board_view != null else local
+				var screen: Vector2 = _rig.unproject_world_position(world)
+				if screen.x > -90000.0:
+					next[corner] = screen
+	var next_face: int = active_face if not next.is_empty() else -1
+	var face_changed: bool = next_face != _expand_face_3d
+	_expand_face_3d = next_face
+	var same: bool = next.size() == _expand_handles_3d.size()
+	if same:
+		for corner in next.keys():
+			if not _expand_handles_3d.has(corner) or (next[corner] as Vector2).distance_to(_expand_handles_3d[corner]) > 0.1:
+				same = false
+				break
+	if same and not face_changed:
+		return
+	_expand_handles_3d = next
+	if not _hover_expand_corner_3d.is_empty() and not _expand_handles_3d.has(_hover_expand_corner_3d):
+		_hover_expand_corner_3d = ""
+	queue_redraw()
+
+
+func _point_over_chrome_ui(pos: Vector2) -> bool:
+	for panel in [_top_bar, _toolbox_panel, _inspector_panel, _status_bar]:
+		if panel != null and panel.visible and panel.get_global_rect().has_point(pos):
+			return true
+	return false
+
+
+func _expand_handle_at_3d(pos: Vector2) -> String:
+	if _expand_handles_3d.is_empty() or _point_over_chrome_ui(pos):
+		return ""
+	for corner in EXPAND_CORNERS:
+		if _expand_handles_3d.has(corner):
+			if pos.distance_to(_expand_handles_3d[corner]) <= EXPAND_HANDLE_RADIUS + 4.0:
+				return corner
+	return ""
+
+
+func _update_expand_hover_3d(event: InputEvent) -> void:
+	if not (event is InputEventMouseMotion):
+		return
+	var pos: Vector2 = (event as InputEventMouseMotion).position
+	var corner: String = _expand_handle_at_3d(pos)
+	if corner != _hover_expand_corner_3d:
+		_hover_expand_corner_3d = corner
+		queue_redraw()
+
+
+func _draw() -> void:
+	if _expand_handles_3d.is_empty():
+		return
+	for corner in EXPAND_CORNERS:
+		if not _expand_handles_3d.has(corner):
+			continue
+		var center: Vector2 = _expand_handles_3d[corner]
+		var hot: bool = corner == _hover_expand_corner_3d
+		var radius: float = EXPAND_HANDLE_RADIUS
+		draw_circle(center, radius, Color(0.10, 0.11, 0.14, 0.92) if not hot else Color(0.26, 0.21, 0.11, 0.96))
+		draw_arc(
+			center,
+			radius,
+			0.0,
+			TAU,
+			28,
+			Color(0.98, 0.86, 0.52, 1.0) if hot else Color(0.91, 0.72, 0.29, 0.9),
+			1.4,
+			true
+		)
+		var arm: float = radius * 0.44
+		var plus_color: Color = Color(1.0, 0.93, 0.74, 1.0) if hot else Color(0.91, 0.72, 0.29, 0.92)
+		draw_line(center - Vector2(arm, 0.0), center + Vector2(arm, 0.0), plus_color, 1.7, true)
+		draw_line(center - Vector2(0.0, arm), center + Vector2(0.0, arm), plus_color, 1.7, true)
+
+
 func _process(_delta: float) -> void:
+	if _active:
+		_refresh_expand_handles_3d()
 	if not _active or not _solver_running:
 		return
 	var poll: Dictionary = _bridge.poll_solve()
@@ -2310,6 +2497,10 @@ func _enter_playtest() -> void:
 	_edit_camera_state = _rig.snapshot_camera_state() if _rig != null else {}
 	if _overlay != null:
 		_overlay.set_editor_visible(false)
+	_expand_handles_3d.clear()
+	_expand_face_3d = -1
+	_hover_expand_corner_3d = ""
+	queue_redraw()
 	_edit_chrome.visible = false
 	_view2d_panel.visible = false
 	if _issues_popup != null:

@@ -80,6 +80,19 @@ func _test_net_view_geometry() -> void:
 				_assert(hit == Vector3i(face, r, c),
 					"net geometry mismatch for %s expected %s got %s" % [str(Vector3i(face, r, c)), str(Vector3i(face, r, c)), str(hit)])
 	_assert(net.cell_at_position(Vector2(1, 1)) == Vector3i(-1, -1, -1), "net click outside should return invalid")
+	var blank_doc: EditorDocument = EditorDocument.create_empty(4, "wall", true)
+	net.bind_document(blank_doc)
+	net.set_selected_face(CubeTopology.FACE_F)
+	var handles: Dictionary = net.get_expand_handles()
+	_assert(handles.size() == 4, "net should expose four expand handles on active face")
+	for corner in EditorNetView2D.EXPAND_CORNERS:
+		var rect: Rect2 = handles.get(corner, Rect2())
+		var center: Vector2 = rect.get_center()
+		_assert(net.expand_handle_at(center) == corner, "net expand handle hit mismatch for %s" % corner)
+		_assert(net.cell_at_position(center) == Vector3i(-1, -1, -1),
+			"net expand handle should sit outside face cells (%s)" % corner)
+	net.bind_document(doc)
+	_assert(net.get_expand_handles().size() == 4, "net expand handles should remain available on edited levels")
 	get_root().remove_child(net)
 	net.free()
 
@@ -116,8 +129,46 @@ func _test_editor_flow() -> void:
 	_assert(editor._spin_size != null and editor._spin_par != null and editor._btn_solve_short != null and editor._issues_list != null,
 		"slim inspector should expose size, par, solve button, and issues list")
 	_assert(editor._doc != null and editor._doc.size == 4, "new doc should default to 4x4")
+	_assert(editor._doc.can_resize(), "blank template should allow resizing")
+	_assert(editor._spin_size.mouse_filter == Control.MOUSE_FILTER_STOP, "size spinbox should be interactive on blank template")
+	_assert(editor._expand_handles_3d.size() == 4, "3D view should expose four expand handles on active face")
+	editor._rig.set_view_preset("B", false)
+	await process_frame
+	_assert(editor._expand_face_3d == CubeTopology.FACE_B and editor._expand_handles_3d.size() == 4,
+		"3D expand handles should follow camera-facing face without clicking the face")
+	editor._rig.set_view_preset("Iso", false)
+	await process_frame
+	_assert(editor._expand_face_3d == CubeTopology.FACE_F,
+		"iso view should restore handles to the selected visible face")
 	_assert(editor._doc.get_cell(CubeTopology.FACE_U, 1, 1) == EditorDocument.CELL_EMPTY, "3-face template U empty")
 	_assert(editor._doc.get_cell(CubeTopology.FACE_D, 1, 1) == EditorDocument.CELL_WALL, "3-face template D wall")
+
+	# Resize strategy on blank template
+	editor._apply_resize(5, "topleft")
+	_assert(editor._doc.size == 5 and editor._doc.cells.size() == 150, "resize to 5x5 top-left")
+	editor._apply_resize(4, "topleft")
+	_assert(editor._doc.size == 4, "resize back to 4x4")
+	var expand_cam_before: Dictionary = editor._rig.snapshot_camera_state()
+	var undo_before_expand: int = editor._history.undo_count()
+	editor._expand_toward("top_left")
+	_assert(editor._doc.size == 5 and editor._history.undo_count() == undo_before_expand + 1,
+		"+ handle should expand board by one layer and record undo")
+	var expand_cam_after: Dictionary = editor._rig.snapshot_camera_state()
+	_assert(
+		is_equal_approx(float(expand_cam_before["target_yaw"]), float(expand_cam_after["target_yaw"]))
+		and is_equal_approx(float(expand_cam_before["target_pitch"]), float(expand_cam_after["target_pitch"]))
+		and is_equal_approx(float(expand_cam_before["distance"]), float(expand_cam_after["distance"])),
+		"+ handle expansion should preserve the camera view"
+	)
+	_assert(editor._rig.max_distance >= float(editor._doc.size) * OrbitCameraRig.ZOOM_OUT_DISTANCE_PER_CELL,
+		"camera max zoom-out distance should follow board size")
+	editor._do_undo()
+	_assert(editor._doc.size == 4, "undo should revert + handle expansion")
+	editor._request_resize(5)
+	_assert(editor._doc.size == 5 and not editor._modal_overlay.visible,
+		"size spinbox should resize directly without resize modal")
+	editor._do_undo()
+	_assert(editor._doc.size == 4, "undo should revert spinbox resize")
 
 	# Place/erase/undo/redo via tools
 	editor._set_tool(LevelEditorController.Tool.WALL)
@@ -125,8 +176,22 @@ func _test_editor_flow() -> void:
 	editor._apply_tool_at(cell, "stroke:t1", false, true)
 	_assert(editor._doc.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_WALL, "wall tool should place wall")
 	_assert(editor._preview_board.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_WALL, "preview board should update")
+	_assert(not editor._doc.can_resize() and editor._spin_size.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+		"edited level should lock manual resizing and size spinbox")
+	_assert(editor._expand_handles_3d.size() == 4, "edited level should keep 3D expand handles visible")
+	editor._request_resize(5)
+	_assert(editor._doc.size == 4, "locked size spinbox request must not resize")
+	var undo_before_expand_locked: int = editor._history.undo_count()
+	editor._expand_toward("top_left")
+	_assert(editor._doc.size == 5 and editor._history.undo_count() == undo_before_expand_locked + 1,
+		"expand handle should still work on edited levels")
+	editor._do_undo()
+	_assert(editor._doc.size == 4 and editor._doc.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_WALL,
+		"undo should revert edited-level expansion")
 	editor._do_undo()
 	_assert(editor._doc.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_EMPTY, "undo should revert wall")
+	_assert(editor._doc.can_resize() and editor._spin_size.mouse_filter == Control.MOUSE_FILTER_STOP,
+		"undo back to blank template should unlock resizing")
 	editor._do_redo()
 	_assert(editor._doc.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_WALL, "redo should restore wall")
 
@@ -178,6 +243,7 @@ func _test_editor_flow() -> void:
 	# 2D face operations + view toggle
 	editor._set_view_mode(true)
 	_assert(editor._view2d_panel.visible, "2D panel should be visible")
+	_assert(editor._expand_handles_3d.is_empty(), "3D expand handles should hide in 2D view")
 	editor._selected_face = CubeTopology.FACE_L
 	editor._face_op("fill_wall")
 	_assert(editor._doc.get_cell(CubeTopology.FACE_L, 1, 1) == EditorDocument.CELL_WALL, "fill wall face op")
@@ -185,12 +251,6 @@ func _test_editor_flow() -> void:
 	_assert(editor._doc.get_cell(CubeTopology.FACE_L, 1, 1) == EditorDocument.CELL_EMPTY, "clear face op")
 	editor._set_view_mode(false)
 	_assert(not editor._view2d_panel.visible, "2D panel should hide in 3D mode")
-
-	# Resize strategy
-	editor._apply_resize(5, "topleft")
-	_assert(editor._doc.size == 5 and editor._doc.cells.size() == 150, "resize to 5x5 top-left")
-	editor._apply_resize(4, "topleft")
-	_assert(editor._doc.size == 4, "resize back to 4x4")
 
 	# Validation: mismatch strict error appears in list
 	editor._doc.set_cell_full(CubeTopology.FACE_F, 0, 1, EditorDocument.CELL_CRATE, false)
@@ -365,9 +425,23 @@ func _test_editor_flow() -> void:
 	TranslationServer.set_locale("zh_CN")
 	main.call("_refresh_localized_ui")
 	_assert(editor._lbl_size.text == "尺寸" and editor._lbl_par.text == "目标步数", "zh_CN inspector labels should update")
+	_assert(editor._btn_copy.text == "复制" and editor._btn_paste.text == "粘贴", "zh_CN copy/paste labels should update")
 	TranslationServer.set_locale("en")
 	main.call("_refresh_localized_ui")
 	_assert(editor._lbl_size.text == "Size" and editor._lbl_par.text == "Par", "en inspector labels should update")
+	_assert(editor._btn_copy.text == "Copy" and editor._btn_paste.text == "Paste", "en copy/paste labels should update")
+
+	# New confirms before discarding a dirty draft
+	editor._apply_meta_change("title", "Dirty Draft", "meta:test:dirty")
+	editor._on_new_pressed()
+	_assert(editor._modal_overlay.visible and editor._pending_confirm_action == "new_level",
+		"new on a dirty draft should ask before discarding")
+	_assert(editor._doc.title == "Dirty Draft", "draft must remain until discard is confirmed")
+	var modal_buttons: Array[Node] = editor._modal_buttons.get_children()
+	(modal_buttons[modal_buttons.size() - 1] as Button).pressed.emit()
+	await process_frame
+	_assert(not editor._modal_overlay.visible and editor._doc.title == "" and not editor._is_dirty(),
+		"confirming discard should create a clean blank draft")
 
 	# Exit editor returns to main menu and restores gameplay board
 	editor._current_path = ""
