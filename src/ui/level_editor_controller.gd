@@ -4,7 +4,7 @@ extends Control
 ##
 ## Binds declarative UI nodes authored in `res://scenes/ui/level_editor.tscn`
 ## to EditorDocument / EditorHistory / CustomLevelStore, the shared 3D world
-## (OrbitCameraRig + BoardView3D + BoardEditorOverlay3D), EditorNetView2D,
+## (OrbitCameraRig + BoardView3D + BoardEditorOverlay3D),
 ## the Rust solver bridge, and an isolated playtest BoardState.
 
 signal close_requested
@@ -98,7 +98,6 @@ var _stroke_id: int = 0
 var _stroke_merge_key: String = ""
 var _syncing_ui: bool = false
 var _active: bool = false
-var _view_2d: bool = false
 var _validation_issues: Array[Dictionary] = []
 var _show_labels: bool = true
 var _playtesting: bool = false
@@ -134,7 +133,6 @@ var _file_upload_ready: bool = false
 
 var _style_tool_active: StyleBoxFlat = null
 var _style_seg_active: StyleBoxFlat = null
-var _style_seg_inactive: StyleBoxFlat = null
 var _style_ghost_box: StyleBoxFlat = null
 var _style_solve_idle: StyleBox = null
 
@@ -154,8 +152,6 @@ var _style_solve_idle: StyleBox = null
 @onready var _btn_top_overflow: Button = $EditChrome/TopBar/TopRow/BtnOverflow
 @onready var _top_overflow_menu: PopupMenu = $TopOverflowMenu
 @onready var _btn_inspector_toggle: Button = $EditChrome/TopBar/TopRow/BtnInspectorToggle
-@onready var _btn_view3d: Button = $EditChrome/TopBar/TopRow/ViewSwitchGroup/ViewSwitchRow/BtnView3D
-@onready var _btn_view2d: Button = $EditChrome/TopBar/TopRow/ViewSwitchGroup/ViewSwitchRow/BtnView2D
 @onready var _btn_playtest: Button = $EditChrome/TopBar/TopRow/BtnPlaytest
 
 @onready var _toolbox_panel: PanelContainer = $EditChrome/Toolbox
@@ -173,11 +169,6 @@ var _style_solve_idle: StyleBox = null
 @onready var _issues_list: VBoxContainer = $EditChrome/IssuesPopup/IssuesList
 @onready var _toast_panel: PanelContainer = $EditChrome/ToastPanel
 @onready var _toast_label: Label = $EditChrome/ToastPanel/ToastLabel
-
-@onready var _view2d_panel: PanelContainer = $EditChrome/View2DPanel
-@onready var _btn_face_fill_wall: Button = $EditChrome/View2DPanel/View2DVBox/FaceToolbar/BtnFaceFillWall
-@onready var _btn_face_clear: Button = $EditChrome/View2DPanel/View2DVBox/FaceToolbar/BtnFaceClear
-@onready var _net2d: EditorNetView2D = $EditChrome/View2DPanel/View2DVBox/NetView2D
 
 @onready var _status_bar: PanelContainer = $EditChrome/StatusBar
 @onready var _coord_label: Label = $EditChrome/StatusBar/StatusRow/CoordLabel
@@ -235,15 +226,6 @@ func _init_dynamic_styles() -> void:
 	_style_seg_active.content_margin_right = 6.0
 	_style_seg_active.content_margin_top = 2.0
 	_style_seg_active.content_margin_bottom = 2.0
-
-	_style_seg_inactive = StyleBoxFlat.new()
-	_style_seg_inactive.bg_color = Color(0, 0, 0, 0)
-	_style_seg_inactive.set_border_width_all(0)
-	_style_seg_inactive.set_corner_radius_all(2)
-	_style_seg_inactive.content_margin_left = 6.0
-	_style_seg_inactive.content_margin_right = 6.0
-	_style_seg_inactive.content_margin_top = 2.0
-	_style_seg_inactive.content_margin_bottom = 2.0
 
 	_style_ghost_box = StyleBoxFlat.new()
 	_style_ghost_box.bg_color = Color(0, 0, 0, 0)
@@ -307,8 +289,6 @@ func _connect_scene_signals() -> void:
 	_btn_top_overflow.pressed.connect(_on_overflow_pressed)
 	_top_overflow_menu.id_pressed.connect(_on_overflow_menu_id)
 	_btn_inspector_toggle.pressed.connect(_on_inspector_toggle_pressed)
-	_btn_view3d.pressed.connect(_set_view_mode.bind(false))
-	_btn_view2d.pressed.connect(_set_view_mode.bind(true))
 	_btn_playtest.pressed.connect(_on_playtest_pressed)
 
 	# Toolbox
@@ -327,15 +307,6 @@ func _connect_scene_signals() -> void:
 	)
 	_btn_solve_short.pressed.connect(_on_solver_start_pressed)
 
-	# 2D view
-	_btn_face_fill_wall.pressed.connect(_face_op.bind("fill_wall"))
-	_btn_face_clear.pressed.connect(_face_op.bind("clear"))
-	_net2d.cell_drag_started.connect(_on_net_cell_drag_started)
-	_net2d.cell_dragged.connect(_on_net_cell_dragged)
-	_net2d.cell_released.connect(_on_net_cell_released)
-	_net2d.face_selected.connect(_on_net_face_selected)
-	_net2d.expand_requested.connect(_on_net_expand_requested)
-
 	# Status bar
 	_status_light.mouse_entered.connect(_show_issues_popup)
 	_status_light.mouse_exited.connect(_schedule_hide_issues_popup)
@@ -350,7 +321,6 @@ func _connect_scene_signals() -> void:
 				_selected_face = CubeTopology.face_from_name(preset)
 				if _rig != null:
 					_rig.set_view_preset(preset, true)
-				_sync_selected_face_ui()
 				_refresh_expand_handles_3d()
 			)
 
@@ -594,17 +564,9 @@ func refresh_translations() -> void:
 	_btn_solve_short.tooltip_text = tr("UI_EDITOR_STOP") if _solver_running else tr("UI_EDITOR_SOLVE")
 
 	_update_hover_coord_label()
-	if _btn_face_fill_wall != null:
-		_btn_face_fill_wall.text = tr("UI_EDITOR_FACE_FILL_WALL_SHORT")
-		_btn_face_fill_wall.tooltip_text = tr("UI_EDITOR_FACE_FILL_WALL")
-		_btn_face_clear.text = tr("UI_EDITOR_FACE_CLEAR_SHORT")
-		_btn_face_clear.tooltip_text = tr("UI_EDITOR_FACE_CLEAR")
-	_refresh_view_buttons()
 	_refresh_tool_buttons()
 	_refresh_layer_buttons()
 	refresh_playtest_translations()
-	if _net2d != null:
-		_net2d.queue_redraw()
 	if _doc != null:
 		_update_title_label()
 		_rebuild_issue_list()
@@ -641,8 +603,6 @@ func _apply_responsive_layout() -> void:
 		_btn_inspector_toggle.visible = true
 		_btn_playtest.custom_minimum_size = Vector2(62, 28)
 		_btn_playtest.text = tr("UI_EDITOR_PLAYTEST_SHORT")
-		_btn_view3d.custom_minimum_size = Vector2(36, 26)
-		_btn_view2d.custom_minimum_size = Vector2(36, 26)
 		_toolbox_panel.anchor_top = 1.0
 		_toolbox_panel.anchor_bottom = 1.0
 		_toolbox_panel.anchor_right = 1.0
@@ -667,10 +627,6 @@ func _apply_responsive_layout() -> void:
 		_inspector_panel.grow_vertical = Control.GROW_DIRECTION_END
 		_inspector_panel.visible = _inspector_open_portrait
 		_fit_issues_popup()
-		_view2d_panel.offset_left = 4.0
-		_view2d_panel.offset_right = -4.0
-		_view2d_panel.offset_top = 44.0
-		_view2d_panel.offset_bottom = -90.0
 	else:
 		_top_bar.offset_bottom = 44.0
 		_file_group.visible = true
@@ -678,8 +634,6 @@ func _apply_responsive_layout() -> void:
 		_btn_inspector_toggle.visible = false
 		_btn_playtest.custom_minimum_size = Vector2(82, 30)
 		_btn_playtest.text = tr("UI_EDITOR_PLAYTEST")
-		_btn_view3d.custom_minimum_size = Vector2(38, 28)
-		_btn_view2d.custom_minimum_size = Vector2(38, 28)
 		_toolbox_panel.anchor_top = 0.0
 		_toolbox_panel.anchor_bottom = 1.0
 		_toolbox_panel.anchor_right = 0.0
@@ -703,10 +657,6 @@ func _apply_responsive_layout() -> void:
 		_inspector_panel.grow_vertical = Control.GROW_DIRECTION_END
 		_inspector_panel.visible = true
 		_fit_issues_popup()
-		_view2d_panel.offset_left = 68.0
-		_view2d_panel.offset_right = -232.0
-		_view2d_panel.offset_top = 52.0
-		_view2d_panel.offset_bottom = -40.0
 	_refresh_tool_buttons()
 	_update_solver_panel_margins()
 	_layout_playtest_hud()
@@ -1045,7 +995,6 @@ func _after_edit(rebind_board: bool) -> void:
 	if rebind_board:
 		_refresh_preview_and_view()
 	else:
-		_refresh_net2d()
 		_apply_extension_preview()
 	_refresh_validation()
 	_update_title_label()
@@ -1061,7 +1010,6 @@ func _refresh_all(rebind_board: bool) -> void:
 	if rebind_board:
 		_refresh_preview_and_view()
 	_refresh_validation()
-	_refresh_net2d()
 	_update_title_label()
 	if _overlay != null:
 		_overlay.set_editor_visible(_active and not _playtesting)
@@ -1083,19 +1031,6 @@ func _refresh_preview_and_view() -> void:
 		_apply_selection_to_overlay()
 		_apply_extension_preview()
 	_refresh_ghost()
-
-
-func _refresh_net2d() -> void:
-	if _net2d == null:
-		return
-	_net2d.bind_document(_doc)
-	_net2d.set_selected_cell(_selected_cell)
-	_net2d.set_selected_face(_selected_face)
-
-
-func _sync_selected_face_ui() -> void:
-	if _net2d != null:
-		_net2d.set_selected_face(_selected_face)
 
 
 func _refresh_validation() -> void:
@@ -1302,15 +1237,6 @@ func _refresh_layer_buttons() -> void:
 	)
 
 
-func _refresh_view_buttons() -> void:
-	_btn_view3d.add_theme_stylebox_override("normal", _style_seg_inactive if _view_2d else _style_seg_active)
-	_btn_view2d.add_theme_stylebox_override("normal", _style_seg_active if _view_2d else _style_seg_inactive)
-	_btn_view3d.add_theme_color_override("font_color", COL_MUTED if _view_2d else COL_GOLD)
-	_btn_view3d.add_theme_color_override("icon_normal_color", COL_MUTED if _view_2d else COL_GOLD)
-	_btn_view2d.add_theme_color_override("font_color", COL_GOLD if _view_2d else COL_MUTED)
-	_btn_view2d.add_theme_color_override("icon_normal_color", COL_GOLD if _view_2d else COL_MUTED)
-
-
 # --- Selection / inspector ---
 
 func _select_cell(cell: Vector3i) -> void:
@@ -1320,9 +1246,6 @@ func _select_cell(cell: Vector3i) -> void:
 	if cell.x >= 0:
 		_selected_face = cell.x
 	_apply_selection_to_overlay()
-	if _net2d != null:
-		_net2d.set_selected_cell(cell)
-		_net2d.set_selected_face(_selected_face)
 	_apply_extension_preview()
 	_refresh_expand_handles_3d()
 
@@ -1380,8 +1303,6 @@ func _set_tool(tool_id: int) -> void:
 		_selected_cell = Vector3i(-1, -1, -1)
 		_apply_selection_to_overlay()
 		_apply_extension_preview()
-		if _net2d != null:
-			_net2d.set_selected_cell(_selected_cell)
 	_refresh_tool_buttons()
 	_apply_rig_mode_for_tool()
 	_refresh_ghost()
@@ -1444,8 +1365,7 @@ func _input(event: InputEvent) -> void:
 	if _playtesting:
 		_input_playtest(event)
 		return
-	if not _view_2d:
-		_update_expand_hover_3d(event)
+	_update_expand_hover_3d(event)
 	_input_editing(event)
 
 
@@ -1455,8 +1375,6 @@ func _text_field_focused() -> bool:
 
 
 func _mouse_over_ui() -> bool:
-	if _view_2d:
-		return true
 	var hovered: Control = get_viewport().gui_get_hovered_control()
 	return hovered != null and hovered != self and hovered != _edit_chrome
 
@@ -1519,8 +1437,6 @@ func _input_editing(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 		return
 
-	if _view_2d:
-		return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -1604,11 +1520,10 @@ func _on_rig_cell_clicked(face: int, row: int, col: int) -> void:
 		else:
 			_clear_playtest_crate_selection()
 		return
-	if _view_2d or face < 0:
+	if face < 0:
 		return
 	if _tool == Tool.VIEW:
 		_selected_face = face
-		_sync_selected_face_ui()
 		_refresh_expand_handles_3d()
 		return
 	_begin_stroke()
@@ -1626,12 +1541,10 @@ func _on_rig_cell_hovered_raw(face: int, row: int, col: int) -> void:
 	_hover_cell = cell
 	_update_hover_coord_label()
 	_refresh_ghost()
-	if _net2d != null and not _view_2d:
-		_net2d.set_hovered_cell(cell)
 
 
 func _on_rig_cell_right_clicked(face: int, row: int, col: int) -> void:
-	if not _active or _doc == null or _playtesting or _view_2d or face < 0 or _tool == Tool.VIEW:
+	if not _active or _doc == null or _playtesting or face < 0 or _tool == Tool.VIEW:
 		return
 	_begin_stroke()
 	_apply_erase_at(Vector3i(face, row, col), _stroke_merge_key)
@@ -1641,7 +1554,7 @@ func _on_rig_cell_right_clicked(face: int, row: int, col: int) -> void:
 func _refresh_ghost() -> void:
 	if _overlay == null or _doc == null or _playtesting:
 		return
-	if _hover_cell.x < 0 or _view_2d or _tool == Tool.VIEW:
+	if _hover_cell.x < 0 or _tool == Tool.VIEW:
 		_overlay.set_ghost(Vector3i(-1, -1, -1), "none")
 		return
 	var kind: String = str(TOOL_NAMES.get(_tool, "none"))
@@ -1706,67 +1619,6 @@ func _apply_erase_at(cell: Vector3i, merge_key: String, also_clear_dest: bool = 
 			_sfx.play_ui_click()
 		_after_edit(true)
 	return changed
-
-
-# --- 2D net view ---
-
-func _on_net_face_selected(face: int) -> void:
-	_selected_face = face
-	_sync_selected_face_ui()
-	if _rig != null and _tool == Tool.VIEW:
-		_rig.set_view_preset(CubeTopology.FACE_NAMES[face], true)
-	_refresh_expand_handles_3d()
-
-
-func _on_net_cell_drag_started(face: int, row: int, col: int) -> void:
-	if not _active or _doc == null or _playtesting:
-		return
-	var cell := Vector3i(face, row, col)
-	if _tool == Tool.VIEW:
-		if _rig != null:
-			_rig.set_view_preset(CubeTopology.FACE_NAMES[face], true)
-		return
-	_begin_stroke()
-	_apply_tool_at(cell, _stroke_merge_key, false, true)
-
-
-func _on_net_cell_dragged(face: int, row: int, col: int) -> void:
-	if not _active or _doc == null or _playtesting:
-		return
-	if _tool == Tool.VIEW:
-		return
-	if _stroke_merge_key.is_empty():
-		_begin_stroke()
-	_apply_tool_at(Vector3i(face, row, col), _stroke_merge_key, false, true)
-
-
-func _on_net_cell_released() -> void:
-	_end_stroke()
-
-
-func _face_op(op: String) -> void:
-	if _doc == null:
-		return
-	var face: int = _selected_face
-	var changed: bool = _history.execute(_doc, func() -> void:
-		match op:
-			"fill_wall": _doc.fill_face_wall(face)
-			"clear": _doc.clear_face(face)
-	, "")
-	if changed:
-		if _sfx != null:
-			_sfx.play_ui_click()
-		_after_edit(true)
-
-
-func _set_view_mode(two_d: bool) -> void:
-	_view_2d = two_d
-	_view2d_panel.visible = two_d and not _playtesting
-	_refresh_view_buttons()
-	if two_d:
-		_refresh_net2d()
-	_refresh_ghost()
-	_refresh_expand_handles_3d()
 
 
 # --- File actions ---
@@ -2058,12 +1910,6 @@ func _reset_size_spin() -> void:
 		_syncing_ui = false
 
 
-func _on_net_expand_requested(face: int, corner: String) -> void:
-	_selected_face = face
-	_sync_selected_face_ui()
-	_expand_toward(corner, face)
-
-
 func _expand_toward(corner: String, face: int = -1) -> void:
 	if _doc == null or _doc.size >= EditorDocument.MAX_SIZE:
 		return
@@ -2272,7 +2118,7 @@ func _refresh_expand_handles_3d() -> void:
 	var next: Dictionary = {}
 	var active_face: int = -1
 	if (
-		_active and not _playtesting and not _view_2d and _doc != null
+		_active and not _playtesting and _doc != null
 		and _doc.size < EditorDocument.MAX_SIZE and _rig != null
 	):
 		var cam_pos: Vector3 = _rig.get_camera_world_position()
@@ -2502,7 +2348,6 @@ func _enter_playtest() -> void:
 	_hover_expand_corner_3d = ""
 	queue_redraw()
 	_edit_chrome.visible = false
-	_view2d_panel.visible = false
 	if _issues_popup != null:
 		_issues_popup.visible = false
 	_playtest_complete.visible = false
@@ -2530,7 +2375,6 @@ func _return_to_edit_mode() -> void:
 	_playtest_complete.visible = false
 	_playtest_hud.visible = false
 	_edit_chrome.visible = true
-	_view2d_panel.visible = _view_2d
 	_clear_playtest_crate_selection()
 	_clear_playtest_hover()
 	if _board_view != null:

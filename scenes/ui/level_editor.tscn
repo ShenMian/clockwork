@@ -16,7 +16,6 @@
 [ext_resource type="Texture2D" uid="uid://18msg1opxdwp" path="res://assets/ui/icons/pusher.svg" id="16_3tqmt"]
 [ext_resource type="Texture2D" uid="uid://bgpvwi7e765fi" path="res://assets/ui/icons/rotate.svg" id="20_ais8n"]
 [ext_resource type="Texture2D" uid="uid://dorarfdj2mew2" path="res://assets/ui/icons/labels.svg" id="23_bmqk8"]
-[ext_resource type="Script" uid="uid://b0ikj4anwctgm" path="res://src/ui/editor_net_view_2d.gd" id="26_2y1dx"]
 [ext_resource type="Texture2D" uid="uid://dmqktrtr0b161" path="res://assets/ui/icons/solve.svg" id="27_j6t4u"]
 [ext_resource type="Texture2D" uid="uid://btdu5n5e747y1" path="res://assets/ui/icons/reset.svg" id="28_m78wo"]
 [ext_resource type="Texture2D" uid="uid://dr1gg0rg6heph" path="res://assets/ui/icons/forward.svg" id="29_fwd"]
@@ -74,34 +73,6 @@ corner_radius_bottom_left = 2
 content_margin_left = 7.0
 content_margin_top = 2.0
 content_margin_right = 7.0
-content_margin_bottom = 2.0
-bg_color = Color(0, 0, 0, 0)
-border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nafq1"]
-content_margin_left = 2.0
-content_margin_top = 2.0
-content_margin_right = 2.0
-content_margin_bottom = 2.0
-bg_color = Color(0.043137256, 0.05490196, 0.07450981, 0.8)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.078431375)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1mwo2"]
-content_margin_left = 6.0
-content_margin_top = 2.0
-content_margin_right = 6.0
 content_margin_bottom = 2.0
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
@@ -186,22 +157,6 @@ content_margin_right = 6.0
 content_margin_bottom = 1.0
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.13333334)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_a2kpk"]
-content_margin_left = 8.0
-content_margin_top = 8.0
-content_margin_right = 8.0
-content_margin_bottom = 8.0
-bg_color = Color(0.0627451, 0.07450981, 0.09803922, 0.972549)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.8509804, 0.8784314, 0.9411765, 0.11764706)
 corner_radius_top_left = 2
 corner_radius_top_right = 2
 corner_radius_bottom_right = 2
@@ -527,29 +482,6 @@ size_flags_vertical = 4
 focus_mode = 0
 text = "UI_EDITOR_INSPECTOR"
 
-[node name="ViewSwitchGroup" type="PanelContainer" parent="EditChrome/TopBar/TopRow" unique_id=935052274]
-layout_mode = 2
-size_flags_vertical = 4
-theme_override_styles/panel = SubResource("StyleBoxFlat_nafq1")
-
-[node name="ViewSwitchRow" type="HBoxContainer" parent="EditChrome/TopBar/TopRow/ViewSwitchGroup" unique_id=675646938]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="BtnView3D" type="Button" parent="EditChrome/TopBar/TopRow/ViewSwitchGroup/ViewSwitchRow" unique_id=1432141210]
-custom_minimum_size = Vector2(38, 28)
-layout_mode = 2
-focus_mode = 0
-theme_override_styles/normal = SubResource("StyleBoxFlat_1mwo2")
-text = "3D"
-
-[node name="BtnView2D" type="Button" parent="EditChrome/TopBar/TopRow/ViewSwitchGroup/ViewSwitchRow" unique_id=2029613976]
-custom_minimum_size = Vector2(38, 28)
-layout_mode = 2
-focus_mode = 0
-theme_override_styles/normal = SubResource("StyleBoxFlat_1mwo2")
-text = "2D"
-
 [node name="VSeparator2" type="VSeparator" parent="EditChrome/TopBar/TopRow" unique_id=1307070468]
 custom_minimum_size = Vector2(1, 20)
 layout_mode = 2
@@ -762,47 +694,6 @@ mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 11
 text = "UI_EDITOR_VALID_OK"
 vertical_alignment = 1
-
-[node name="View2DPanel" type="PanelContainer" parent="EditChrome" unique_id=97028369]
-visible = false
-layout_mode = 0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 68.0
-offset_top = 52.0
-offset_right = -232.0
-offset_bottom = -40.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_a2kpk")
-
-[node name="View2DVBox" type="VBoxContainer" parent="EditChrome/View2DPanel" unique_id=1445943470]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="FaceToolbar" type="HBoxContainer" parent="EditChrome/View2DPanel/View2DVBox" unique_id=2099783737]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="BtnFaceFillWall" type="Button" parent="EditChrome/View2DPanel/View2DVBox/FaceToolbar" unique_id=2068132088]
-custom_minimum_size = Vector2(0, 26)
-layout_mode = 2
-tooltip_text = "UI_EDITOR_FACE_FILL_WALL"
-focus_mode = 0
-theme_override_styles/normal = SubResource("StyleBoxFlat_1mwo2")
-text = "UI_EDITOR_FACE_FILL_WALL_SHORT"
-
-[node name="BtnFaceClear" type="Button" parent="EditChrome/View2DPanel/View2DVBox/FaceToolbar" unique_id=886531956]
-custom_minimum_size = Vector2(0, 26)
-layout_mode = 2
-tooltip_text = "UI_EDITOR_FACE_CLEAR"
-focus_mode = 0
-theme_override_styles/normal = SubResource("StyleBoxFlat_1mwo2")
-text = "UI_EDITOR_FACE_CLEAR_SHORT"
-
-[node name="NetView2D" type="Control" parent="EditChrome/View2DPanel/View2DVBox" unique_id=263746060]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-script = ExtResource("26_2y1dx")
 
 [node name="Inspector" type="PanelContainer" parent="EditChrome" unique_id=145380760]
 layout_mode = 0

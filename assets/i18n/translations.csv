@@ -197,8 +197,6 @@ UI_EDITOR_VALID_OK,Valid,校验通过
 UI_EDITOR_VALID_STRICT,Strict issues,严格格式问题
 UI_EDITOR_VALID_WARNING,Warnings,有警告
 UI_EDITOR_VALID_ERROR,Errors,有错误
-UI_EDITOR_FACE_FILL_WALL,Fill Walls,填满墙体
-UI_EDITOR_FACE_CLEAR,Clear Face,清空该面
 UI_EDITOR_PT_COMPLETE_TITLE,Level Clear!,通关！
 UI_EDITOR_PT_COMPLETE_DETAIL,Moves %d  ·  Par %d,步数 %d  ·  标准 %d
 UI_EDITOR_PT_REPLAY,Replay,重玩
@@ -228,8 +226,6 @@ UI_EDITOR_PLAYTEST_LOAD_FAIL,Unable to load draft into play mode.,无法将草�
 UI_EDITOR_FILE_OPEN_TITLE,Open CWL Level,打开 CWL 关卡
 UI_EDITOR_SAVE_AS,Save As,另存为
 UI_EDITOR_FILE_SAVE_TITLE,Save CWL Level,保存 CWL 关卡
-UI_EDITOR_FACE_FILL_WALL_SHORT,Walls,填墙
-UI_EDITOR_FACE_CLEAR_SHORT,Clear,清空
 UI_EDITOR_ISSUE_INVALID_BUFFERS,Board buffers do not match size,棋盘数据尺寸不匹配
 UI_EDITOR_ISSUE_EXTENDED_INVALID,Invalid or blocked pusher extension,推动器延伸越界或被阻挡
 UI_EDITOR_ISSUE_DEST_CRATE_MISMATCH,Destination and crate counts differ,目标点与箱子数量不一致

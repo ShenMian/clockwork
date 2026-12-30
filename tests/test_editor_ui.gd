@@ -54,7 +54,6 @@ func _make_solvable_doc() -> EditorDocument:
 
 func _run() -> void:
 	await process_frame
-	await _test_net_view_geometry()
 	await _test_editor_flow()
 	await _test_custom_tab_flow()
 	if _failures == 0:
@@ -63,38 +62,6 @@ func _run() -> void:
 	else:
 		printerr("EDITOR UI TESTS FAILED (%d checks, %d failures)" % [_checks, _failures])
 		quit(1)
-
-
-func _test_net_view_geometry() -> void:
-	var doc: EditorDocument = _make_solvable_doc()
-	var net: EditorNetView2D = EditorNetView2D.new()
-	net.size = Vector2(640, 480)
-	get_root().add_child(net)
-	await process_frame
-	net.bind_document(doc)
-	for face in CubeTopology.FACE_COUNT:
-		for r in 4:
-			for c in 4:
-				var rect: Rect2 = net.cell_rect_for(face, r, c)
-				var hit: Vector3i = net.cell_at_position(rect.get_center())
-				_assert(hit == Vector3i(face, r, c),
-					"net geometry mismatch for %s expected %s got %s" % [str(Vector3i(face, r, c)), str(Vector3i(face, r, c)), str(hit)])
-	_assert(net.cell_at_position(Vector2(1, 1)) == Vector3i(-1, -1, -1), "net click outside should return invalid")
-	var blank_doc: EditorDocument = EditorDocument.create_empty(4, "wall", true)
-	net.bind_document(blank_doc)
-	net.set_selected_face(CubeTopology.FACE_F)
-	var handles: Dictionary = net.get_expand_handles()
-	_assert(handles.size() == 4, "net should expose four expand handles on active face")
-	for corner in EditorNetView2D.EXPAND_CORNERS:
-		var rect: Rect2 = handles.get(corner, Rect2())
-		var center: Vector2 = rect.get_center()
-		_assert(net.expand_handle_at(center) == corner, "net expand handle hit mismatch for %s" % corner)
-		_assert(net.cell_at_position(center) == Vector3i(-1, -1, -1),
-			"net expand handle should sit outside face cells (%s)" % corner)
-	net.bind_document(doc)
-	_assert(net.get_expand_handles().size() == 4, "net expand handles should remain available on edited levels")
-	get_root().remove_child(net)
-	net.free()
 
 
 func _test_editor_flow() -> void:
@@ -239,18 +206,6 @@ func _test_editor_flow() -> void:
 	editor._apply_meta_change("title", "Edited Title", "meta:test:title")
 	_assert(editor._doc.title == "Edited Title" and editor._title_label.text.begins_with("Edited Title"),
 		"title metadata should apply")
-
-	# 2D face operations + view toggle
-	editor._set_view_mode(true)
-	_assert(editor._view2d_panel.visible, "2D panel should be visible")
-	_assert(editor._expand_handles_3d.is_empty(), "3D expand handles should hide in 2D view")
-	editor._selected_face = CubeTopology.FACE_L
-	editor._face_op("fill_wall")
-	_assert(editor._doc.get_cell(CubeTopology.FACE_L, 1, 1) == EditorDocument.CELL_WALL, "fill wall face op")
-	editor._face_op("clear")
-	_assert(editor._doc.get_cell(CubeTopology.FACE_L, 1, 1) == EditorDocument.CELL_EMPTY, "clear face op")
-	editor._set_view_mode(false)
-	_assert(not editor._view2d_panel.visible, "2D panel should hide in 3D mode")
 
 	# Validation: mismatch strict error appears in list
 	editor._doc.set_cell_full(CubeTopology.FACE_F, 0, 1, EditorDocument.CELL_CRATE, false)
