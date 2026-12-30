@@ -56,7 +56,7 @@ impl Session {
         self.state.cells()
     }
 
-    /// Returns the destination buffer.
+    /// Returns the target buffer.
     #[must_use]
     pub fn dest(&self) -> &[u8] {
         self.state.dest()

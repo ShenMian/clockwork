@@ -14,10 +14,10 @@ use crate::topology::Topology;
 
 use super::state_matches_level;
 
-/// A reachable destination for the selected crate.
+/// A reachable cell for the selected crate.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CrateWaypoint {
-    /// Destination cell of the selected crate.
+    /// Cell reached by the selected crate.
     pub cell: Move,
     /// Shortest click sequence from the analyzed state to this waypoint.
     pub path: Solution,
@@ -30,11 +30,11 @@ pub struct CrateWaypoint {
 /// Reachable positions of a selected crate, split by pusher configuration effect.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CrateWaypoints {
-    /// Destinations reachable with every pusher base and orientation matching
+    /// Waypoints reachable with every pusher base and orientation matching
     /// the starting state (pipes may remain extended and can be retracted
     /// without altering pushers).
     pub restorable: Vec<CrateWaypoint>,
-    /// Destinations reachable only with at least one pusher base or orientation
+    /// Waypoints reachable only with at least one pusher base or orientation
     /// permanently changed. Positions that are also restorable are listed in
     /// [`CrateWaypoints::restorable`] instead.
     pub mutating: Vec<CrateWaypoint>,
@@ -153,12 +153,12 @@ fn reconstruct_waypoint(
 }
 
 /// Explores all positions the selected crate can be pushed to while all other
-/// crates stay fixed, classifying destinations by whether the pusher
+/// crates stay fixed, classifying waypoints by whether the pusher
 /// configuration can be restored.
 ///
 /// The search explores the full reachable state graph, allowing pusher-pusher
 /// pushes and temporary pipe blocking. Moves that would push another crate are
-/// ignored. Each destination records the shortest click sequence in its class
+/// ignored. Each waypoint records the shortest click sequence in its class
 /// without forcing trailing or intermediate pipe retractions.
 ///
 /// # Errors

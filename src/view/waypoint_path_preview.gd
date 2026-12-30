@@ -36,7 +36,7 @@ func _ready() -> void:
 
 
 ## Shows the guidance track for `trajectory` (cell coordinates including both
-## the start and the destination). Passing fewer than two valid cells clears it.
+## the start and the endpoint). Passing fewer than two valid cells clears it.
 func show_path(
 	trajectory: Array, size: int, is_mutating: bool = false, animate: bool = true
 ) -> void:

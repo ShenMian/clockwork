@@ -396,7 +396,7 @@ r $ _ .
 	var waypoints: Dictionary = main.get("_waypoint_moves") as Dictionary
 	_assert(main.get("_selected_crate") == crate_cell, "clicking crate should select it")
 	_assert(not waypoints.has(crate_cell), "current crate cell should not be a waypoint marker")
-	_assert(waypoints.has(dest_cell), "destination cell should be a reachable waypoint")
+	_assert(waypoints.has(dest_cell), "waypoint cell should be reachable")
 	var trajectories: Dictionary = main.get("_waypoint_trajectories") as Dictionary
 	_assert(trajectories.has(dest_cell), "waypoint should expose crate trajectory")
 	_assert(
@@ -405,7 +405,7 @@ r $ _ .
 	)
 	var wp_nodes: Dictionary = view.get("_waypoint_nodes") as Dictionary
 	var dest_idx: int = CubeTopology.cell_index(dest_cell.x, dest_cell.y, dest_cell.z, board.size)
-	_assert(wp_nodes.has(dest_idx), "view should spawn waypoint marker at destination")
+	_assert(wp_nodes.has(dest_idx), "view should spawn waypoint marker at waypoint cell")
 	_assert(
 		(wp_nodes[dest_idx] as Dictionary).get("trajectory", []).size() == 3,
 		"waypoint marker should retain its crate trajectory"
@@ -414,7 +414,7 @@ r $ _ .
 	var marker_area: Area3D = marker_node.get_node_or_null("ClickArea") as Area3D if marker_node != null else null
 	_assert(
 		marker_area != null and marker_area.has_meta("cell") and marker_area.get_meta("cell") == dest_cell,
-		"waypoint marker ClickArea should expose destination cell metadata"
+		"waypoint marker ClickArea should expose waypoint cell metadata"
 	)
 	_assert(_has_outline_layer(crate_node), "selected crate should be placed on OutlineLayer")
 
@@ -453,7 +453,7 @@ r $ _ .
 	_assert(main.get("_selected_crate") == Vector3i(-1, -1, -1), "clicking empty space should deselect")
 	_assert((view.get("_waypoint_nodes") as Dictionary).is_empty(), "empty click should clear markers")
 
-	# Re-select crate and click destination marker -> auto-executes returned moves and solves level
+	# Re-select crate and click waypoint marker -> auto-executes returned moves and solves level
 	panel.close()
 	main.call("_on_cell_clicked", crate_cell.x, crate_cell.y, crate_cell.z)
 	main.call("_on_cell_clicked", dest_cell.x, dest_cell.y, dest_cell.z)
@@ -465,7 +465,7 @@ r $ _ .
 			pushed = true
 			break
 		await process_frame
-	_assert(pushed, "clicking waypoint marker should push crate to destination")
+	_assert(pushed, "clicking waypoint marker should push crate to its waypoint cell")
 	_assert(board.is_solved(), "pushing crate to target waypoint should solve the level")
 	_assert(not panel.visible, "waypoint autoplay should not open the solver panel")
 	_assert(board.moves_count == 1, "solving on push move 1 should finish immediately (got %d)" % board.moves_count)
@@ -516,7 +516,7 @@ r $ _ .
 			replayed = true
 			break
 		await process_frame
-	_assert(replayed, "non-target waypoint should replay full move sequence to destination")
+	_assert(replayed, "non-target waypoint should replay full move sequence to its cell")
 	_assert(
 		board.moves_count == chosen_moves.size(),
 		"full waypoint replay should record %d moves (got %d)" % [chosen_moves.size(), board.moves_count]

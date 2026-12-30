@@ -339,8 +339,8 @@ func _test_waypoints(bridge: AlgorithmBridge) -> void:
 	var crate_cell := Vector3i(CubeTopology.FACE_F, 0, 3)
 	var result: Dictionary = bridge.crate_waypoints(board.size, board.cells, board.dest, crate_cell, {})
 	_assert(bool(result.get("ok", false)), "crate_waypoints should succeed: %s" % str(result))
-	_assert(result.get("restorable", []).size() == 2, "practice #1 should have 2 restorable destinations")
-	_assert(result.get("mutating", []).size() == 1, "practice #1 should have 1 mutating destination")
+	_assert(result.get("restorable", []).size() == 2, "practice #1 should have 2 restorable waypoints")
+	_assert(result.get("mutating", []).size() == 1, "practice #1 should have 1 mutating waypoint")
 	var limited: Dictionary = bridge.crate_waypoints(
 		board.size, board.cells, board.dest, crate_cell, {"max_depth": 0}
 	)

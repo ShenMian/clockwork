@@ -2,7 +2,7 @@ class_name EditorDocument
 extends RefCounted
 ## Editable draft data model for the in-game level editor.
 ##
-## Stores base entity cells (no pipe cells) plus destination flags and derives
+## Stores base entity cells (no pipe cells) plus target flags and derives
 ## pusher initial extensions as `extended` lengths keyed by pusher base cell.
 ## `to_level_dict()` produces a complete, valid level dictionary including
 ## derived pipe cells so it can be fed to BoardState, AlgorithmBridge and the
@@ -752,7 +752,7 @@ func get_stats() -> Dictionary:
 			active_faces += 1
 	return {
 		"crates": crate_count,
-		"destinations": dest_count,
+		"targets": dest_count,
 		"pushers": pusher_count,
 		"active_faces": active_faces,
 		"size": size,
@@ -790,14 +790,14 @@ func validate(bridge: AlgorithmBridge = null, check_solver_warnings: bool = true
 	# STRICT: CWL strict loader constraints
 	var stats: Dictionary = get_stats()
 	var crate_count: int = int(stats["crates"])
-	var dest_count: int = int(stats["destinations"])
+	var dest_count: int = int(stats["targets"])
 	var pusher_count: int = int(stats["pushers"])
 	if dest_count != crate_count:
 		issues.append(_issue(LEVEL_STRICT, "dest_crate_mismatch",
-			"Destination count (%d) != crate count (%d)" % [dest_count, crate_count],
+			"Target count (%d) != crate count (%d)" % [dest_count, crate_count],
 			Vector3i(-1, -1, -1)))
 	if dest_count == 0:
-		issues.append(_issue(LEVEL_STRICT, "no_targets", "Level has no destination cells",
+		issues.append(_issue(LEVEL_STRICT, "no_targets", "Level has no target cells",
 			Vector3i(-1, -1, -1)))
 
 	# WARNING
@@ -839,7 +839,7 @@ func validate(bridge: AlgorithmBridge = null, check_solver_warnings: bool = true
 				for cell in dead_crates_res.get("dead_crates", []):
 					if cell is Vector3i:
 						issues.append(_issue(LEVEL_WARNING, "crate_on_dead_cell",
-							"Crate on a dead cell", cell))
+							"Crate placed on a dead cell", cell))
 		var report: Dictionary = eff_bridge.deadlock_report(size, cells_with_pipes, dest_bytes)
 		if bool(report.get("ok", false)) and bool(report.get("deadlocked", false)):
 			for cell in report.get("frozen_crates", []):

@@ -17,8 +17,8 @@ pub(crate) enum ReversePushGraph<'a> {
 
 /// Computes static dead cells for a level using a prebuilt [`Topology`].
 ///
-/// A cell is marked `true` when it is neither a wall nor a destination and no
-/// sequence of geometrically valid crate pushes can reach any destination from
+/// A cell is marked `true` when it is neither a wall nor a target and no
+/// sequence of geometrically valid crate pushes can reach any target from
 /// it, ignoring crates, pushers, and pipes.
 pub(crate) fn compute_static_dead_cells_for_level(level: &Level, topology: &Topology) -> Vec<bool> {
     let total = topology.cell_count();

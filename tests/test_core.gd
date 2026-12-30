@@ -167,10 +167,10 @@ r $ _ .
 	bs.load_level(CwlLoader.parse_single(single_push))
 	var ev1: Dictionary = bs.apply_move(CubeTopology.FACE_F, 0, 0)
 	_assert(bool(ev1.get("ok", false)) and int(ev1.get("length", 0)) == 2, "push crate should extend 2")
-	_assert(bs.is_solved(), "crate should land on F14 goal")
+	_assert(bs.is_solved(), "crate should land on F14 target")
 	var ev2: Dictionary = bs.apply_move(CubeTopology.FACE_F, 0, 0)
 	_assert(bool(ev2.get("ok", false)) and str(ev2.get("type", "")) == "contract", "second click should contract")
-	_assert(bs.is_solved(), "contract must leave crate on goal")
+	_assert(bs.is_solved(), "contract must leave crate on target")
 
 
 func _test_undo_and_stars() -> void:

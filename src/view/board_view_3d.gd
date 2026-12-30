@@ -769,7 +769,7 @@ func set_selected_crate(cell: Vector3i) -> void:
 
 ## Renders clickable waypoint markers for reachable crate positions.
 ## Expects arrays of cell Vector3i (or Dictionaries containing a "cell" Vector3i).
-## Optional `trajectories` maps destination cells to their crate trajectory.
+## Optional `trajectories` maps waypoint cells to their crate trajectory.
 func set_waypoints(restorable: Array, mutating: Array, trajectories: Dictionary = {}) -> void:
 	_ensure_containers()
 	clear_waypoints()

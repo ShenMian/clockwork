@@ -7,7 +7,7 @@ use crate::board::{BoardState, CELL_CRATE, Level, MoveEvent, is_pusher_value};
 use crate::notation::{Move, Solution};
 
 pub use deadlock::{
-    DeadlockReport, analyze_deadlock, crates_on_cells, immobile_crates, is_deadlocked,
+    DeadlockReport, analyze_deadlock, crates_on_cells, frozen_crates, is_deadlocked,
     static_dead_cells, static_dead_crates,
 };
 pub use waypoints::{

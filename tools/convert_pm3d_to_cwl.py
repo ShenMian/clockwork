@@ -93,7 +93,7 @@ def parse_original_level(txt: str) -> tuple[int, dict[str, list[list[str]]], dic
                     raise ValueError(f"Unexpected cell token {tok!r}")
                 is_dest = dest["U"][n][col]
                 if tok == "@" and is_dest:
-                    raise ValueError(f"Wall on destination at U({n+1},{col+1})")
+                    raise ValueError(f"Wall on target at U({n+1},{col+1})")
                 if tok == "T":
                     crate_count += 1
                 elif tok in "<^>v":
@@ -110,7 +110,7 @@ def parse_original_level(txt: str) -> tuple[int, dict[str, list[list[str]]], dic
                 c = col if col < 4 else col - 4
                 is_dest = dest[face][r][c]
                 if tok == "@" and is_dest:
-                    raise ValueError(f"Wall on destination at {face}({r+1},{c+1})")
+                    raise ValueError(f"Wall on target at {face}({r+1},{c+1})")
                 if tok == "T":
                     crate_count += 1
                 elif tok in "<^>v":

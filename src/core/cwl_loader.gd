@@ -459,7 +459,7 @@ static func _build_level_from_raw(raw: Dictionary) -> Dictionary:
 		if cells[k] == CELL_CRATE:
 			crate_count += 1
 	if dest_count != crate_count:
-		return _make_error("Destination count (%d) != crate count (%d)" % [dest_count, crate_count])
+		return _make_error("Target count (%d) != crate count (%d)" % [dest_count, crate_count])
 
 	return {
 		"ok": true,

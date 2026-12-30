@@ -18,10 +18,10 @@ puzzles.
 - **Analysis**: pusher previews, active pushers, pushable crates, conservative
   dead cells, dead crates, frozen crate clusters, target-aware deadlock reports
   with frozen blockers, optimistic pusher reachability iterated with frozen
-  crates as permanent obstacles, push-direction constraints, and destination
+  crates as permanent obstacles, push-direction constraints, and target
   matching, solution hints, and per-crate point-push waypoint analysis split
   into restorable and pusher-mutating classes, with each waypoint exposing its
-  full crate trajectory destinations.
+  full crate trajectory endpoints.
 - **Solver**: BFS, A*, and IDA* with optimal and quick strategies, dead-cell,
   frozen-cluster, stranded-crate, and slack-aware deadlock pruning, an
   admissible crate-to-target slide-distance matching heuristic with frozen

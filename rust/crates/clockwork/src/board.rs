@@ -62,7 +62,7 @@ pub struct Level {
     pub solution: Solution,
     /// Cell values indexed by `(face, row, col)`.
     pub cells: Vec<u8>,
-    /// Destination flags indexed like [`Level::cells`].
+    /// Target flags indexed like [`Level::cells`].
     pub dest: Vec<u8>,
 }
 
@@ -342,7 +342,7 @@ impl BoardState {
         &self.cells
     }
 
-    /// Returns the destination buffer.
+    /// Returns the target buffer.
     #[must_use]
     pub fn dest(&self) -> &[u8] {
         &self.dest
@@ -372,7 +372,7 @@ impl BoardState {
         self.cells[self.topology.cell_index(face, row, col)]
     }
 
-    /// Returns whether `(face, row, col)` is a destination cell.
+    /// Returns whether `(face, row, col)` is a target cell.
     ///
     /// # Panics
     ///
@@ -544,13 +544,13 @@ impl BoardState {
         event
     }
 
-    /// Returns `true` if every destination cell contains a crate.
+    /// Returns `true` if every target cell contains a crate.
     #[must_use]
     pub fn is_solved(&self) -> bool {
         is_solved_cells(&self.cells, &self.dest)
     }
 
-    /// Returns the number of destinations currently covered by crates.
+    /// Returns the number of targets currently covered by crates.
     #[must_use]
     pub fn crate_on_target_count(&self) -> usize {
         self.dest
@@ -560,13 +560,13 @@ impl BoardState {
             .count()
     }
 
-    /// Returns the total number of destinations.
+    /// Returns the total number of targets.
     #[must_use]
     pub fn target_count(&self) -> usize {
         self.dest.iter().filter(|&&dest| dest != 0).count()
     }
 
-    /// Returns the number of destinations without a crate.
+    /// Returns the number of targets without a crate.
     #[must_use]
     pub fn remaining_targets(&self) -> usize {
         self.dest

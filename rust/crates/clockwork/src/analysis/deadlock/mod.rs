@@ -85,13 +85,13 @@ impl DeadlockWorkspace {
         &self.pieces.crates
     }
 
-    /// Returns how many crates were marked immobile/frozen by the most recent
+    /// Returns how many crates were marked frozen by the most recent
     /// analysis.
     pub(crate) fn frozen_count(&self) -> usize {
         self.frozen_count
     }
 
-    /// Returns whether `cell` contains a crate marked immobile/frozen by the
+    /// Returns whether `cell` contains a crate marked frozen by the
     /// most recent analysis.
     pub(crate) fn is_frozen(&self, cell: usize) -> bool {
         self.frozen[cell]
@@ -160,7 +160,7 @@ impl DeadlockWorkspace {
     }
 
     /// Runs full deadlock analysis including stranded crate reporting and
-    /// destination-to-crate bipartite matching.
+    /// target-to-crate bipartite matching.
     fn analyze_state(&mut self, geometry: &BoardGeometry<'_>, cells: &[u8]) -> DeadlockReport {
         self.prepare(geometry, cells, DeadlockOptions::FULL);
 
@@ -183,7 +183,7 @@ impl DeadlockWorkspace {
             &mut self.queue,
         );
 
-        let (immobile_crates, stranded_crates) =
+        let (frozen_crates, stranded_crates) =
             self.collect_reported_crates(geometry, !remaining_targets.is_empty());
 
         let deadlocked = if !has_pusher {
@@ -211,7 +211,7 @@ impl DeadlockWorkspace {
         };
 
         DeadlockReport {
-            immobile_crates,
+            frozen_crates,
             stranded_crates,
             deadlocked,
         }
@@ -278,27 +278,27 @@ impl DeadlockWorkspace {
         geometry: &BoardGeometry<'_>,
         has_remaining_targets: bool,
     ) -> (Vec<Move>, Vec<Move>) {
-        let mut immobile = Vec::new();
+        let mut frozen = Vec::new();
         let mut stranded = Vec::new();
         for &cell in &self.pieces.crates {
-            let is_immobile = self.frozen[cell];
-            let is_stranded = if is_immobile {
+            let is_frozen = self.frozen[cell];
+            let is_stranded = if is_frozen {
                 !geometry.targets[cell]
             } else {
                 has_remaining_targets && !self.reachable[cell]
             };
-            if is_immobile || is_stranded {
+            if is_frozen || is_stranded {
                 let (face, row, col) = geometry.topology.coord(cell);
                 let mv = Move::new(face, row, col);
-                if is_immobile {
-                    immobile.push(mv);
+                if is_frozen {
+                    frozen.push(mv);
                 }
                 if is_stranded {
                     stranded.push(mv);
                 }
             }
         }
-        (immobile, stranded)
+        (frozen, stranded)
     }
 }
 
@@ -337,8 +337,8 @@ fn target_mask(level: &Level) -> Vec<bool> {
 
 /// Computes cells that are statically dead for any crate.
 ///
-/// A cell is marked `true` when it is a non-wall, non-destination cell from
-/// which no crate could ever reach any destination, ignoring crate, pusher, and
+/// A cell is marked `true` when it is a non-wall, non-target cell from
+/// which no crate could ever reach any target, ignoring crate, pusher, and
 /// pipe occupancy. This is a conservative over-approximation: reachable cells
 /// are never reported as dead.
 #[must_use]
@@ -381,10 +381,10 @@ pub fn static_dead_crates(level: &Level, state: &BoardState) -> Vec<Move> {
 pub struct DeadlockReport {
     /// Crates that can never be pushed again, combining mutually blocking
     /// frozen clusters and crates unreachable by any reachable pusher state.
-    pub immobile_crates: Vec<Move>,
-    /// Crates that cannot reach any still-uncovered destination cell, treating
-    /// immobile crates as permanent obstacles and respecting optimistic pusher
-    /// reachability. Immobile crates off all destinations are always listed.
+    pub frozen_crates: Vec<Move>,
+    /// Crates that cannot reach any still-uncovered target cell, treating
+    /// frozen crates as permanent obstacles and respecting optimistic pusher
+    /// reachability. Immobile crates off all targets are always listed.
     pub stranded_crates: Vec<Move>,
     /// Whether the state is provably unsolvable under the implemented
     /// deadlock detectors.
@@ -395,9 +395,9 @@ pub struct DeadlockReport {
 ///
 /// Combines the greatest fixed point of mutually blocking crates and walls
 /// with optimistic pusher reachability. The analysis is conservative, so it
-/// never reports a movable crate as immobile.
+/// never reports a movable crate as frozen.
 #[must_use]
-pub fn immobile_crates(level: &Level, state: &BoardState) -> Vec<Move> {
+pub fn frozen_crates(level: &Level, state: &BoardState) -> Vec<Move> {
     if !state_matches_level(level, state) {
         return Vec::new();
     }
@@ -437,8 +437,8 @@ pub fn is_deadlocked(level: &Level, state: &BoardState) -> bool {
 ///
 /// Combines mutually frozen crate clusters, optimistic pusher reachability and
 /// push-direction constraints, surplus-crate slack, dynamic reachability with
-/// immobile crates as permanent blockers, missing pushers, and bipartite
-/// destination-to-crate matching. Invalid states return the default report.
+/// frozen crates as permanent blockers, missing pushers, and bipartite
+/// target-to-crate matching. Invalid states return the default report.
 #[must_use]
 pub fn analyze_deadlock(level: &Level, state: &BoardState) -> DeadlockReport {
     if !state_matches_level(level, state) {

@@ -228,8 +228,8 @@ UI_EDITOR_SAVE_AS,Save As,另存为
 UI_EDITOR_FILE_SAVE_TITLE,Save CWL Level,保存 CWL 关卡
 UI_EDITOR_ISSUE_INVALID_BUFFERS,Board buffers do not match size,棋盘数据尺寸不匹配
 UI_EDITOR_ISSUE_EXTENDED_INVALID,Invalid or blocked pusher extension,推动器延伸越界或被阻挡
-UI_EDITOR_ISSUE_DEST_CRATE_MISMATCH,Destination and crate counts differ,目标点与箱子数量不一致
-UI_EDITOR_ISSUE_NO_TARGETS,Level has no destination cells,关卡还没有目标点
+UI_EDITOR_ISSUE_DEST_CRATE_MISMATCH,Target and crate counts differ,目标点与箱子数量不一致
+UI_EDITOR_ISSUE_NO_TARGETS,Level has no target cells,关卡还没有目标点
 UI_EDITOR_ISSUE_NO_PUSHERS,Level has no pushers,关卡还没有推动器
 UI_EDITOR_ISSUE_INITIAL_SOLVED,Level is already solved at start,初始状态已处于通关状态
 UI_EDITOR_ISSUE_PAR_ZERO,Par is not set (0),尚未设置目标步数 (0)

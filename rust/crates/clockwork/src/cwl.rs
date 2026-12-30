@@ -589,7 +589,7 @@ fn build_level(block: &RawBlock) -> Result<Level, CwlError> {
     let crate_count = cells.iter().filter(|&&c| c == CELL_CRATE).count();
     if dest_count != crate_count {
         return Err(CwlError::invalid(format!(
-            "Destination count ({dest_count}) != crate count ({crate_count})"
+            "Target count ({dest_count}) != crate count ({crate_count})"
         )));
     }
 

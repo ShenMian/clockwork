@@ -177,7 +177,7 @@ pub struct Step {
     pub row: usize,
     /// Column in `0..size`.
     pub col: usize,
-    /// Local direction at the destination cell.
+    /// Local direction at the arrival cell.
     pub dir: Dir,
 }
 
@@ -208,9 +208,9 @@ pub const fn transition_delta_cw(from: Dir, to: Dir) -> u8 {
 
 /// Advances one cell from `(face, row, col)` in local direction `dir`.
 ///
-/// The returned `Step::dir` is the local direction at the destination cell.
+/// The returned `Step::dir` is the local direction at the arrival cell.
 /// The clockwise rotation applied during the transition is
-/// [`transition_delta_cw`] of the source and destination directions.
+/// [`transition_delta_cw`] of the source and arrival directions.
 ///
 /// # Panics
 ///

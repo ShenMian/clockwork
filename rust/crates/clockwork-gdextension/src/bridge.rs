@@ -325,7 +325,7 @@ impl ClockworkBridge {
         set_value(
             &mut result,
             "frozen_crates",
-            moves_array(&analysis::immobile_crates(&level, &state)),
+            moves_array(&analysis::frozen_crates(&level, &state)),
         );
         result
     }
@@ -348,7 +348,7 @@ impl ClockworkBridge {
         set_value(
             &mut result,
             "frozen_crates",
-            moves_array(&report.immobile_crates),
+            moves_array(&report.frozen_crates),
         );
         set_value(
             &mut result,
@@ -425,7 +425,7 @@ impl ClockworkBridge {
             .count();
         if dest_count != crate_count {
             return error_result(&format!(
-                "Destination count ({dest_count}) != crate count ({crate_count})"
+                "Target count ({dest_count}) != crate count ({crate_count})"
             ));
         }
         let mut result = VarDictionary::new();

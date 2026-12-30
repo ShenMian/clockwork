@@ -18,7 +18,7 @@ void fragment() {
 	float across = abs(UV.x - 0.5) * 2.0; // 0 at center, 1 at outer edge
 	float aa_x = max(fwidth(across), 0.02);
 
-	// Draw-on reveal wipe from start -> destination with a bright leading head.
+	// Draw-on reveal wipe from start -> endpoint with a bright leading head.
 	float reveal_pos = reveal_progress * len;
 	float reveal_feather = 0.14;
 	float reveal_mask = 1.0 - smoothstep(reveal_pos - reveal_feather, reveal_pos + 0.015, s);
@@ -42,7 +42,7 @@ void fragment() {
 	float rail_half_w = mix(0.055, 0.068, is_mutating);
 	float rail = 1.0 - smoothstep(rail_half_w - aa_x, rail_half_w + aa_x, abs(across - rail_center));
 
-	// Animated directional chevrons pointing toward destination (+s).
+	// Animated directional chevrons pointing toward the endpoint (+s).
 	float slant = 0.18;
 	float chev_s = s + across * slant;
 	float period = max(chevron_period, 0.12);
