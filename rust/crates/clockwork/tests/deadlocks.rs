@@ -287,6 +287,30 @@ r $ _ .
 }
 
 #[test]
+fn frozen_crate_blocks_pusher_ray_and_freezes_chain() {
+    let (level, state) = parse_state(indoc! {r#"
+format = "cwl/1"
+size = 4
+default_face = "wall"
+[faces]
+F = """
+_ _ _ _
+r $ $ #
+. . _ _
+_ _ _ _
+"""
+"#});
+    let blocked = Move::new(Face::F, 1, 2);
+    let behind = Move::new(Face::F, 1, 1);
+    assert_eq!(immobile_crates(&level, &state), vec![behind, blocked]);
+    let report = analyze_deadlock(&level, &state);
+    assert!(report.deadlocked);
+    assert_eq!(report.immobile_crates, vec![behind, blocked]);
+    assert_eq!(report.stranded_crates, vec![behind, blocked]);
+    assert_unsolvable(&level);
+}
+
+#[test]
 fn stranded_crate_in_separate_corridor_causes_deadlock() {
     let (level, state) = parse_state(indoc! {r#"
 format = "cwl/1"

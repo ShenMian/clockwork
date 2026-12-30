@@ -24,6 +24,7 @@ struct ReversePushRay {
 #[derive(Default)]
 struct PusherRayTables {
     cell_count: usize,
+    walls: Vec<bool>,
     forward: Vec<Vec<ForwardPushRay>>,
     reverse: Vec<Vec<ReversePushRay>>,
 }
@@ -31,10 +32,12 @@ struct PusherRayTables {
 impl PusherRayTables {
     fn ensure_built(&mut self, topology: &Topology, walls: &[bool]) {
         let total = walls.len();
-        if self.cell_count == total && !self.forward.is_empty() {
+        if self.cell_count == total && self.walls == walls && !self.forward.is_empty() {
             return;
         }
         self.cell_count = total;
+        self.walls.clear();
+        self.walls.extend_from_slice(walls);
         let state_count = total * 4;
         let max_steps = topology.size() * 4;
         self.forward.clear();
@@ -210,6 +213,7 @@ impl ReachClosure {
 pub(crate) struct PusherReachCache {
     ray_tables: PusherRayTables,
     cached_layout: Vec<(usize, u8)>,
+    cached_walls: Vec<bool>,
     ready: bool,
     all_geometric_pushes_allowed: bool,
     pushable_cells: Vec<bool>,
@@ -217,15 +221,21 @@ pub(crate) struct PusherReachCache {
 }
 
 impl PusherReachCache {
-    /// Recomputes reachability if `layout` differs from the cached pusher
-    /// layout.
+    /// Recomputes reachability if `walls` or `layout` differ from the cached
+    /// geometry and pusher layout.
     pub(crate) fn update(&mut self, topology: &Topology, walls: &[bool], layout: &[(usize, u8)]) {
         let total = walls.len();
-        if self.ready && self.ray_tables.cell_count == total && self.cached_layout == layout {
+        if self.ready
+            && self.ray_tables.cell_count == total
+            && self.cached_layout == layout
+            && self.cached_walls == walls
+        {
             return;
         }
         self.cached_layout.clear();
         self.cached_layout.extend_from_slice(layout);
+        self.cached_walls.clear();
+        self.cached_walls.extend_from_slice(walls);
         self.ready = true;
         self.reverse_push_edges.clear();
         self.reverse_push_edges.resize_with(total, Vec::new);

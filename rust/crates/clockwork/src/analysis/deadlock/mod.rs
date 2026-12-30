@@ -1,5 +1,6 @@
 //! Deadlock detection composed from orthogonal freeze, pusher-reachability,
-//! reverse-reachability, and bipartite-matching checks.
+//! reverse-reachability, and bipartite-matching checks, with frozen crates
+//! iterated as permanent blockers for pusher travel.
 
 mod freeze;
 mod pusher;
@@ -73,6 +74,7 @@ pub(crate) struct DeadlockWorkspace {
     frozen: Vec<bool>,
     frozen_count: usize,
     reachable: Vec<bool>,
+    blocked_walls: Vec<bool>,
     queue: Vec<usize>,
     pusher_cache: PusherReachCache,
 }
@@ -220,6 +222,7 @@ impl DeadlockWorkspace {
         if self.frozen.len() != total {
             self.frozen.resize(total, false);
             self.reachable.resize(total, false);
+            self.blocked_walls.resize(total, false);
         }
         self.pieces.scan(cells);
         self.frozen_count = compute_frozen_cluster(
@@ -228,21 +231,35 @@ impl DeadlockWorkspace {
             &self.pieces.crates,
             &mut self.frozen,
         );
-        if options.check_pushers {
-            self.pusher_cache
-                .update(geometry.topology, geometry.walls, &self.pieces.pushers);
-            self.freeze_unreachable_crates();
+        if options.check_pushers && self.pieces.has_pusher() {
+            self.freeze_unreachable_crates(geometry);
         }
     }
 
-    fn freeze_unreachable_crates(&mut self) {
-        if !self.pieces.has_pusher() {
-            return;
-        }
-        for &cell in &self.pieces.crates {
-            if !self.frozen[cell] && !self.pusher_cache.is_pushable(cell) {
-                self.frozen[cell] = true;
-                self.frozen_count += 1;
+    /// Adds crates that no optimistically reachable pusher can push, treating
+    /// already-frozen crates as permanent walls, until reaching a fixed point.
+    fn freeze_unreachable_crates(&mut self, geometry: &BoardGeometry<'_>) {
+        loop {
+            for (blocked, &wall) in self.blocked_walls.iter_mut().zip(geometry.walls) {
+                *blocked = wall;
+            }
+            for &cell in &self.pieces.crates {
+                if self.frozen[cell] {
+                    self.blocked_walls[cell] = true;
+                }
+            }
+            self.pusher_cache
+                .update(geometry.topology, &self.blocked_walls, &self.pieces.pushers);
+            let mut changed = false;
+            for &cell in &self.pieces.crates {
+                if !self.frozen[cell] && !self.pusher_cache.is_pushable(cell) {
+                    self.frozen[cell] = true;
+                    self.frozen_count += 1;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
             }
         }
     }

@@ -48,9 +48,11 @@ To detect mutually blocking crate clusters, start by assuming all crates are fro
 
 Every crate in that set is truly immovable: if one were the first frozen crate to move, it would need an empty cell ahead and an approachable pusher cell behind, but at least one side in that direction is permanently occupied by a wall or another frozen crate that has not moved yet. Unlike naive propagation from corners, this method also finds mutually locked pairs and larger clusters.
 
+The same fixed-point idea is then layered with pusher reachability. Crates proven frozen are treated as permanent walls when computing optimistic pusher states. Any crate that no reachable pusher state can hit as a first object with a free cell ahead is added to the frozen set, then pusher reachability is recomputed with the enlarged blocker set. Iterating until no crate is added proves immovability by induction: a newly frozen crate could not move even if all still-movable crates were ignored, and because previously frozen crates never move, using them as walls only removes impossible trajectories. This catches chains where one immobile crate blocks the pusher ray that otherwise made a second crate look pushable.
+
 ### Optimistic Pusher Reachability
 
-To reason about pusher-caused deadlocks, track possible pusher positions and facing directions. The closure starts from the current pusher states and repeatedly applies optimistic pushes between pushers, ignoring crates, pipes, and other pusher occupancy as obstacles and assuming expanded pushers can contract first. Sliding endpoints and the rotation applied when a pusher crosses a cube edge follow the board rules.
+To reason about pusher-caused deadlocks, track possible pusher positions and facing directions. The closure starts from the current pusher states and repeatedly applies optimistic pushes between pushers, ignoring movable crates, pipes, and other pusher occupancy as obstacles and assuming expanded pushers can contract first. Walls and crates already proven frozen are permanent blockers: they stop both pusher and crate rays. Sliding endpoints and the rotation applied when a pusher crosses a cube edge follow the board rules.
 
 The result over-approximates every pusher state that can ever be reached. From those states, each cell gets the set of push directions that some reachable pusher configuration could supply. A crate with no possible push direction is permanently immobile and can be treated as frozen. A crate with some possible directions but no path to any remaining destination is stranded. Because the pusher closure is optimistic, failing to find a usable state proves that no real sequence exists.
 
@@ -78,7 +80,7 @@ Because every detector over-approximates reachability, a positive result is a pr
 
 Several stronger methods could be added in the future, provided their conservativeness can be established for a cube topology where pushers can themselves be pushed, rotated, and moved across edges:
 
-- tighter pusher reachability that accounts for pipe occupancy, crate occupancy, and actual push ordering;
+- tighter pusher reachability that accounts for movable crate occupancy, pipe occupancy, and actual multi-pusher push ordering beyond the current frozen-blocker fixed point;
 - corral or connected-region analysis that matches crates and destinations inside enclosed areas;
 - parity and invariant constraints specific to the 6-face cube and sliding movement;
 - reverse search distances that incorporate dynamic blockers and pusher positions;
