@@ -38,6 +38,7 @@ const TOOL_SHORTCUT_HINTS: Dictionary = {
 const DIR_ARROWS: Array[String] = ["↑", "→", "↓", "←"]
 const EXPAND_CORNERS: Array[String] = ["top_left", "top_right", "bottom_left", "bottom_right"]
 const EXPAND_HANDLE_RADIUS: float = 10.0
+const EXPAND_HANDLE_CORNER_OFFSET: float = 0.30
 const LEVEL_COLORS: Dictionary = {
 	EditorDocument.LEVEL_ERROR: Color(0.95, 0.44, 0.42, 1.0),
 	EditorDocument.LEVEL_STRICT: Color(0.95, 0.72, 0.29, 1.0),
@@ -120,7 +121,9 @@ var _autoplay_index: int = 0
 var _autoplay_active: bool = false
 var _autoplay_tick_pending: bool = false
 var _expand_handles_3d: Dictionary = {}
+var _shrink_handles_3d: Dictionary = {}
 var _hover_expand_corner_3d: String = ""
+var _hover_shrink_corner_3d: String = ""
 var _expand_face_3d: int = -1
 
 var _tool_buttons: Dictionary = {}
@@ -134,6 +137,7 @@ var _file_upload_ready: bool = false
 var _style_tool_active: StyleBoxFlat = null
 var _style_seg_active: StyleBoxFlat = null
 var _style_ghost_box: StyleBoxFlat = null
+var _style_handle_pill: StyleBoxFlat = null
 var _style_solve_idle: StyleBox = null
 
 # Scene-bound UI nodes (authored in res://scenes/ui/level_editor.tscn)
@@ -232,6 +236,12 @@ func _init_dynamic_styles() -> void:
 	_style_ghost_box.set_border_width_all(0)
 	_style_ghost_box.set_corner_radius_all(2)
 	_style_ghost_box.set_content_margin_all(8.0)
+
+	_style_handle_pill = StyleBoxFlat.new()
+	_style_handle_pill.bg_color = Color(0.10, 0.11, 0.14, 0.92)
+	_style_handle_pill.border_color = Color(0.91, 0.72, 0.29, 0.9)
+	_style_handle_pill.set_border_width_all(1)
+	_style_handle_pill.set_corner_radius_all(int(EXPAND_HANDLE_RADIUS) + 1)
 
 	if _btn_solve_short != null and _btn_solve_short.has_theme_stylebox_override("normal"):
 		_style_solve_idle = _btn_solve_short.get_theme_stylebox("normal")
@@ -447,8 +457,10 @@ func deactivate() -> void:
 	if _overlay != null:
 		_overlay.set_editor_visible(false)
 	_expand_handles_3d.clear()
+	_shrink_handles_3d.clear()
 	_expand_face_3d = -1
 	_hover_expand_corner_3d = ""
+	_hover_shrink_corner_3d = ""
 	queue_redraw()
 	if _board_view != null:
 		_board_view.deadlock_warning_enabled = true
@@ -1446,6 +1458,11 @@ func _input_editing(event: InputEvent) -> void:
 					_expand_toward(corner, _expand_face_3d)
 					get_viewport().set_input_as_handled()
 					return
+				var shrink_corner: String = _shrink_handle_at_3d(mb.position)
+				if not shrink_corner.is_empty():
+					_shrink_toward(shrink_corner, _expand_face_3d)
+					get_viewport().set_input_as_handled()
+					return
 				if _tool == Tool.VIEW or _mouse_over_ui():
 					return
 				var cell: Vector3i = _rig.raycast_cell_screen(mb.position, true)
@@ -1918,6 +1935,14 @@ func _expand_toward(corner: String, face: int = -1) -> void:
 		_sfx.play_ui_click()
 
 
+func _shrink_toward(corner: String, face: int = -1) -> void:
+	if _doc == null or _doc.size <= 1:
+		return
+	var target_face: int = face if face >= 0 else _selected_face
+	if _apply_resize(_doc.size - 1, corner, target_face) and _sfx != null:
+		_sfx.play_ui_click()
+
+
 func _apply_resize(new_size: int, mode: String, corner_face: int = -1) -> bool:
 	if _doc == null:
 		return false
@@ -2114,13 +2139,20 @@ func _stop_solver(finish_panel: bool) -> void:
 	_update_solver_buttons()
 
 
+func _corner_handle_positions_equal(a: Dictionary, b: Dictionary) -> bool:
+	if a.size() != b.size():
+		return false
+	for corner in a.keys():
+		if not b.has(corner) or (a[corner] as Vector2).distance_to(b[corner]) > 0.1:
+			return false
+	return true
+
+
 func _refresh_expand_handles_3d() -> void:
-	var next: Dictionary = {}
+	var next_plus: Dictionary = {}
+	var next_minus: Dictionary = {}
 	var active_face: int = -1
-	if (
-		_active and not _playtesting and _doc != null
-		and _doc.size < EditorDocument.MAX_SIZE and _rig != null
-	):
+	if _active and not _playtesting and _doc != null and _rig != null:
 		var cam_pos: Vector3 = _rig.get_camera_world_position()
 		var cam_dir: Vector3 = cam_pos.normalized() if cam_pos.length_squared() > 0.0001 else Vector3.FORWARD
 		var best_dot: float = 0.14
@@ -2133,32 +2165,44 @@ func _refresh_expand_handles_3d() -> void:
 				active_face = f
 		if active_face >= 0:
 			var half: float = float(_doc.size) * 0.5
+			var normal: Vector3 = CubeTransform.FACE_NORMALS[active_face]
+			var col_dir: Vector3 = CubeTransform.FACE_COL_DIRS[active_face]
+			var row_dir: Vector3 = CubeTransform.FACE_ROW_DIRS[active_face]
 			for corner in EXPAND_CORNERS:
 				var sx: float = -1.0 if corner.ends_with("left") else 1.0
 				var sy: float = -1.0 if corner.begins_with("top") else 1.0
-				var local: Vector3 = (
-					CubeTransform.FACE_NORMALS[active_face] * (half + 0.26)
-					+ CubeTransform.FACE_COL_DIRS[active_face] * (sx * (half + 0.08))
-					+ CubeTransform.FACE_ROW_DIRS[active_face] * (sy * (half + 0.08))
+				var corner_local: Vector3 = (
+					normal * half
+					+ col_dir * (sx * half)
+					+ row_dir * (sy * half)
 				)
-				var world: Vector3 = _board_view.to_global(local) if _board_view != null else local
+				var anchor_local: Vector3 = (
+					corner_local + corner_local.normalized() * EXPAND_HANDLE_CORNER_OFFSET
+				)
+				var world: Vector3 = _board_view.to_global(anchor_local) if _board_view != null else anchor_local
 				var screen: Vector2 = _rig.unproject_world_position(world)
-				if screen.x > -90000.0:
-					next[corner] = screen
-	var next_face: int = active_face if not next.is_empty() else -1
+				if screen.x <= -90000.0:
+					continue
+				var side_offset: float = EXPAND_HANDLE_RADIUS + 5.0
+				if _doc.size < EditorDocument.MAX_SIZE:
+					next_plus[corner] = screen + Vector2(side_offset, 0.0)
+				if _doc.size > 1:
+					next_minus[corner] = screen - Vector2(side_offset, 0.0)
+	var next_face: int = active_face if (not next_plus.is_empty() or not next_minus.is_empty()) else -1
 	var face_changed: bool = next_face != _expand_face_3d
 	_expand_face_3d = next_face
-	var same: bool = next.size() == _expand_handles_3d.size()
-	if same:
-		for corner in next.keys():
-			if not _expand_handles_3d.has(corner) or (next[corner] as Vector2).distance_to(_expand_handles_3d[corner]) > 0.1:
-				same = false
-				break
+	var same: bool = (
+		_corner_handle_positions_equal(next_plus, _expand_handles_3d)
+		and _corner_handle_positions_equal(next_minus, _shrink_handles_3d)
+	)
 	if same and not face_changed:
 		return
-	_expand_handles_3d = next
+	_expand_handles_3d = next_plus
+	_shrink_handles_3d = next_minus
 	if not _hover_expand_corner_3d.is_empty() and not _expand_handles_3d.has(_hover_expand_corner_3d):
 		_hover_expand_corner_3d = ""
+	if not _hover_shrink_corner_3d.is_empty() and not _shrink_handles_3d.has(_hover_shrink_corner_3d):
+		_hover_shrink_corner_3d = ""
 	queue_redraw()
 
 
@@ -2169,50 +2213,101 @@ func _point_over_chrome_ui(pos: Vector2) -> bool:
 	return false
 
 
-func _expand_handle_at_3d(pos: Vector2) -> String:
-	if _expand_handles_3d.is_empty() or _point_over_chrome_ui(pos):
+func _corner_handle_at_3d(handles: Dictionary, pos: Vector2) -> String:
+	if handles.is_empty() or _point_over_chrome_ui(pos):
 		return ""
 	for corner in EXPAND_CORNERS:
-		if _expand_handles_3d.has(corner):
-			if pos.distance_to(_expand_handles_3d[corner]) <= EXPAND_HANDLE_RADIUS + 4.0:
+		if handles.has(corner):
+			if pos.distance_to(handles[corner]) <= EXPAND_HANDLE_RADIUS + 6.0:
 				return corner
 	return ""
+
+
+func _expand_handle_at_3d(pos: Vector2) -> String:
+	return _corner_handle_at_3d(_expand_handles_3d, pos)
+
+
+func _shrink_handle_at_3d(pos: Vector2) -> String:
+	return _corner_handle_at_3d(_shrink_handles_3d, pos)
 
 
 func _update_expand_hover_3d(event: InputEvent) -> void:
 	if not (event is InputEventMouseMotion):
 		return
 	var pos: Vector2 = (event as InputEventMouseMotion).position
-	var corner: String = _expand_handle_at_3d(pos)
-	if corner != _hover_expand_corner_3d:
-		_hover_expand_corner_3d = corner
+	var expand_corner: String = _expand_handle_at_3d(pos)
+	var shrink_corner: String = "" if not expand_corner.is_empty() else _shrink_handle_at_3d(pos)
+	if expand_corner != _hover_expand_corner_3d or shrink_corner != _hover_shrink_corner_3d:
+		_hover_expand_corner_3d = expand_corner
+		_hover_shrink_corner_3d = shrink_corner
 		queue_redraw()
 
 
 func _draw() -> void:
-	if _expand_handles_3d.is_empty():
+	if _expand_handles_3d.is_empty() and _shrink_handles_3d.is_empty():
 		return
 	for corner in EXPAND_CORNERS:
-		if not _expand_handles_3d.has(corner):
-			continue
-		var center: Vector2 = _expand_handles_3d[corner]
-		var hot: bool = corner == _hover_expand_corner_3d
-		var radius: float = EXPAND_HANDLE_RADIUS
-		draw_circle(center, radius, Color(0.10, 0.11, 0.14, 0.92) if not hot else Color(0.26, 0.21, 0.11, 0.96))
-		draw_arc(
-			center,
-			radius,
-			0.0,
-			TAU,
-			28,
-			Color(0.98, 0.86, 0.52, 1.0) if hot else Color(0.91, 0.72, 0.29, 0.9),
-			1.4,
-			true
-		)
-		var arm: float = radius * 0.44
-		var plus_color: Color = Color(1.0, 0.93, 0.74, 1.0) if hot else Color(0.91, 0.72, 0.29, 0.92)
-		draw_line(center - Vector2(arm, 0.0), center + Vector2(arm, 0.0), plus_color, 1.7, true)
-		draw_line(center - Vector2(0.0, arm), center + Vector2(0.0, arm), plus_color, 1.7, true)
+		var has_plus: bool = _expand_handles_3d.has(corner)
+		var has_minus: bool = _shrink_handles_3d.has(corner)
+		if has_plus and has_minus:
+			_draw_corner_handle_pair(
+				_expand_handles_3d[corner],
+				_shrink_handles_3d[corner],
+				corner == _hover_expand_corner_3d,
+				corner == _hover_shrink_corner_3d
+			)
+		elif has_plus:
+			_draw_corner_handle(_expand_handles_3d[corner], corner == _hover_expand_corner_3d, true)
+		elif has_minus:
+			_draw_corner_handle(_shrink_handles_3d[corner], corner == _hover_shrink_corner_3d, false)
+
+
+func _draw_handle_symbol(center: Vector2, hot: bool, is_plus: bool) -> void:
+	var arm: float = EXPAND_HANDLE_RADIUS * 0.44
+	var symbol_color: Color = Color(1.0, 0.93, 0.74, 1.0) if hot else Color(0.91, 0.72, 0.29, 0.92)
+	draw_line(center - Vector2(arm, 0.0), center + Vector2(arm, 0.0), symbol_color, 1.7, true)
+	if is_plus:
+		draw_line(center - Vector2(0.0, arm), center + Vector2(0.0, arm), symbol_color, 1.7, true)
+
+
+func _draw_corner_handle(center: Vector2, hot: bool, is_plus: bool) -> void:
+	var radius: float = EXPAND_HANDLE_RADIUS
+	draw_circle(center, radius, Color(0.10, 0.11, 0.14, 0.92) if not hot else Color(0.26, 0.21, 0.11, 0.96))
+	draw_arc(
+		center,
+		radius,
+		0.0,
+		TAU,
+		28,
+		Color(0.98, 0.86, 0.52, 1.0) if hot else Color(0.91, 0.72, 0.29, 0.9),
+		1.4,
+		true
+	)
+	_draw_handle_symbol(center, hot, is_plus)
+
+
+func _draw_corner_handle_pair(plus_pos: Vector2, minus_pos: Vector2, plus_hot: bool, minus_hot: bool) -> void:
+	var center: Vector2 = (plus_pos + minus_pos) * 0.5
+	var span: float = plus_pos.distance_to(minus_pos)
+	if span <= 0.001:
+		_draw_corner_handle(plus_pos, plus_hot, true)
+		_draw_corner_handle(minus_pos, minus_hot, false)
+		return
+	var axis: Vector2 = (plus_pos - minus_pos) / span
+	var angle: float = axis.angle()
+	var half_span: float = span * 0.5
+	var radius: float = EXPAND_HANDLE_RADIUS
+	var half_len: float = half_span + radius + 1.0
+	var height: float = (radius + 1.0) * 2.0
+	draw_set_transform(center, angle, Vector2.ONE)
+	draw_style_box(_style_handle_pill, Rect2(-half_len, -height * 0.5, half_len * 2.0, height))
+	if plus_hot:
+		draw_circle(Vector2(half_span, 0.0), radius - 0.5, Color(0.26, 0.21, 0.11, 0.96))
+	if minus_hot:
+		draw_circle(Vector2(-half_span, 0.0), radius - 0.5, Color(0.26, 0.21, 0.11, 0.96))
+	_draw_handle_symbol(Vector2(half_span, 0.0), plus_hot, true)
+	_draw_handle_symbol(Vector2(-half_span, 0.0), minus_hot, false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _process(_delta: float) -> void:
@@ -2344,8 +2439,10 @@ func _enter_playtest() -> void:
 	if _overlay != null:
 		_overlay.set_editor_visible(false)
 	_expand_handles_3d.clear()
+	_shrink_handles_3d.clear()
 	_expand_face_3d = -1
 	_hover_expand_corner_3d = ""
+	_hover_shrink_corner_3d = ""
 	queue_redraw()
 	_edit_chrome.visible = false
 	if _issues_popup != null:

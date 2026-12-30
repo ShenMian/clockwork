@@ -220,6 +220,18 @@ func _test_resize_and_face_ops() -> void:
 			and world_doc.get_dest(f, 1 + off.x, 1 + off.y),
 			"world corner expansion mapping mismatch on face %d" % f
 		)
+	var shrink_doc: EditorDocument = EditorDocument.create_empty(4, "empty")
+	for f in EditorDocument.FACE_COUNT:
+		shrink_doc.set_cell_full(f, 1, 1, EditorDocument.CELL_CRATE, true)
+	_assert(shrink_doc.resize_toward_corner(3, CubeTopology.FACE_F, "top_right"),
+		"world corner shrink should change")
+	for f in EditorDocument.FACE_COUNT:
+		var off: Vector2i = expected_offsets[f]
+		_assert(
+			shrink_doc.get_cell(f, 1 - off.x, 1 - off.y) == EditorDocument.CELL_CRATE
+			and shrink_doc.get_dest(f, 1 - off.x, 1 - off.y),
+			"world corner shrink mapping mismatch on face %d" % f
+		)
 
 	# New border cells inherit a uniform wall face; all other faces default to empty floor.
 	var uniform_doc: EditorDocument = EditorDocument.create_empty(4, "wall", true)

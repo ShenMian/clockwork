@@ -99,14 +99,24 @@ func _test_editor_flow() -> void:
 	_assert(editor._doc.can_resize(), "blank template should allow resizing")
 	_assert(editor._spin_size.mouse_filter == Control.MOUSE_FILTER_STOP, "size spinbox should be interactive on blank template")
 	_assert(editor._expand_handles_3d.size() == 4, "3D view should expose four expand handles on active face")
+	_assert(editor._shrink_handles_3d.size() == 4, "3D view should expose four shrink handles on active face")
 	editor._rig.set_view_preset("B", false)
 	await process_frame
-	_assert(editor._expand_face_3d == CubeTopology.FACE_B and editor._expand_handles_3d.size() == 4,
-		"3D expand handles should follow camera-facing face without clicking the face")
+	_assert(editor._expand_face_3d == CubeTopology.FACE_B and editor._expand_handles_3d.size() == 4
+		and editor._shrink_handles_3d.size() == 4,
+		"3D expand/shrink handles should follow camera-facing face without clicking the face")
 	editor._rig.set_view_preset("Iso", false)
 	await process_frame
 	_assert(editor._expand_face_3d == CubeTopology.FACE_F,
 		"iso view should restore handles to the selected visible face")
+	var shared_corner_pos: Vector2 = editor._expand_handles_3d["top_right"]
+	editor._selected_face = CubeTopology.FACE_U
+	editor._refresh_expand_handles_3d()
+	_assert(editor._expand_face_3d == CubeTopology.FACE_U
+		and shared_corner_pos.distance_to(editor._expand_handles_3d["bottom_right"]) < 0.01,
+		"the same cube corner should keep the same handle position across faces")
+	editor._selected_face = CubeTopology.FACE_F
+	editor._refresh_expand_handles_3d()
 	_assert(editor._doc.get_cell(CubeTopology.FACE_U, 1, 1) == EditorDocument.CELL_EMPTY, "3-face template U empty")
 	_assert(editor._doc.get_cell(CubeTopology.FACE_D, 1, 1) == EditorDocument.CELL_WALL, "3-face template D wall")
 
@@ -136,6 +146,12 @@ func _test_editor_flow() -> void:
 		"size spinbox should resize directly without resize modal")
 	editor._do_undo()
 	_assert(editor._doc.size == 4, "undo should revert spinbox resize")
+	var undo_before_shrink: int = editor._history.undo_count()
+	editor._shrink_toward("top_right", CubeTopology.FACE_F)
+	_assert(editor._doc.size == 3 and editor._history.undo_count() == undo_before_shrink + 1,
+		"- handle should shrink board by one layer and record undo")
+	editor._do_undo()
+	_assert(editor._doc.size == 4, "undo should revert - handle shrink")
 
 	# Place/erase/undo/redo via tools
 	editor._set_tool(LevelEditorController.Tool.WALL)
@@ -145,7 +161,8 @@ func _test_editor_flow() -> void:
 	_assert(editor._preview_board.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_WALL, "preview board should update")
 	_assert(not editor._doc.can_resize() and editor._spin_size.mouse_filter == Control.MOUSE_FILTER_IGNORE,
 		"edited level should lock manual resizing and size spinbox")
-	_assert(editor._expand_handles_3d.size() == 4, "edited level should keep 3D expand handles visible")
+	_assert(editor._expand_handles_3d.size() == 4 and editor._shrink_handles_3d.size() == 4,
+		"edited level should keep 3D expand/shrink handles visible")
 	editor._request_resize(5)
 	_assert(editor._doc.size == 4, "locked size spinbox request must not resize")
 	var undo_before_expand_locked: int = editor._history.undo_count()
