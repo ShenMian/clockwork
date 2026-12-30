@@ -8,21 +8,31 @@ Clockwork's deadlock analysis is based on one rule: a detector may only report o
 
 Some cells can never deliver a crate to a destination regardless of where crates or pushers are. Typical examples are corners, wall-adjacent dead lines, and narrow pockets whose geometry only allows pushes away from every destination. These deadlocks depend only on walls and destinations.
 
+![Static dead square](imgs/deadlock_static_dead_square.png)
+
 ### Frozen Crate Configurations
 
 Crates can become immovable because walls and other crates block every possible push direction. This includes more than simple corners: two crates blocking each other in a corridor, crates locked side-by-side against a wall, 2x2 blocks, and larger clusters can all form a mutually frozen group even though some individual directions look open at first glance.
+
+![Frozen crate configuration](imgs/deadlock_frozen_cluster.png)
 
 ### Stranded Crates
 
 Even when a crate can still be pushed, it may be unable to reach any still-uncovered destination. Permanent obstacles such as frozen crates can cut off the remaining reachable area, or the geometry of a region may leave a crate with no valid route to a target.
 
+![Stranded crate](imgs/deadlock_stranded_crate.png)
+
 ### Pusher-Related Deadlocks
 
 A crate can be immovable even without being geometrically frozen if the pusher configuration cannot support the needed push. Pushers can only change position or facing direction by pushing one another, and they can only push a crate along their current facing ray. If every reachable pusher state either cannot reach the crate or cannot supply any usable push direction, the crate is permanently stuck. A related case is a state with no pushers at all, where no crate can ever move again unless the level is already solved.
 
+![Pusher-related deadlock](imgs/deadlock_pusher_related.png)
+
 ### Destination Assignment Deadlocks
 
 A crate layout may have enough reusable crates and still be unsolvable because destinations cannot be assigned to distinct crates. If two destinations can only be reached by the same single crate, or a destination is unreachable for every crate, the set of destinations is not matchable even though individual crate counts appear sufficient.
+
+![Destination assignment deadlock](imgs/deadlock_destination_assignment.png)
 
 ## Detection Methods
 
