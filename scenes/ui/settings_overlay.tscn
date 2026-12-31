@@ -274,6 +274,36 @@ corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_13edn"]
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(0.07, 0.085, 0.11, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.85, 0.88, 0.94, 0.12)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+corner_detail = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sa8e5"]
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(0.91, 0.72, 0.29, 0.82)
+border_color = Color(0.91, 0.72, 0.29, 0.82)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+corner_detail = 6
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7nagy"]
 content_margin_left = 14.0
 content_margin_top = 8.0
@@ -351,36 +381,6 @@ corner_radius_top_left = 2
 corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_13edn"]
-content_margin_left = 2.0
-content_margin_top = 2.0
-content_margin_right = 2.0
-content_margin_bottom = 2.0
-bg_color = Color(0.07, 0.085, 0.11, 0.9)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.85, 0.88, 0.94, 0.12)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
-corner_detail = 6
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sa8e5"]
-content_margin_left = 2.0
-content_margin_top = 2.0
-content_margin_right = 2.0
-content_margin_bottom = 2.0
-bg_color = Color(0.91, 0.72, 0.29, 0.82)
-border_color = Color(0.91, 0.72, 0.29, 0.82)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
-corner_detail = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rxd3c"]
 content_margin_left = 14.0
@@ -1144,35 +1144,35 @@ theme_override_font_sizes/font_size = 14
 clip_text = true
 fit_to_longest_item = false
 
-[node name="AccessibilitySection" type="MarginContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows"]
+[node name="AccessibilitySection" type="MarginContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows" unique_id=2091302334]
 layout_mode = 2
 theme_override_constants/margin_left = 2
 theme_override_constants/margin_top = 6
 
-[node name="AccessibilityLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/AccessibilitySection"]
+[node name="AccessibilityLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/AccessibilitySection" unique_id=443657550]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 0.9)
 theme_override_font_sizes/font_size = 12
 text = "UI_SETTINGS_SEC_ACCESSIBILITY"
 
-[node name="ColorblindModeRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows"]
+[node name="ColorblindModeRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows" unique_id=1866163318]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_nq20m")
 
-[node name="RowBox" type="HBoxContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindModeRow"]
+[node name="RowBox" type="HBoxContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindModeRow" unique_id=1415294040]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="RowLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindModeRow/RowBox"]
+[node name="RowLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindModeRow/RowBox" unique_id=1990477949]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "UI_SETTINGS_COLORBLIND_MODE"
 vertical_alignment = 1
 clip_text = true
 
-[node name="ColorblindOption" type="OptionButton" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindModeRow/RowBox"]
+[node name="ColorblindOption" type="OptionButton" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindModeRow/RowBox" unique_id=914380889]
 custom_minimum_size = Vector2(184, 0)
 layout_mode = 2
 size_flags_vertical = 4
@@ -1180,24 +1180,24 @@ theme_override_font_sizes/font_size = 14
 clip_text = true
 fit_to_longest_item = false
 
-[node name="ColorblindIntensityRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows"]
+[node name="ColorblindIntensityRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows" unique_id=247193392]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_nq20m")
 
-[node name="RowBox" type="HBoxContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow"]
+[node name="RowBox" type="HBoxContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow" unique_id=962134371]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="RowLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow/RowBox"]
+[node name="RowLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow/RowBox" unique_id=902806014]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "UI_SETTINGS_COLORBLIND_INTENSITY"
 vertical_alignment = 1
 clip_text = true
 
-[node name="ColorblindSlider" type="HSlider" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow/RowBox"]
+[node name="ColorblindSlider" type="HSlider" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow/RowBox" unique_id=1690318604]
 self_modulate = Color(1, 1, 1, 0)
 custom_minimum_size = Vector2(190, 28)
 layout_mode = 2
@@ -1208,7 +1208,7 @@ step = 0.05
 value = 1.0
 scrollable = false
 
-[node name="ProgressBar" type="ProgressBar" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow/RowBox/ColorblindSlider"]
+[node name="ProgressBar" type="ProgressBar" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow/RowBox/ColorblindSlider" unique_id=40338143]
 layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -1220,7 +1220,7 @@ step = 0.05
 value = 1.0
 show_percentage = false
 
-[node name="ValueLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow/RowBox/ColorblindSlider/ProgressBar"]
+[node name="ValueLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow/RowBox/ColorblindSlider/ProgressBar" unique_id=1191512868]
 layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
