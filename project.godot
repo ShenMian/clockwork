@@ -21,6 +21,7 @@ config/icon="res://icon.svg"
 
 DebugMenu="*res://addons/debug_menu/debug_menu.tscn"
 QualityManager="*res://src/core/quality_manager.gd"
+ColorblindOverlay="*res://scenes/ui/colorblind_overlay.tscn"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]

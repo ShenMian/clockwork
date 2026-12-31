@@ -239,6 +239,7 @@ func _apply_settings() -> void:
 	_apply_audio_settings()
 	_apply_video_settings()
 	_apply_window_mode()
+	_apply_accessibility_settings()
 
 
 func _apply_gameplay_settings() -> void:
@@ -279,6 +280,12 @@ func _apply_video_settings() -> void:
 	var fps_limit: int = _save.get_frame_rate_limit()
 	if Engine.max_fps != fps_limit:
 		Engine.max_fps = fps_limit
+
+
+func _apply_accessibility_settings() -> void:
+	var overlay: Node = get_node_or_null("/root/ColorblindOverlay")
+	if overlay != null and overlay.has_method("apply_from_save"):
+		overlay.apply_from_save(_save)
 
 
 func _should_show_quit_option() -> bool:
@@ -330,6 +337,8 @@ func _on_settings_changed(section: String) -> void:
 			_apply_audio_settings()
 		"bindings":
 			_save.apply_bindings()
+		"accessibility":
+			_apply_accessibility_settings()
 	_mark_save_dirty()
 
 

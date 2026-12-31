@@ -14,6 +14,8 @@ const SOLVER_ALGORITHMS: Array[String] = ["bfs", "astar", "idastar"]
 const SOLVER_STRATEGIES: Array[String] = ["optimal", "quick"]
 const WINDOW_MODES: Array[String] = ["windowed", "maximized", "fullscreen", "exclusive_fullscreen"]
 const MSAA_MODES: Array[String] = ["off", "2x", "4x", "8x"]
+const COLORBLIND_MODES: Array[String] = ["off", "protanopia", "deuteranopia", "tritanopia"]
+const DEFAULT_COLORBLIND_INTENSITY: float = 1.0
 const BINDABLE_ACTIONS: Array[String] = ["undo", "redo", "reset", "open_menu", "toggle_fullscreen"]
 
 var file_path: String = DEFAULT_PATH
@@ -251,6 +253,30 @@ func set_msaa(mode: String) -> void:
 		_cfg.set_value("settings", "msaa", mode)
 
 
+func get_colorblind_mode() -> String:
+	var mode: String = str(_cfg.get_value("settings", "colorblind_mode", "off"))
+	if mode in COLORBLIND_MODES:
+		return mode
+	return "off"
+
+
+func set_colorblind_mode(mode: String) -> void:
+	if mode in COLORBLIND_MODES:
+		_cfg.set_value("settings", "colorblind_mode", mode)
+
+
+func get_colorblind_intensity() -> float:
+	return clampf(
+		float(_cfg.get_value("settings", "colorblind_intensity", DEFAULT_COLORBLIND_INTENSITY)),
+		0.0,
+		1.0
+	)
+
+
+func set_colorblind_intensity(value: float) -> void:
+	_cfg.set_value("settings", "colorblind_intensity", clampf(value, 0.0, 1.0))
+
+
 func get_window_mode() -> String:
 	var mode: String = str(_cfg.get_value("settings", "window_mode", ""))
 	if mode in WINDOW_MODES:
@@ -318,6 +344,8 @@ func reset_settings_section(section: String) -> void:
 			set_ambient_mode(_default_ambient_mode())
 			set_ssao_enabled(true)
 			set_msaa("off")
+			set_colorblind_mode("off")
+			set_colorblind_intensity(DEFAULT_COLORBLIND_INTENSITY)
 			set_vsync_enabled(true)
 			set_frame_rate_limit(_default_frame_rate_limit())
 			set_window_mode("fullscreen" if _is_mobile() else "windowed")

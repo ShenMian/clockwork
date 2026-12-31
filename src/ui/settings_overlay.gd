@@ -24,6 +24,10 @@ const WINDOW_MODE_VALUES: Array[String] = ["windowed", "maximized", "fullscreen"
 const WINDOW_MODE_KEYS: Array[String] = ["UI_WINDOWED", "UI_MAXIMIZED", "UI_BORDERLESS_FULLSCREEN", "UI_EXCLUSIVE_FULLSCREEN"]
 const MSAA_VALUES: Array[String] = ["off", "2x", "4x", "8x"]
 const MSAA_KEYS: Array[String] = ["UI_OFF", "UI_MSAA_2X", "UI_MSAA_4X", "UI_MSAA_8X"]
+const COLORBLIND_VALUES: Array[String] = ["off", "protanopia", "deuteranopia", "tritanopia"]
+const COLORBLIND_KEYS: Array[String] = [
+	"UI_COLORBLIND_OFF", "UI_COLORBLIND_PROTANOPIA", "UI_COLORBLIND_DEUTERANOPIA", "UI_COLORBLIND_TRITANOPIA",
+]
 const TAB_KEYS: Array[String] = ["UI_TAB_GAMEPLAY", "UI_TAB_VIDEO", "UI_TAB_AUDIO", "UI_TAB_CONTROLS"]
 const MODIFIER_KEYS: Array[int] = [
 	KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_CAPSLOCK, KEY_NUMLOCK, KEY_SCROLLLOCK, KEY_UNKNOWN,
@@ -44,6 +48,8 @@ const ROW_DEFS: Array[Dictionary] = [
 	{"tab": 1, "path": "Video/Rows/AmbientRow", "title": "UI_SETTINGS_AMBIENT"},
 	{"tab": 1, "path": "Video/Rows/SsaoRow", "title": "UI_SETTINGS_SSAO"},
 	{"tab": 1, "path": "Video/Rows/MsaaRow", "title": "UI_SETTINGS_MSAA"},
+	{"tab": 1, "path": "Video/Rows/ColorblindModeRow", "title": "UI_SETTINGS_COLORBLIND_MODE"},
+	{"tab": 1, "path": "Video/Rows/ColorblindIntensityRow", "title": "UI_SETTINGS_COLORBLIND_INTENSITY"},
 	{"tab": 2, "path": "Audio/Rows/MasterRow", "title": "UI_SETTINGS_MASTER_VOLUME"},
 	{"tab": 2, "path": "Audio/Rows/SoundRow", "title": "UI_SETTINGS_SOUND"},
 	{"tab": 2, "path": "Audio/Rows/SfxRow", "title": "UI_SETTINGS_SFX_VOLUME"},
@@ -60,6 +66,7 @@ const SECTION_DEFS: Array[Dictionary] = [
 	{"path": "Gameplay/Rows/SolverSection/SolverLabel", "key": "UI_SETTINGS_SEC_SOLVER"},
 	{"path": "Video/Rows/DisplaySection/DisplayLabel", "key": "UI_SETTINGS_SEC_DISPLAY"},
 	{"path": "Video/Rows/GraphicsSection/GraphicsLabel", "key": "UI_SETTINGS_SEC_GRAPHICS"},
+	{"path": "Video/Rows/AccessibilitySection/AccessibilityLabel", "key": "UI_SETTINGS_SEC_ACCESSIBILITY"},
 	{"path": "Audio/Rows/AudioSection/AudioLabel", "key": "UI_SETTINGS_SEC_AUDIO"},
 	{"path": "Audio/Rows/OutputSection/OutputLabel", "key": "UI_SETTINGS_SEC_OUTPUT"},
 	{"path": "Controls/Rows/ControlsSection/ControlsLabel", "key": "UI_SETTINGS_SEC_CONTROLS"},
@@ -100,6 +107,8 @@ var _connected: bool = false
 @onready var _row_ssao: Control = $Center/Card/VBox/Body/Tabs/Video/Rows/SsaoRow
 @onready var _sw_ssao: CheckButton = $Center/Card/VBox/Body/Tabs/Video/Rows/SsaoRow/RowBox/SsaoToggle
 @onready var _opt_msaa: OptionButton = $Center/Card/VBox/Body/Tabs/Video/Rows/MsaaRow/RowBox/MsaaOption
+@onready var _opt_colorblind: OptionButton = $Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindModeRow/RowBox/ColorblindOption
+@onready var _slider_colorblind: HSlider = $Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow/RowBox/ColorblindSlider
 @onready var _slider_master: HSlider = $Center/Card/VBox/Body/Tabs/Audio/Rows/MasterRow/RowBox/MasterSlider
 @onready var _sw_sound: CheckButton = $Center/Card/VBox/Body/Tabs/Audio/Rows/SoundRow/RowBox/SoundToggle
 @onready var _slider_sfx: HSlider = $Center/Card/VBox/Body/Tabs/Audio/Rows/SfxRow/RowBox/SfxSlider
@@ -159,6 +168,8 @@ func sync_from_save() -> void:
 	_opt_ambient.select(maxi(0, AMBIENT_VALUES.find(_save.get_ambient_mode())))
 	_sw_ssao.set_pressed_no_signal(_save.get_ssao_enabled())
 	_opt_msaa.select(maxi(0, MSAA_VALUES.find(_save.get_msaa())))
+	_opt_colorblind.select(maxi(0, COLORBLIND_VALUES.find(_save.get_colorblind_mode())))
+	_set_slider_value("colorblind", _save.get_colorblind_intensity())
 	_set_slider_value("master", _save.get_master_volume())
 	_sw_sound.set_pressed_no_signal(_save.get_sound_enabled())
 	_set_slider_value("sfx", _save.get_sfx_volume())
@@ -245,11 +256,11 @@ func _setup_hover_style() -> void:
 func _setup_options() -> void:
 	_option_controls = [
 		_opt_language, _opt_animation, _opt_algorithm, _opt_strategy,
-		_opt_window_mode, _opt_shadows, _opt_ambient, _opt_msaa,
+		_opt_window_mode, _opt_shadows, _opt_ambient, _opt_msaa, _opt_colorblind,
 	]
 	var key_lists: Array = [
 		LANGUAGE_KEYS, ANIM_KEYS, ALGORITHM_KEYS, STRATEGY_KEYS,
-		WINDOW_MODE_KEYS, SHADOWS_KEYS, AMBIENT_KEYS, MSAA_KEYS,
+		WINDOW_MODE_KEYS, SHADOWS_KEYS, AMBIENT_KEYS, MSAA_KEYS, COLORBLIND_KEYS,
 	]
 	for i in _option_controls.size():
 		var option := _option_controls[i] as OptionButton
@@ -269,6 +280,9 @@ func _setup_sliders() -> void:
 		if v >= 240.5:
 			return tr("UI_FPS_UNLIMITED")
 		return "%d" % int(round(v))
+	)
+	_setup_slider("colorblind", _slider_colorblind, func(v: float) -> String:
+		return "%d%%" % int(round(v * 100.0))
 	)
 	_setup_slider("master", _slider_master, func(v: float) -> String:
 		return "%d%%" % int(round(v * 100.0))
@@ -395,6 +409,20 @@ func _connect_controls() -> void:
 		_save.set_msaa(MSAA_VALUES[idx])
 		settings_changed.emit("video")
 	)
+	_opt_colorblind.item_selected.connect(func(idx: int) -> void:
+		_play_click()
+		if _save == null:
+			return
+		_save.set_colorblind_mode(COLORBLIND_VALUES[idx])
+		_update_dependent_controls()
+		settings_changed.emit("accessibility")
+	)
+	_slider_colorblind.value_changed.connect(func(v: float) -> void:
+		if _save == null:
+			return
+		_save.set_colorblind_intensity(v)
+		settings_changed.emit("accessibility")
+	)
 
 	_slider_master.value_changed.connect(func(v: float) -> void:
 		if _save == null:
@@ -449,6 +477,7 @@ func _update_dependent_controls() -> void:
 	if _save == null or not _connected:
 		return
 	_set_slider_disabled("fps", _save.get_vsync_enabled())
+	_set_slider_disabled("colorblind", _save.get_colorblind_mode() == "off")
 
 
 func _set_slider_disabled(id: String, disabled: bool) -> void:
@@ -500,7 +529,7 @@ func _layout() -> void:
 	for entry in _sliders.values():
 		var slider: HSlider = (entry as Dictionary)["slider"]
 		slider.custom_minimum_size = Vector2(slider_w, 28.0)
-	var option_w: float = 184.0 if landscape else 144.0
+	var option_w: float = 184.0 if landscape else 168.0
 	for opt in _option_controls:
 		var option := opt as OptionButton
 		option.custom_minimum_size = Vector2(option_w, 0.0)
@@ -568,6 +597,7 @@ func _restore_active_tab_defaults() -> void:
 			sync_from_save()
 			settings_changed.emit("window_mode")
 			settings_changed.emit("video")
+			settings_changed.emit("accessibility")
 		2:
 			_save.reset_settings_section("audio")
 			sync_from_save()

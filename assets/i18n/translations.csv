@@ -237,3 +237,10 @@ UI_EDITOR_ISSUE_SOLUTION_INVALID,Stored solution cannot replay to solved,参考�
 UI_EDITOR_ISSUE_CRATE_DEAD,Crate placed on a dead cell,箱子位于死格上
 UI_EDITOR_ISSUE_CRATE_FROZEN,Crate is frozen,箱子已冻结
 UI_EDITOR_ISSUE_CRATE_STRANDED,Crate is stranded,箱子无法到达任何目标
+UI_SETTINGS_SEC_ACCESSIBILITY,Accessibility,辅助功能
+UI_SETTINGS_COLORBLIND_MODE,Colorblind correction,色觉辅助模式
+UI_SETTINGS_COLORBLIND_INTENSITY,Correction strength,矫正强度
+UI_COLORBLIND_OFF,Off,关闭
+UI_COLORBLIND_PROTANOPIA,Protanopia,红色弱 / 盲矫正
+UI_COLORBLIND_DEUTERANOPIA,Deuteranopia,绿色弱 / 盲矫正
+UI_COLORBLIND_TRITANOPIA,Tritanopia,蓝黄色弱 / 盲矫正
