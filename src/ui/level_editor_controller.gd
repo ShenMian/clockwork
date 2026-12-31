@@ -101,6 +101,7 @@ var _paint_shift: bool = false
 var _last_paint_cell: Vector3i = Vector3i(-1, -1, -1)
 var _stroke_id: int = 0
 var _stroke_merge_key: String = ""
+var _last_edit_sfx_ms: int = 0
 var _syncing_ui: bool = false
 var _active: bool = false
 var _validation_issues: Array[Dictionary] = []
@@ -321,6 +322,8 @@ func _connect_scene_signals() -> void:
 		var vb: Button = _status_bar.get_node_or_null("StatusRow/BtnView%s" % preset) as Button
 		if vb != null:
 			vb.pressed.connect(func() -> void:
+				if _sfx != null:
+					_sfx.play_ui_click()
 				_selected_face = CubeTopology.face_from_name(preset)
 				if _rig != null:
 					_rig.set_view_preset(preset, true)
@@ -449,6 +452,8 @@ func deactivate() -> void:
 
 
 func request_exit() -> void:
+	if _sfx != null:
+		_sfx.play_ui_back()
 	_open_overlay_dialogs_hidden()
 	if _is_dirty():
 		_write_autosave()
@@ -518,6 +523,11 @@ func _open_modal(title_text: String, text: String, buttons: Array) -> void:
 			btn.add_theme_stylebox_override("normal", _style_seg_active)
 			btn.add_theme_color_override("font_color", Color(0.98, 0.91, 0.72))
 		btn.pressed.connect(func() -> void:
+			if _sfx != null:
+				if i == buttons.size() - 1:
+					_sfx.play_ui_click()
+				else:
+					_sfx.play_ui_back()
 			_modal_overlay.visible = false
 			cb.call()
 		)
@@ -526,6 +536,8 @@ func _open_modal(title_text: String, text: String, buttons: Array) -> void:
 
 
 func _close_modal() -> void:
+	if _sfx != null:
+		_sfx.play_ui_back()
 	_modal_overlay.visible = false
 
 
@@ -1284,6 +1296,8 @@ func _focus_issue(issue: Dictionary) -> void:
 # --- Tool modes / camera rig ---
 
 func _set_tool(tool_id: int) -> void:
+	if _sfx != null:
+		_sfx.play_ui_click()
 	_tool = tool_id
 	_is_painting = false
 	if _tool == Tool.VIEW:
@@ -1296,13 +1310,13 @@ func _set_tool(tool_id: int) -> void:
 
 
 func _on_tool_button_pressed(tool_id: int) -> void:
-	if _sfx != null:
-		_sfx.play_ui_click()
 	_set_tool(tool_id)
 
 
 func _rotate_pusher_dir(delta: int) -> void:
 	_pusher_dir = posmod(_pusher_dir + delta, 4)
+	if _sfx != null:
+		_sfx.play_ui_toggle()
 	_refresh_tool_buttons()
 	_refresh_ghost()
 
@@ -1592,8 +1606,8 @@ func _apply_tool_at(cell: Vector3i, merge_key: String, shift: bool, select_after
 		if select_after:
 			_selected_cell = cell
 			_selected_face = cell.x
-		if _sfx != null:
-			_sfx.play_ui_click()
+		if _tool != Tool.ERASE:
+			_play_edit_sfx(false)
 		_after_edit(true)
 		if select_after:
 			_select_cell(cell)
@@ -1607,10 +1621,22 @@ func _apply_erase_at(cell: Vector3i, merge_key: String, also_clear_dest: bool = 
 			_doc.toggle_dest(cell.x, cell.y, cell.z, 0)
 	, merge_key)
 	if changed:
-		if _sfx != null:
-			_sfx.play_ui_click()
+		_play_edit_sfx(true)
 		_after_edit(true)
 	return changed
+
+
+func _play_edit_sfx(erase: bool) -> void:
+	if _sfx == null:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_edit_sfx_ms < 45:
+		return
+	_last_edit_sfx_ms = now
+	if erase:
+		_sfx.play_editor_erase()
+	else:
+		_sfx.play_editor_place()
 
 
 # --- File actions ---
@@ -1867,6 +1893,8 @@ func _request_resize(new_size: int) -> void:
 		return
 	if not _doc.can_resize():
 		_reset_size_spin()
+		if _sfx != null:
+			_sfx.play_ui_error()
 		return
 	_apply_resize(new_size, "center")
 
@@ -1882,22 +1910,21 @@ func _expand_toward(corner: String, face: int = -1) -> void:
 	if _doc == null or _doc.size >= EditorDocument.MAX_SIZE:
 		return
 	var target_face: int = face if face >= 0 else _selected_face
-	if _apply_resize(_doc.size + 1, corner, target_face) and _sfx != null:
-		_sfx.play_ui_click()
+	_apply_resize(_doc.size + 1, corner, target_face)
 
 
 func _shrink_toward(corner: String, face: int = -1) -> void:
 	if _doc == null or _doc.size <= 1:
 		return
 	var target_face: int = face if face >= 0 else _selected_face
-	if _apply_resize(_doc.size - 1, corner, target_face) and _sfx != null:
-		_sfx.play_ui_click()
+	_apply_resize(_doc.size - 1, corner, target_face)
 
 
 func _apply_resize(new_size: int, mode: String, corner_face: int = -1) -> bool:
 	if _doc == null:
 		return false
 	new_size = clampi(new_size, 1, EditorDocument.MAX_SIZE)
+	var old_size: int = _doc.size
 	var changed: bool = _history.execute(_doc, func() -> void:
 		if corner_face >= 0:
 			_doc.resize_toward_corner(new_size, corner_face, mode)
@@ -1905,6 +1932,11 @@ func _apply_resize(new_size: int, mode: String, corner_face: int = -1) -> bool:
 			_doc.resize_with_mode(new_size, mode)
 	, "")
 	if changed:
+		if _sfx != null:
+			if _doc.size > old_size:
+				_sfx.play_editor_resize_expand()
+			elif _doc.size < old_size:
+				_sfx.play_editor_resize_shrink()
 		_selected_cell = Vector3i(-1, -1, -1)
 		if _rig != null:
 			_rig.set_board_size(_doc.size, true)
@@ -2016,6 +2048,8 @@ func _do_redo() -> void:
 
 func _on_labels_toggle(pressed: bool) -> void:
 	_show_labels = pressed
+	if _sfx != null:
+		_sfx.play_ui_toggle()
 	_refresh_layer_buttons()
 	if _overlay != null:
 		_overlay.set_labels_visible(pressed)
@@ -2037,6 +2071,8 @@ func _current_solve_options() -> Dictionary:
 
 func _on_solver_start_pressed() -> void:
 	if _solver_running:
+		if _sfx != null:
+			_sfx.play_ui_back()
 		_stop_solver(true)
 		return
 	if _doc == null:
@@ -2291,8 +2327,6 @@ func _process(_delta: float) -> void:
 				_solver_result = poll
 				_on_apply_both_pressed()
 		else:
-			if _sfx != null:
-				_sfx.play_solver_fail()
 			var err: String = str(poll.get("error", ""))
 			var status: String = "NO_SOLUTION"
 			if err == "limit_exceeded":
@@ -2301,6 +2335,8 @@ func _process(_delta: float) -> void:
 				status = "IDLE"
 			elif err != "no_solution":
 				status = "ERROR"
+			if status != "IDLE" and _sfx != null:
+				_sfx.play_solver_fail()
 			if _solver_panel != null:
 				_solver_panel.finish(status)
 			if _solver_context == "edit":
@@ -2541,7 +2577,7 @@ func _select_playtest_crate(crate_cell: Vector3i) -> void:
 			restorable_cells, mutating_cells, _play_waypoint_trajectories
 		)
 	if _sfx != null:
-		_sfx.play_ui_click()
+		_sfx.play_waypoint_select()
 
 
 func _collect_play_waypoints(entries: Array, crate_cell: Vector3i, out_cells: Array[Vector3i]) -> void:
@@ -2684,6 +2720,8 @@ func _playtest_undo() -> void:
 	_clear_playtest_crate_selection()
 	_clear_playtest_hover()
 	if _play_board.undo():
+		if _sfx != null:
+			_sfx.play_undo()
 		_board_view.rebuild_dynamic()
 		_playtest_complete.visible = false
 		_playtest_complete_shown = false
@@ -2697,6 +2735,8 @@ func _playtest_redo() -> void:
 	_clear_playtest_crate_selection()
 	_clear_playtest_hover()
 	if _play_board.redo():
+		if _sfx != null:
+			_sfx.play_redo()
 		_board_view.rebuild_dynamic()
 		_playtest_complete.visible = false
 		_playtest_complete_shown = false
@@ -2710,6 +2750,8 @@ func _playtest_reset() -> void:
 	_clear_playtest_crate_selection()
 	_clear_playtest_hover()
 	_play_board.reset()
+	if _sfx != null:
+		_sfx.play_reset()
 	_playtest_complete.visible = false
 	_playtest_complete_shown = false
 	_board_view.rebuild_dynamic()
@@ -2720,6 +2762,8 @@ func _on_playtest_solve_pressed() -> void:
 	if not _playtesting or _play_board.is_solved():
 		return
 	if _solver_running:
+		if _sfx != null:
+			_sfx.play_ui_back()
 		_stop_solver(true)
 		return
 	var started: Dictionary = _bridge.start_solve(

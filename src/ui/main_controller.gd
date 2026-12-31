@@ -60,6 +60,7 @@ var _autoplay_moves: Array[Vector3i] = []
 var _autoplay_index: int = 0
 var _autoplay_stepping: bool = false
 var _solve_tween: Tween = null
+var _victory_chime_tween: Tween = null
 var _selected_crate: Vector3i = Vector3i(-1, -1, -1)
 var _waypoint_moves: Dictionary = {} # Vector3i -> Array[Vector3i]
 var _waypoint_trajectories: Dictionary = {} # Vector3i -> Array[Vector3i]
@@ -106,6 +107,8 @@ func _ready() -> void:
 	_apply_web_font()
 	_setup_save_debounce()
 	_setup_deadlock_fx()
+	if _solver_panel != null:
+		_solver_panel.sfx = _sfx
 	_settings_overlay.setup(_save, _sfx)
 	_settings_overlay.settings_changed.connect(_on_settings_changed)
 	_settings_overlay.close_requested.connect(_close_settings)
@@ -633,7 +636,6 @@ func _connect_ui() -> void:
 		_step_level(1)
 	)
 	_victory_overlay.get_node("Center/Card/VBox/ButtonsRow/BtnReplay").pressed.connect(func() -> void:
-		_sfx.play_ui_click()
 		_victory_overlay.visible = false
 		_sync_camera_interaction()
 		_do_reset()
@@ -685,6 +687,7 @@ func _animate_overlay_in(overlay: Control) -> void:
 
 
 func _show_screen(scr: Screen) -> void:
+	_stop_victory_chime_tween()
 	var leaving_editor: bool = _screen == Screen.EDITOR and scr != Screen.EDITOR
 	if scr != Screen.GAMEPLAY:
 		_clear_crate_selection()
@@ -832,6 +835,7 @@ func _on_continue_pressed() -> void:
 
 
 func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
+	_stop_victory_chime_tween()
 	_clear_crate_selection()
 	_stop_solver()
 	_solver_panel.close()
@@ -878,6 +882,7 @@ func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
 
 
 func _step_level(delta: int) -> void:
+	_stop_victory_chime_tween()
 	if _playing_custom and not _custom_play_list.is_empty():
 		var cur_pos: int = 0
 		for i in _custom_play_list.size():
@@ -1061,7 +1066,7 @@ func _select_crate(crate_cell: Vector3i) -> void:
 	_selected_crate = crate_cell
 	_board_view.set_selected_crate(crate_cell)
 	_board_view.set_waypoints(restorable_cells, mutating_cells, _waypoint_trajectories)
-	_sfx.play_ui_click()
+	_sfx.play_waypoint_select()
 
 
 func _collect_waypoints(entries: Array, crate_cell: Vector3i, out_cells: Array[Vector3i]) -> void:
@@ -1228,13 +1233,14 @@ func _on_level_solved() -> void:
 		var is_improved_record: bool = _save.record_challenge_clear(_board.level_id, _board.moves_count) and prev_best > 0
 		var hit_par: bool = _board.moves_count <= _board.par
 		if hit_par or is_improved_record:
-			var chime_tw: Tween = create_tween()
+			_stop_victory_chime_tween()
+			_victory_chime_tween = create_tween()
 			if hit_par:
-				chime_tw.tween_interval(0.28)
-				chime_tw.tween_callback(_sfx.play_par_bonus)
+				_victory_chime_tween.tween_interval(0.28)
+				_victory_chime_tween.tween_callback(_sfx.play_par_bonus)
 			if is_improved_record:
-				chime_tw.tween_interval(0.30 if hit_par else 0.28)
-				chime_tw.tween_callback(_sfx.play_new_record)
+				_victory_chime_tween.tween_interval(0.30 if hit_par else 0.28)
+				_victory_chime_tween.tween_callback(_sfx.play_new_record)
 		var best: int = _save.get_best_moves(_board.level_id)
 		title.text = tr(BoardState.star_message_key(stars))
 		stars_row.visible = true
@@ -1290,6 +1296,7 @@ func _do_redo() -> void:
 func _do_reset() -> void:
 	if _screen != Screen.GAMEPLAY:
 		return
+	_stop_victory_chime_tween()
 	_clear_crate_selection()
 	if _solver_running or _solver_autoplay:
 		_stop_solver()
@@ -1303,6 +1310,12 @@ func _do_reset() -> void:
 	_prev_satisfied_count = _count_satisfied_targets()
 	_persist_session()
 	_update_hud()
+
+
+func _stop_victory_chime_tween() -> void:
+	if _victory_chime_tween != null and _victory_chime_tween.is_valid():
+		_victory_chime_tween.kill()
+	_victory_chime_tween = null
 
 
 func _clear_click_queue() -> void:
@@ -1419,6 +1432,11 @@ func _sync_deadlock_border_size() -> void:
 
 func _on_deadlock_state_changed(deadlocked: bool) -> void:
 	_is_deadlocked = deadlocked
+	var editor_playtest: bool = (
+		_screen == Screen.EDITOR and _level_editor != null and _level_editor.is_playtesting()
+	)
+	if deadlocked and not _victory_shown and (_screen == Screen.GAMEPLAY or editor_playtest):
+		_sfx.play_deadlock_warn()
 	_sync_deadlock_effect()
 
 
@@ -1551,7 +1569,7 @@ func _build_custom_tab_ui() -> void:
 
 func _on_custom_tab_pressed() -> void:
 	_show_custom_levels = not _show_custom_levels
-	_sfx.play_ui_click()
+	_sfx.play_ui_toggle()
 	_populate_level_browser(false)
 
 

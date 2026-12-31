@@ -431,11 +431,15 @@ func _connect_controls() -> void:
 		settings_changed.emit("audio")
 	)
 	_sw_sound.toggled.connect(func(on: bool) -> void:
-		_play_toggle()
 		if _save == null:
+			_play_toggle()
 			return
+		if not on:
+			_play_toggle()
 		_save.set_sound_enabled(on)
 		settings_changed.emit("audio")
+		if on:
+			_play_toggle()
 	)
 	_slider_sfx.value_changed.connect(func(v: float) -> void:
 		if _save == null:

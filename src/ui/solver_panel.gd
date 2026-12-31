@@ -37,6 +37,7 @@ const STATUS_KEYS := {
 @onready var _generated_caption: Label = %GeneratedCaption
 @onready var _generated_value: Label = %GeneratedValue
 
+var sfx: SfxPlayer = null
 var status: String = "IDLE"
 var right_margin: float = 14.0
 var top_margin: float = 14.0
@@ -50,10 +51,16 @@ var _open: bool = false
 
 
 func _ready() -> void:
-	_close_button.pressed.connect(close)
+	_close_button.pressed.connect(_on_close_pressed)
 	refresh_translations()
 	_set_status("IDLE")
 	hide()
+
+
+func _on_close_pressed() -> void:
+	if sfx != null:
+		sfx.play_ui_back()
+	close()
 
 
 func refresh_translations() -> void:
