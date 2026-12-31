@@ -38,7 +38,6 @@ UI_SETTINGS_WALL_FADE,Auto-Fade Side Walls,侧面墙体自动半透明
 UI_SETTINGS_LANGUAGE,Language,语言
 UI_SETTINGS_SENSITIVITY,Orbit Sensitivity,视角旋转灵敏度
 UI_SETTINGS_HOVER_HIGHLIGHT,Highlight Hovered Pushers,悬停高亮活塞
-UI_SETTINGS_SOUND,Sound Effects,音效
 UI_SETTINGS_MASTER_VOLUME,Master Volume,主音量
 UI_SETTINGS_SFX_VOLUME,SFX Volume,音效音量
 UI_SETTINGS_MUTE_UNFOCUSED,Mute When Unfocused,失去焦点时静音
@@ -76,7 +75,6 @@ UI_SETTINGS_AMBIENT_DESC,Standard uses sky lighting; Simplified uses flat color.
 UI_SETTINGS_SSAO_DESC,Add contact shadows in corners and crevices.,在角落和缝隙中添加接触阴影。
 UI_SETTINGS_MSAA_DESC,Reduce jagged edges on 3D geometry.,减少 3D 几何体边缘的锯齿。
 UI_SETTINGS_MASTER_VOLUME_DESC,Overall volume of all game audio.,所有游戏音频的总音量。
-UI_SETTINGS_SOUND_DESC,Turn sound effects on or off.,开启或关闭音效。
 UI_SETTINGS_SFX_VOLUME_DESC,Volume of sound effects.,音效的播放音量。
 UI_SETTINGS_MUTE_UNFOCUSED_DESC,Mute audio while the window is in the background.,窗口在后台时自动静音。
 UI_ACTION_UNDO,Undo,撤销

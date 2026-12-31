@@ -52,6 +52,11 @@ func _migrate_device_defaults() -> bool:
 	if ambient not in ["sky", "color"]:
 		_cfg.set_value("settings", "ambient_mode", _default_ambient_mode())
 		changed = true
+	if _cfg.has_section_key("settings", "sound_enabled"):
+		if not bool(_cfg.get_value("settings", "sound_enabled", true)):
+			_cfg.set_value("settings", "sfx_volume", 0.0)
+		_cfg.erase_section_key("settings", "sound_enabled")
+		changed = true
 	return changed
 
 
@@ -108,14 +113,6 @@ func set_last_played(mode: String, pack_name: String, level_id: String) -> void:
 
 
 # --- Settings ---
-
-func get_sound_enabled() -> bool:
-	return bool(_cfg.get_value("settings", "sound_enabled", true))
-
-
-func set_sound_enabled(enabled: bool) -> void:
-	_cfg.set_value("settings", "sound_enabled", enabled)
-
 
 func get_animations_enabled() -> bool:
 	return get_animation_speed() != "instant"
@@ -350,7 +347,6 @@ func reset_settings_section(section: String) -> void:
 			set_frame_rate_limit(_default_frame_rate_limit())
 			set_window_mode("fullscreen" if _is_mobile() else "windowed")
 		"audio":
-			set_sound_enabled(true)
 			set_master_volume(1.0)
 			set_sfx_volume(1.0)
 			set_mute_on_unfocused(true)

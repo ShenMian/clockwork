@@ -290,7 +290,7 @@ func _test_save_manager() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 	var sm: SaveManager = SaveManager.new(path)
-	sm.set_sound_enabled(false)
+	sm.set_sfx_volume(0.0)
 	sm.set_animations_enabled(false)
 	_assert(sm.record_challenge_clear("pm3d-01-001", 5), "first clear should be record")
 	_assert(not sm.record_challenge_clear("pm3d-01-001", 6), "worse clear should not overwrite")
@@ -300,7 +300,7 @@ func _test_save_manager() -> void:
 	_assert(sm.save_to_disk() == OK, "save_to_disk failed")
 
 	var sm2: SaveManager = SaveManager.new(path)
-	_assert(not sm2.get_sound_enabled(), "sound_enabled reload mismatch")
+	_assert(is_equal_approx(sm2.get_sfx_volume(), 0.0), "sfx_volume reload mismatch")
 	_assert(not sm2.get_animations_enabled(), "animations_enabled reload mismatch")
 	_assert(sm2.get_best_moves("pm3d-01-001") == 4, "best moves reload mismatch")
 	_assert(sm2.is_relax_passed("01_practice", "pm3d-01-002"), "relax passed reload mismatch")
@@ -402,7 +402,7 @@ func _test_settings_manager() -> void:
 	sm2.reset_settings_section("audio")
 	_assert(
 		is_equal_approx(sm2.get_master_volume(), 1.0) and is_equal_approx(sm2.get_sfx_volume(), 1.0)
-		and sm2.get_mute_on_unfocused() and sm2.get_sound_enabled(),
+		and sm2.get_mute_on_unfocused(),
 		"audio reset mismatch"
 	)
 	sm2.reset_settings_section("video")
@@ -422,6 +422,8 @@ func _test_settings_manager() -> void:
 	var legacy_cfg := ConfigFile.new()
 	legacy_cfg.set_value("settings", "shadows_mode", "auto")
 	legacy_cfg.set_value("settings", "ambient_mode", "auto")
+	legacy_cfg.set_value("settings", "sound_enabled", false)
+	legacy_cfg.set_value("settings", "sfx_volume", 0.7)
 	legacy_cfg.save(legacy_path)
 	var legacy_sm: SaveManager = SaveManager.new(legacy_path)
 	_assert(
@@ -429,12 +431,17 @@ func _test_settings_manager() -> void:
 		and legacy_sm.get_ambient_mode() == expected_ambient,
 		"legacy auto shadows/ambient migration mismatch"
 	)
+	_assert(
+		is_equal_approx(legacy_sm.get_sfx_volume(), 0.0),
+		"legacy sound_enabled false should migrate to zero sfx volume"
+	)
 	var migrated_cfg := ConfigFile.new()
 	_assert(migrated_cfg.load(legacy_path) == OK, "migrated settings file reload failed")
 	_assert(
 		str(migrated_cfg.get_value("settings", "shadows_mode", "")) == expected_shadows
-		and str(migrated_cfg.get_value("settings", "ambient_mode", "")) == expected_ambient,
-		"migrated device defaults were not persisted"
+		and str(migrated_cfg.get_value("settings", "ambient_mode", "")) == expected_ambient
+		and not migrated_cfg.has_section_key("settings", "sound_enabled"),
+		"migrated settings were not persisted"
 	)
 
 	if FileAccess.file_exists(path):

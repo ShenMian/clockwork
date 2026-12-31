@@ -45,7 +45,6 @@ const ALL_SFX: Array[AudioStream] = [
 	SFX_EDITOR_PLACE, SFX_EDITOR_ERASE, SFX_EDITOR_RESIZE_EXPAND, SFX_EDITOR_RESIZE_SHRINK,
 ]
 
-var sound_enabled: bool = true
 var animations_enabled: bool = true
 
 var _pool: Array[AudioStreamPlayer] = []
@@ -81,7 +80,7 @@ func _volume_to_db(volume: float) -> float:
 
 
 func _play(stream: AudioStream, pitch: float = 1.0, volume_db: float = 0.0) -> void:
-	if not sound_enabled or stream == null or _pool.is_empty():
+	if stream == null or _pool.is_empty():
 		return
 	var p: AudioStreamPlayer = _pool[_next_idx]
 	_next_idx = (_next_idx + 1) % _pool.size()

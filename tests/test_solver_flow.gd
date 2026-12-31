@@ -64,7 +64,7 @@ func _test_controller_flow() -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var sm: SaveManager = SaveManager.new(path)
-	sm.set_sound_enabled(false)
+	sm.set_sfx_volume(0.0)
 	sm.set_animation_speed("instant")
 	sm.set_solver_algorithm("astar")
 	sm.set_solver_strategy("optimal")

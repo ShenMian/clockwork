@@ -259,7 +259,6 @@ func _apply_gameplay_settings() -> void:
 
 
 func _apply_audio_settings() -> void:
-	_sfx.sound_enabled = _save.get_sound_enabled()
 	_sfx.apply_audio_settings(_save.get_master_volume(), _save.get_sfx_volume())
 
 

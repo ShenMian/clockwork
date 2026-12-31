@@ -51,7 +51,6 @@ const ROW_DEFS: Array[Dictionary] = [
 	{"tab": 1, "path": "Video/Rows/ColorblindModeRow", "title": "UI_SETTINGS_COLORBLIND_MODE"},
 	{"tab": 1, "path": "Video/Rows/ColorblindIntensityRow", "title": "UI_SETTINGS_COLORBLIND_INTENSITY"},
 	{"tab": 2, "path": "Audio/Rows/MasterRow", "title": "UI_SETTINGS_MASTER_VOLUME"},
-	{"tab": 2, "path": "Audio/Rows/SoundRow", "title": "UI_SETTINGS_SOUND"},
 	{"tab": 2, "path": "Audio/Rows/SfxRow", "title": "UI_SETTINGS_SFX_VOLUME"},
 	{"tab": 2, "path": "Audio/Rows/MuteRow", "title": "UI_SETTINGS_MUTE_UNFOCUSED"},
 	{"tab": 3, "path": "Controls/Rows/UndoRow", "title": "UI_ACTION_UNDO"},
@@ -110,7 +109,6 @@ var _connected: bool = false
 @onready var _opt_colorblind: OptionButton = $Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindModeRow/RowBox/ColorblindOption
 @onready var _slider_colorblind: HSlider = $Center/Card/VBox/Body/Tabs/Video/Rows/ColorblindIntensityRow/RowBox/ColorblindSlider
 @onready var _slider_master: HSlider = $Center/Card/VBox/Body/Tabs/Audio/Rows/MasterRow/RowBox/MasterSlider
-@onready var _sw_sound: CheckButton = $Center/Card/VBox/Body/Tabs/Audio/Rows/SoundRow/RowBox/SoundToggle
 @onready var _slider_sfx: HSlider = $Center/Card/VBox/Body/Tabs/Audio/Rows/SfxRow/RowBox/SfxSlider
 @onready var _sw_mute: CheckButton = $Center/Card/VBox/Body/Tabs/Audio/Rows/MuteRow/RowBox/MuteToggle
 
@@ -171,7 +169,6 @@ func sync_from_save() -> void:
 	_opt_colorblind.select(maxi(0, COLORBLIND_VALUES.find(_save.get_colorblind_mode())))
 	_set_slider_value("colorblind", _save.get_colorblind_intensity())
 	_set_slider_value("master", _save.get_master_volume())
-	_sw_sound.set_pressed_no_signal(_save.get_sound_enabled())
 	_set_slider_value("sfx", _save.get_sfx_volume())
 	_sw_mute.set_pressed_no_signal(_save.get_mute_on_unfocused())
 	for action in _binding_buttons.keys():
@@ -429,17 +426,6 @@ func _connect_controls() -> void:
 			return
 		_save.set_master_volume(v)
 		settings_changed.emit("audio")
-	)
-	_sw_sound.toggled.connect(func(on: bool) -> void:
-		if _save == null:
-			_play_toggle()
-			return
-		if not on:
-			_play_toggle()
-		_save.set_sound_enabled(on)
-		settings_changed.emit("audio")
-		if on:
-			_play_toggle()
 	)
 	_slider_sfx.value_changed.connect(func(v: float) -> void:
 		if _save == null:

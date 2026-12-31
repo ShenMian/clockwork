@@ -163,17 +163,16 @@ func _run() -> void:
 	# Audio controls
 	overlay._tabs.current_tab = 2
 	overlay._slider_master.value = 0.4
-	overlay._slider_sfx.value = 0.25
-	overlay._sw_sound.button_pressed = false
+	overlay._slider_sfx.value = 0.0
 	overlay._sw_mute.button_pressed = false
 	_assert(is_equal_approx(sm.get_master_volume(), 0.4), "master volume did not save")
-	_assert(is_equal_approx(sm.get_sfx_volume(), 0.25), "sfx volume did not save")
-	_assert(not sm.get_sound_enabled() and not sm.get_mute_on_unfocused(), "audio switches did not save")
+	_assert(is_equal_approx(sm.get_sfx_volume(), 0.0), "sfx volume did not save")
+	_assert(not sm.get_mute_on_unfocused(), "audio switch did not save")
 	overlay._tabs.current_tab = 2
 	overlay._restore_active_tab_defaults()
 	_assert(is_equal_approx(sm.get_master_volume(), 1.0), "audio reset master mismatch")
 	_assert(is_equal_approx(sm.get_sfx_volume(), 1.0), "audio reset sfx mismatch")
-	_assert(sm.get_sound_enabled() and sm.get_mute_on_unfocused(), "audio reset switches mismatch")
+	_assert(sm.get_mute_on_unfocused(), "audio reset switch mismatch")
 
 	# Key rebinding
 	overlay._tabs.current_tab = 3

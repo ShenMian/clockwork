@@ -350,22 +350,6 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 6
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dhs15"]
-content_margin_left = 14.0
-content_margin_top = 8.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
-bg_color = Color(0.135, 0.155, 0.19, 0.72)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.85, 0.88, 0.94, 0.07)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
-
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mfqyc"]
 content_margin_left = 14.0
 content_margin_top = 8.0
@@ -1300,27 +1284,6 @@ theme_override_colors/font_color = Color(0.96, 0.97, 0.99, 1)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[node name="SoundRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Audio/Rows" unique_id=679403875]
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_styles/panel = SubResource("StyleBoxFlat_dhs15")
-
-[node name="RowBox" type="HBoxContainer" parent="Center/Card/VBox/Body/Tabs/Audio/Rows/SoundRow" unique_id=679505415]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="RowLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Audio/Rows/SoundRow/RowBox" unique_id=1320446926]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "UI_SETTINGS_SOUND"
-vertical_alignment = 1
-clip_text = true
-
-[node name="SoundToggle" type="CheckButton" parent="Center/Card/VBox/Body/Tabs/Audio/Rows/SoundRow/RowBox" unique_id=348089416]
-layout_mode = 2
-size_flags_vertical = 4
 
 [node name="SfxRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Audio/Rows" unique_id=738395430]
 custom_minimum_size = Vector2(0, 44)

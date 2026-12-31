@@ -71,7 +71,7 @@ func _test_editor_flow() -> void:
 	var custom_dir: String = "user://test_editor_ui_custom"
 	_remove_dir_recursive(custom_dir)
 	var sm: SaveManager = SaveManager.new(cfg_path)
-	sm.set_sound_enabled(false)
+	sm.set_sfx_volume(0.0)
 	sm.set_animation_speed("instant")
 	sm.set_solver_algorithm("astar")
 	sm.set_solver_strategy("optimal")
@@ -452,7 +452,7 @@ func _test_custom_tab_flow() -> void:
 	if FileAccess.file_exists(cfg_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg_path))
 	var sm: SaveManager = SaveManager.new(cfg_path)
-	sm.set_sound_enabled(false)
+	sm.set_sfx_volume(0.0)
 	sm.set_animation_speed("instant")
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	var main: Node = main_scene.instantiate()
