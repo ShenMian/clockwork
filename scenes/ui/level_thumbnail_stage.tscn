@@ -1,19 +1,27 @@
 [gd_scene format=3 uid="uid://dsk27g8dksncs"]
 
 [ext_resource type="Script" uid="uid://cabqjl44t60te" path="res://src/ui/level_thumbnail_renderer.gd" id="1_renderer"]
+[ext_resource type="Shader" path="res://assets/shaders/studio_sky.gdshader" id="2_studio_sky"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky_thumb"]
+shader = ExtResource("2_studio_sky")
+
+[sub_resource type="Sky" id="Sky_thumb"]
+sky_material = SubResource("ShaderMaterial_sky_thumb")
+radiance_size = 2
 
 [sub_resource type="Environment" id="Environment_thumb"]
 background_mode = 1
-background_color = Color(0.18, 0.2, 0.24, 0)
-ambient_light_source = 2
-ambient_light_color = Color(0.36, 0.39, 0.44, 1)
-ambient_light_energy = 0.72
-reflected_light_source = 1
+background_color = Color(0.19, 0.22, 0.27, 0)
+sky = SubResource("Sky_thumb")
+ambient_light_source = 3
+ambient_light_energy = 0.68
+reflected_light_source = 2
 tonemap_mode = 4
-tonemap_exposure = 1.05
+tonemap_exposure = 1.08
 adjustment_enabled = true
-adjustment_contrast = 1.06
-adjustment_saturation = 1.12
+adjustment_contrast = 1.13
+adjustment_saturation = 1.15
 
 [node name="LevelThumbnailStage" type="Node" unique_id=1016950314]
 script = ExtResource("1_renderer")
@@ -34,24 +42,24 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 10.6)
 fov = 42.0
 
 [node name="KeyLight" type="DirectionalLight3D" parent="Viewport/CameraRig" unique_id=2090079558]
-transform = Transform3D(0.906308, -0.211309, 0.365998, 0, 0.866025, 0.5, -0.422618, -0.453154, 0.784886, 6, 8, 10)
-light_color = Color(1, 0.97, 0.92, 1)
-light_energy = 1.05
-light_specular = 0.5
+transform = Transform3D(0.612997, -0.536909, 0.579623, 0, 0.733621, 0.679558, -0.790085, -0.416567, 0.449708, 6, 8, 10)
+light_color = Color(1, 0.96, 0.89, 1)
+light_energy = 1.65
+light_specular = 0.75
 sky_mode = 1
 
 [node name="FillLight" type="DirectionalLight3D" parent="Viewport/CameraRig" unique_id=175955760]
-transform = Transform3D(0.819152, 0.242404, -0.519837, 0, 0.906308, 0.422618, 0.573576, -0.346189, 0.742404, -6, -4, 8)
-light_color = Color(0.84, 0.9, 1, 1)
+transform = Transform3D(0.616036, 0.110275, -0.779961, 0, 0.990152, 0.139993, 0.787718, -0.086241, 0.60997, -6, -4, 8)
+light_color = Color(0.76, 0.86, 1, 1)
 light_energy = 0.42
-light_specular = 0.3
+light_specular = 0.25
 sky_mode = 1
 
 [node name="RimLight" type="DirectionalLight3D" parent="Viewport/CameraRig" unique_id=1811474295]
-transform = Transform3D(-0.939693, 0.116978, -0.321394, 0, 0.939693, 0.34202, 0.34202, 0.321394, -0.883022, 4, 6, -10)
-light_color = Color(0.95, 0.92, 0.86, 1)
-light_energy = 0.35
-light_specular = 0.25
+transform = Transform3D(-0.865426, 0.240305, -0.439648, 0, 0.877478, 0.479616, 0.501036, 0.415073, -0.759393, 4, 6, -10)
+light_color = Color(0.9, 0.95, 1, 1)
+light_energy = 0.8
+light_specular = 0.65
 sky_mode = 1
 
 [node name="BoardRoot" type="Node3D" parent="Viewport" unique_id=873151465]

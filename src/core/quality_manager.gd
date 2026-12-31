@@ -91,14 +91,16 @@ func apply_to_scene(
 			env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 			if env.sky != null:
 				env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-				env.sky.radiance_size = Sky.RADIANCE_SIZE_64 if tier == Tier.HIGH else Sky.RADIANCE_SIZE_32
+				env.sky.radiance_size = Sky.RADIANCE_SIZE_256 if tier == Tier.HIGH else Sky.RADIANCE_SIZE_128
 		else:
 			env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 			env.ambient_light_color = AMBIENT_FALLBACK_COLOR
 			env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 
 		if is_forward_plus():
-			env.ssao_enabled = save.get_ssao_enabled() if save != null else (tier == Tier.HIGH)
+			var ao_on: bool = save.get_ssao_enabled() if save != null else (tier == Tier.HIGH)
+			env.ssao_enabled = ao_on
+			env.ssil_enabled = ao_on and (tier == Tier.HIGH)
 
 	if key_light != null:
 		key_light.shadow_enabled = use_shadows

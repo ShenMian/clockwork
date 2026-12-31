@@ -6,8 +6,8 @@
 [resource]
 resource_name = "Mat_Steel_Chrome"
 albedo_texture = ExtResource("1_alb")
-metallic = 0.96
-roughness = 0.14
+metallic = 0.98
+roughness = 0.1
 normal_enabled = true
 normal_scale = 0.12
 normal_texture = ExtResource("2_nrm")

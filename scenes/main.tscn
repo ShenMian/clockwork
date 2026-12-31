@@ -14,33 +14,43 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/solver_panel.tscn" id="13_solver"]
 [ext_resource type="PackedScene" path="res://scenes/ui/level_editor.tscn" id="15_editor"]
 [ext_resource type="Shader" uid="uid://bdeg0oiu7rjxe" path="res://assets/shaders/deadlock_border.gdshader" id="14_deadlock_border"]
+[ext_resource type="Shader" path="res://assets/shaders/studio_sky.gdshader" id="16_studio_sky"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_bg"]
-sky_top_color = Color(0.38, 0.41, 0.46, 1)
-sky_horizon_color = Color(0.34, 0.37, 0.42, 1)
-ground_bottom_color = Color(0.3, 0.33, 0.38, 1)
-ground_horizon_color = Color(0.32, 0.35, 0.4, 1)
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("16_studio_sky")
 
 [sub_resource type="Sky" id="Sky_bg"]
-sky_material = SubResource("ProceduralSkyMaterial_bg")
+sky_material = SubResource("ShaderMaterial_sky")
+radiance_size = 2
 
 [sub_resource type="Environment" id="Environment_studio"]
-background_mode = 1
-background_color = Color(0.18, 0.2, 0.24, 1)
+background_mode = 2
+background_color = Color(0.19, 0.22, 0.27, 1)
 sky = SubResource("Sky_bg")
 ambient_light_source = 3
-ambient_light_energy = 0.72
+ambient_light_energy = 0.68
 reflected_light_source = 2
 tonemap_mode = 4
-tonemap_exposure = 1.05
+tonemap_exposure = 1.08
 ssao_enabled = true
-ssao_radius = 0.55
-ssao_light_affect = 0.35
-glow_intensity = 0.25
-glow_hdr_threshold = 2.2
+ssao_radius = 0.42
+ssao_intensity = 2.8
+ssao_power = 1.65
+ssao_detail = 1.4
+ssao_horizon = 0.08
+ssao_light_affect = 0.52
+ssil_enabled = true
+ssil_radius = 2.2
+ssil_intensity = 0.42
+glow_enabled = true
+glow_intensity = 0.3
+glow_bloom = 0.05
+glow_blend_mode = 1
+glow_hdr_threshold = 1.55
+glow_hdr_scale = 1.5
 adjustment_enabled = true
-adjustment_contrast = 1.06
-adjustment_saturation = 1.12
+adjustment_contrast = 1.13
+adjustment_saturation = 1.15
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_deadlock_border"]
 shader = ExtResource("14_deadlock_border")
@@ -75,29 +85,31 @@ script = ExtResource("2_rig")
 fov = 42.0
 
 [node name="KeyLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=1106280491]
-transform = Transform3D(0.906308, -0.211309, 0.365998, 0, 0.866025, 0.5, -0.422618, -0.453154, 0.784886, 6, 8, 10)
-light_color = Color(1, 0.97, 0.92, 1)
-light_energy = 1.05
-light_specular = 0.5
+transform = Transform3D(0.612997, -0.536909, 0.579623, 0, 0.733621, 0.679558, -0.790085, -0.416567, 0.449708, 6, 8, 10)
+light_color = Color(1, 0.96, 0.89, 1)
+light_energy = 1.65
+light_specular = 0.75
 shadow_enabled = true
-shadow_opacity = 0.4
-shadow_blur = 2.0
+shadow_bias = 0.02
+shadow_normal_bias = 0.35
+shadow_opacity = 0.68
+shadow_blur = 1.5
 sky_mode = 1
 directional_shadow_mode = 0
-directional_shadow_max_distance = 18.0
+directional_shadow_max_distance = 16.0
 
 [node name="FillLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=563642503]
-transform = Transform3D(0.819152, 0.242404, -0.519837, 0, 0.906308, 0.422618, 0.573576, -0.346189, 0.742404, -6, -4, 8)
-light_color = Color(0.84, 0.9, 1, 1)
+transform = Transform3D(0.616036, 0.110275, -0.779961, 0, 0.990152, 0.139993, 0.787718, -0.086241, 0.60997, -6, -4, 8)
+light_color = Color(0.76, 0.86, 1, 1)
 light_energy = 0.42
-light_specular = 0.3
+light_specular = 0.25
 sky_mode = 1
 
 [node name="RimLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=1451026182]
-transform = Transform3D(-0.939693, 0.116978, -0.321394, 0, 0.939693, 0.34202, 0.34202, 0.321394, -0.883022, 4, 6, -10)
-light_color = Color(0.95, 0.92, 0.86, 1)
-light_energy = 0.35
-light_specular = 0.25
+transform = Transform3D(-0.865426, 0.240305, -0.439648, 0, 0.877478, 0.479616, 0.501036, 0.415073, -0.759393, 4, 6, -10)
+light_color = Color(0.9, 0.95, 1, 1)
+light_energy = 0.8
+light_specular = 0.65
 sky_mode = 1
 
 [node name="BoardView3D" type="Node3D" parent="World" unique_id=1321514117]

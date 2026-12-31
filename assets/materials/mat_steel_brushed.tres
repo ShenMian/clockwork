@@ -7,8 +7,9 @@
 [resource]
 resource_name = "Mat_Steel_Brushed"
 albedo_texture = ExtResource("1_alb")
-metallic = 0.9
+metallic = 0.94
+roughness = 0.88
 roughness_texture = ExtResource("2_rgh")
 normal_enabled = true
-normal_scale = 0.3
+normal_scale = 0.42
 normal_texture = ExtResource("3_nrm")
