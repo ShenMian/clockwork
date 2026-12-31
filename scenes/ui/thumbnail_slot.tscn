@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://o8gnqt2mw42t"]
+
+[node name="ThumbnailSlot" type="SubViewport" unique_id=554450244]
+transparent_bg = true
+gui_disable_input = true
+size = Vector2i(160, 160)
+render_target_update_mode = 0
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1897021351]
+current = true
+fov = 42.0

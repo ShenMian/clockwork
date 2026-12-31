@@ -603,6 +603,12 @@ icon = ExtResource("23_bmqk8")
 icon_alignment = 1
 expand_icon = true
 
+[node name="ToolboxContainerHorizontal" type="HBoxContainer" parent="EditChrome/Toolbox/ToolboxScroll" unique_id=2001556301]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
 [node name="StatusBar" type="PanelContainer" parent="EditChrome" unique_id=823452081]
 layout_mode = 0
 anchor_top = 1.0
@@ -1027,3 +1033,28 @@ theme_override_constants/separation = 8
 alignment = 1
 
 [node name="TopOverflowMenu" type="PopupMenu" parent="." unique_id=1580952252]
+
+[node name="AutosaveTimer" type="Timer" parent="." unique_id=255837901]
+wait_time = 2.5
+one_shot = true
+
+[node name="IssuesPopupTimer" type="Timer" parent="." unique_id=2044294385]
+wait_time = 0.18
+one_shot = true
+
+[node name="ToastTimer" type="Timer" parent="." unique_id=1445011554]
+wait_time = 2.0
+one_shot = true
+
+[node name="CwlOpenDialog" type="FileDialog" parent="." unique_id=492281248]
+size = Vector2i(760, 520)
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.cwl ; CWL Level")
+use_native_dialog = true
+
+[node name="CwlSaveDialog" type="FileDialog" parent="." unique_id=1840827255]
+size = Vector2i(760, 520)
+access = 2
+filters = PackedStringArray("*.cwl ; CWL Level")
+use_native_dialog = true

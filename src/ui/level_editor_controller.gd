@@ -58,7 +58,11 @@ const ISSUE_MESSAGE_KEYS: Dictionary = {
 	"frozen_crate": "UI_EDITOR_ISSUE_CRATE_FROZEN",
 	"stranded_crate": "UI_EDITOR_ISSUE_CRATE_STRANDED",
 }
-const AUTOSAVE_DEBOUNCE_SEC: float = 2.5
+const OVERLAY_SCENE: PackedScene = preload("res://scenes/editor/board_editor_overlay_3d.tscn")
+const STYLE_TOOL_ACTIVE: StyleBoxFlat = preload("res://assets/ui/style_tool_active.tres")
+const STYLE_SEG_ACTIVE: StyleBoxFlat = preload("res://assets/ui/style_seg_active.tres")
+const STYLE_GHOST_BOX: StyleBoxFlat = preload("res://assets/ui/style_ghost_box.tres")
+const STYLE_HANDLE_PILL: StyleBoxFlat = preload("res://assets/ui/style_handle_pill.tres")
 const WAYPOINT_MAX_STATES: int = 50000
 const COL_GOLD: Color = Color(0.91, 0.72, 0.29, 1.0)
 const COL_TEXT: Color = Color(0.91, 0.93, 0.96, 1.0)
@@ -107,9 +111,6 @@ var _play_selected_crate: Vector3i = Vector3i(-1, -1, -1)
 var _play_waypoint_moves: Dictionary = {}
 var _play_waypoint_trajectories: Dictionary = {}
 var _edit_camera_state: Dictionary = {}
-var _autosave_timer: Timer = null
-var _issues_popup_timer: Timer = null
-var _toast_timer: Timer = null
 var _autosave_checked: bool = false
 var _inspector_open_portrait: bool = false
 var _is_portrait: bool = false
@@ -130,8 +131,6 @@ var _expand_face_3d: int = -1
 var _tool_buttons: Dictionary = {}
 var _toolbox_items: Array[Control] = []
 var _view_preset_buttons: Array[Button] = []
-var _file_open_dialog: FileDialog = null
-var _file_save_dialog: FileDialog = null
 var _web_upload_cb: Variant = null
 var _file_upload_ready: bool = false
 
@@ -161,8 +160,15 @@ var _style_solve_idle: StyleBox = null
 
 @onready var _toolbox_panel: PanelContainer = $EditChrome/Toolbox
 @onready var _toolbox_scroll: ScrollContainer = $EditChrome/Toolbox/ToolboxScroll
-@onready var _toolbox_container: BoxContainer = $EditChrome/Toolbox/ToolboxScroll/ToolboxContainer
+@onready var _toolbox_vbox: BoxContainer = $EditChrome/Toolbox/ToolboxScroll/ToolboxContainer
+@onready var _toolbox_hbox: BoxContainer = $EditChrome/Toolbox/ToolboxScroll/ToolboxContainerHorizontal
+@onready var _toolbox_container: BoxContainer = _toolbox_vbox
 @onready var _btn_labels_toggle: Button = $EditChrome/Toolbox/ToolboxScroll/ToolboxContainer/BtnToggleLabels
+@onready var _file_open_dialog: FileDialog = $CwlOpenDialog
+@onready var _file_save_dialog: FileDialog = $CwlSaveDialog
+@onready var _autosave_timer: Timer = $AutosaveTimer
+@onready var _issues_popup_timer: Timer = $IssuesPopupTimer
+@onready var _toast_timer: Timer = $ToastTimer
 
 @onready var _inspector_panel: PanelContainer = $EditChrome/Inspector
 @onready var _lbl_size: Label = $EditChrome/Inspector/InspectorVBox/SizeRow/LblSize
@@ -215,34 +221,10 @@ func _ready() -> void:
 
 
 func _init_dynamic_styles() -> void:
-	_style_tool_active = StyleBoxFlat.new()
-	_style_tool_active.bg_color = Color(0.91, 0.72, 0.29, 0.16)
-	_style_tool_active.border_color = Color(0.91, 0.72, 0.29, 0.92)
-	_style_tool_active.set_border_width_all(1)
-	_style_tool_active.set_corner_radius_all(2)
-	_style_tool_active.set_content_margin_all(8.0)
-
-	_style_seg_active = StyleBoxFlat.new()
-	_style_seg_active.bg_color = Color(0.91, 0.72, 0.29, 0.18)
-	_style_seg_active.border_color = Color(0.91, 0.72, 0.29, 0.75)
-	_style_seg_active.set_border_width_all(1)
-	_style_seg_active.set_corner_radius_all(2)
-	_style_seg_active.content_margin_left = 6.0
-	_style_seg_active.content_margin_right = 6.0
-	_style_seg_active.content_margin_top = 2.0
-	_style_seg_active.content_margin_bottom = 2.0
-
-	_style_ghost_box = StyleBoxFlat.new()
-	_style_ghost_box.bg_color = Color(0, 0, 0, 0)
-	_style_ghost_box.set_border_width_all(0)
-	_style_ghost_box.set_corner_radius_all(2)
-	_style_ghost_box.set_content_margin_all(8.0)
-
-	_style_handle_pill = StyleBoxFlat.new()
-	_style_handle_pill.bg_color = Color(0.10, 0.11, 0.14, 0.92)
-	_style_handle_pill.border_color = Color(0.91, 0.72, 0.29, 0.9)
-	_style_handle_pill.set_border_width_all(1)
-	_style_handle_pill.set_corner_radius_all(int(EXPAND_HANDLE_RADIUS) + 1)
+	_style_tool_active = STYLE_TOOL_ACTIVE
+	_style_seg_active = STYLE_SEG_ACTIVE
+	_style_ghost_box = STYLE_GHOST_BOX
+	_style_handle_pill = STYLE_HANDLE_PILL
 
 	if _btn_solve_short != null and _btn_solve_short.has_theme_stylebox_override("normal"):
 		_style_solve_idle = _btn_solve_short.get_theme_stylebox("normal")
@@ -301,6 +283,16 @@ func _connect_scene_signals() -> void:
 	_top_overflow_menu.id_pressed.connect(_on_overflow_menu_id)
 	_btn_inspector_toggle.pressed.connect(_on_inspector_toggle_pressed)
 	_btn_playtest.pressed.connect(_on_playtest_pressed)
+	_file_open_dialog.file_selected.connect(func(path: String) -> void:
+		var res: Dictionary = open_path(path)
+		if bool(res.get("ok", false)) and _sfx != null:
+			_sfx.play_level_load()
+	)
+	_file_save_dialog.file_selected.connect(func(path: String) -> void:
+		if not path.to_lower().ends_with(".cwl"):
+			path += ".cwl"
+		_save_current(path)
+	)
 
 	# Toolbox
 	for tool_id in _tool_buttons.keys():
@@ -363,7 +355,7 @@ func setup(
 	_preview_board = BoardState.new()
 	_play_board = BoardState.new()
 	if _overlay == null and _board_view != null:
-		_overlay = BoardEditorOverlay3D.new()
+		_overlay = OVERLAY_SCENE.instantiate() as BoardEditorOverlay3D
 		_overlay.name = "EditorOverlay"
 		_board_view.add_child(_overlay)
 		_overlay.set_editor_visible(false)
@@ -385,27 +377,12 @@ func setup(
 
 
 func _setup_timers() -> void:
-	if _autosave_timer == null:
-		_autosave_timer = Timer.new()
-		_autosave_timer.one_shot = true
-		_autosave_timer.wait_time = AUTOSAVE_DEBOUNCE_SEC
-		_autosave_timer.timeout.connect(_write_autosave)
-		add_child(_autosave_timer)
-	if _issues_popup_timer == null:
-		_issues_popup_timer = Timer.new()
-		_issues_popup_timer.one_shot = true
-		_issues_popup_timer.wait_time = 0.18
-		_issues_popup_timer.timeout.connect(_try_hide_issues_popup)
-		add_child(_issues_popup_timer)
-	if _toast_timer == null:
-		_toast_timer = Timer.new()
-		_toast_timer.one_shot = true
-		_toast_timer.wait_time = 2.0
-		_toast_timer.timeout.connect(func() -> void:
-			if _toast_panel != null:
-				_toast_panel.visible = false
-		)
-		add_child(_toast_timer)
+	_autosave_timer.timeout.connect(_write_autosave)
+	_issues_popup_timer.timeout.connect(_try_hide_issues_popup)
+	_toast_timer.timeout.connect(func() -> void:
+		if _toast_panel != null:
+			_toast_panel.visible = false
+	)
 
 
 # --- Public API ---
@@ -720,18 +697,15 @@ func _update_solver_panel_margins() -> void:
 
 
 func _swap_toolbox_orientation(horizontal: bool) -> void:
-	if (_toolbox_container is HBoxContainer) == horizontal:
+	var target: BoxContainer = _toolbox_hbox if horizontal else _toolbox_vbox
+	if _toolbox_container == target:
 		return
 	for item in _toolbox_items:
 		if item.get_parent() == _toolbox_container:
 			_toolbox_container.remove_child(item)
-	var old_container: BoxContainer = _toolbox_container
-	_toolbox_container = HBoxContainer.new() if horizontal else VBoxContainer.new()
-	_toolbox_container.name = "ToolboxContainer"
-	_toolbox_container.add_theme_constant_override("separation", 4 if horizontal else 3)
-	_toolbox_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_toolbox_scroll.add_child(_toolbox_container)
-	old_container.queue_free()
+	_toolbox_container.visible = false
+	target.visible = true
+	_toolbox_container = target
 	for item in _toolbox_items:
 		_toolbox_container.add_child(item)
 		if item is Button:
@@ -1668,25 +1642,7 @@ func _on_open_pressed() -> void:
 	_show_open_file_dialog()
 
 
-func _make_cwl_file_dialog(mode: FileDialog.FileMode, on_selected: Callable) -> FileDialog:
-	var dlg := FileDialog.new()
-	dlg.use_native_dialog = true
-	dlg.file_mode = mode
-	dlg.access = FileDialog.ACCESS_FILESYSTEM
-	dlg.filters = PackedStringArray(["*.cwl ; CWL Level"])
-	dlg.size = Vector2i(760, 520)
-	dlg.file_selected.connect(on_selected)
-	add_child(dlg)
-	return dlg
-
-
 func _show_open_file_dialog() -> void:
-	if _file_open_dialog == null:
-		_file_open_dialog = _make_cwl_file_dialog(FileDialog.FILE_MODE_OPEN_FILE, func(path: String) -> void:
-			var res: Dictionary = open_path(path)
-			if bool(res.get("ok", false)) and _sfx != null:
-				_sfx.play_level_load()
-		)
 	_file_open_dialog.title = tr("UI_EDITOR_FILE_OPEN_TITLE")
 	_file_open_dialog.popup_centered()
 
@@ -1705,12 +1661,6 @@ func _on_save_as_pressed() -> void:
 
 
 func _show_save_as_dialog() -> void:
-	if _file_save_dialog == null:
-		_file_save_dialog = _make_cwl_file_dialog(FileDialog.FILE_MODE_SAVE_FILE, func(path: String) -> void:
-			if not path.to_lower().ends_with(".cwl"):
-				path += ".cwl"
-			_save_current(path)
-		)
 	_file_save_dialog.title = tr("UI_EDITOR_FILE_SAVE_TITLE")
 	var default_name: String = "custom_pack" if _is_pack else _doc.id.strip_edges()
 	if default_name.is_empty():

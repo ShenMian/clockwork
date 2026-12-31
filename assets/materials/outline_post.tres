@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://ckk73vjferqvg"]
+
+[ext_resource type="Shader" uid="uid://do4dq2qistfc8" path="res://assets/shaders/outline_post.gdshader" id="1_tipo7"]
+
+[resource]
+shader = ExtResource("1_tipo7")
+shader_parameter/outline_color = Color(1, 0.84, 0.46, 1)
+shader_parameter/outline_width = 2.0
+shader_parameter/fill_tint = 0.08
+shader_parameter/pulse_speed = 0.0

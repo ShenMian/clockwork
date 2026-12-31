@@ -1,0 +1,212 @@
+[gd_scene format=3 uid="uid://bduuvky4v2k6o"]
+
+[ext_resource type="Script" uid="uid://o7flghgi2qwd" path="res://src/view/board_editor_overlay_3d.gd" id="1_gb6ug"]
+[ext_resource type="Material" uid="uid://cjxkgwuskebae" path="res://assets/materials/overlay_selection.tres" id="2_yucis"]
+[ext_resource type="Material" uid="uid://dabltjotuj4e7" path="res://assets/materials/overlay_pad.tres" id="3_8qcvd"]
+[ext_resource type="Material" uid="uid://dphm0fb68qsc2" path="res://assets/materials/overlay_gold.tres" id="4_u62g8"]
+[ext_resource type="PackedScene" uid="uid://cx1vorn4eriv5" path="res://scenes/board/piston.tscn" id="5_l4w03"]
+[ext_resource type="Material" uid="uid://q52iww5n0hk8" path="res://assets/materials/overlay_path.tres" id="6_typkb"]
+[ext_resource type="MultiMesh" uid="uid://e3scl4ngih7p" path="res://assets/meshes/overlay_path_multimesh.tres" id="7_yucis"]
+[ext_resource type="PackedScene" uid="uid://bhoqo8e151p82" path="res://scenes/board/obstacle_block.tscn" id="8_l4w03"]
+[ext_resource type="PackedScene" uid="uid://d0csakkw8d3gf" path="res://scenes/board/crate.tscn" id="9_typkb"]
+[ext_resource type="PackedScene" uid="uid://cxi48klph6xb2" path="res://scenes/board/target_zone.tscn" id="10_1arbb"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_1arbb"]
+size = Vector3(0.98, 0.035, 0.065)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sasgu"]
+size = Vector3(0.98, 0.035, 0.065)
+
+[sub_resource type="BoxMesh" id="BoxMesh_jdjt4"]
+size = Vector3(0.065, 0.035, 0.85)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6l7aw"]
+size = Vector3(0.065, 0.035, 0.85)
+
+[sub_resource type="BoxMesh" id="BoxMesh_v7266"]
+size = Vector3(0.88, 0.025, 0.09)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gs21y"]
+size = Vector3(0.88, 0.025, 0.09)
+
+[sub_resource type="BoxMesh" id="BoxMesh_jiaki"]
+size = Vector3(0.09, 0.025, 0.7)
+
+[sub_resource type="BoxMesh" id="BoxMesh_t6p2n"]
+size = Vector3(0.09, 0.025, 0.7)
+
+[sub_resource type="BoxMesh" id="BoxMesh_58mxl"]
+size = Vector3(1.04, 0.055, 0.09)
+
+[sub_resource type="BoxMesh" id="BoxMesh_5dvix"]
+size = Vector3(1.04, 0.055, 0.09)
+
+[sub_resource type="BoxMesh" id="BoxMesh_5eecr"]
+size = Vector3(0.09, 0.055, 0.86)
+
+[sub_resource type="BoxMesh" id="BoxMesh_od5jf"]
+size = Vector3(0.09, 0.055, 0.86)
+
+[node name="BoardEditorOverlay3D" type="Node3D" unique_id=187189708]
+script = ExtResource("1_gb6ug")
+
+[node name="FaceLabels" type="Node3D" parent="." unique_id=814126217]
+
+[node name="Label_U" type="Label3D" parent="FaceLabels" unique_id=1529450668]
+pixel_size = 0.0046
+billboard = 1
+no_depth_test = true
+modulate = Color(0.95, 0.78, 0.34, 0.92)
+outline_modulate = Color(0.05, 0.06, 0.08, 0.92)
+text = "U"
+font_size = 56
+outline_size = 10
+
+[node name="Label_F" type="Label3D" parent="FaceLabels" unique_id=1446653842]
+pixel_size = 0.0046
+billboard = 1
+no_depth_test = true
+modulate = Color(0.95, 0.78, 0.34, 0.92)
+outline_modulate = Color(0.05, 0.06, 0.08, 0.92)
+text = "F"
+font_size = 56
+outline_size = 10
+
+[node name="Label_R" type="Label3D" parent="FaceLabels" unique_id=1157349043]
+pixel_size = 0.0046
+billboard = 1
+no_depth_test = true
+modulate = Color(0.95, 0.78, 0.34, 0.92)
+outline_modulate = Color(0.05, 0.06, 0.08, 0.92)
+text = "R"
+font_size = 56
+outline_size = 10
+
+[node name="Label_L" type="Label3D" parent="FaceLabels" unique_id=183248896]
+pixel_size = 0.0046
+billboard = 1
+no_depth_test = true
+modulate = Color(0.95, 0.78, 0.34, 0.92)
+outline_modulate = Color(0.05, 0.06, 0.08, 0.92)
+text = "L"
+font_size = 56
+outline_size = 10
+
+[node name="Label_B" type="Label3D" parent="FaceLabels" unique_id=1951014278]
+pixel_size = 0.0046
+billboard = 1
+no_depth_test = true
+modulate = Color(0.95, 0.78, 0.34, 0.92)
+outline_modulate = Color(0.05, 0.06, 0.08, 0.92)
+text = "B"
+font_size = 56
+outline_size = 10
+
+[node name="Label_D" type="Label3D" parent="FaceLabels" unique_id=493348356]
+pixel_size = 0.0046
+billboard = 1
+no_depth_test = true
+modulate = Color(0.95, 0.78, 0.34, 0.92)
+outline_modulate = Color(0.05, 0.06, 0.08, 0.92)
+text = "D"
+font_size = 56
+outline_size = 10
+
+[node name="SelectionFrame" type="Node3D" parent="." unique_id=1889996481]
+visible = false
+
+[node name="EdgeBack" type="MeshInstance3D" parent="SelectionFrame" unique_id=347943383]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.4575)
+material_override = ExtResource("2_yucis")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_1arbb")
+
+[node name="EdgeFront" type="MeshInstance3D" parent="SelectionFrame" unique_id=1361207944]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.4575)
+material_override = ExtResource("2_yucis")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_sasgu")
+
+[node name="EdgeLeft" type="MeshInstance3D" parent="SelectionFrame" unique_id=1017740285]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4575, 0, 0)
+material_override = ExtResource("2_yucis")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_jdjt4")
+
+[node name="EdgeRight" type="MeshInstance3D" parent="SelectionFrame" unique_id=1037695016]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4575, 0, 0)
+material_override = ExtResource("2_yucis")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_6l7aw")
+
+[node name="GhostPad" type="Node3D" parent="." unique_id=126218063]
+visible = false
+
+[node name="EdgeBack" type="MeshInstance3D" parent="GhostPad" unique_id=1851338650]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.395)
+material_override = ExtResource("3_8qcvd")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_v7266")
+
+[node name="EdgeFront" type="MeshInstance3D" parent="GhostPad" unique_id=1943730189]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.395)
+material_override = ExtResource("3_8qcvd")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_gs21y")
+
+[node name="EdgeLeft" type="MeshInstance3D" parent="GhostPad" unique_id=709916966]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.395, 0, 0)
+material_override = ExtResource("3_8qcvd")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_jiaki")
+
+[node name="EdgeRight" type="MeshInstance3D" parent="GhostPad" unique_id=1871761241]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.395, 0, 0)
+material_override = ExtResource("3_8qcvd")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_t6p2n")
+
+[node name="FlashMarker" type="Node3D" parent="." unique_id=1254708449]
+visible = false
+
+[node name="EdgeBack" type="MeshInstance3D" parent="FlashMarker" unique_id=106130282]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.475)
+material_override = ExtResource("4_u62g8")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_58mxl")
+
+[node name="EdgeFront" type="MeshInstance3D" parent="FlashMarker" unique_id=1657422758]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.475)
+material_override = ExtResource("4_u62g8")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_5dvix")
+
+[node name="EdgeLeft" type="MeshInstance3D" parent="FlashMarker" unique_id=217956180]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.475, 0, 0)
+material_override = ExtResource("4_u62g8")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_5eecr")
+
+[node name="EdgeRight" type="MeshInstance3D" parent="FlashMarker" unique_id=652835853]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.475, 0, 0)
+material_override = ExtResource("4_u62g8")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_od5jf")
+
+[node name="GhostPusher" parent="." unique_id=2065510493 instance=ExtResource("5_l4w03")]
+visible = false
+
+[node name="ExtensionPathOverlay" type="MultiMeshInstance3D" parent="." unique_id=1277704327]
+visible = false
+material_override = ExtResource("6_typkb")
+cast_shadow = 0
+multimesh = ExtResource("7_yucis")
+
+[node name="GhostWall" parent="." unique_id=170719760 instance=ExtResource("8_l4w03")]
+visible = false
+
+[node name="GhostCrate" parent="." unique_id=1929905728 instance=ExtResource("9_typkb")]
+visible = false
+
+[node name="GhostTarget" parent="." unique_id=1391305305 instance=ExtResource("10_1arbb")]
+visible = false

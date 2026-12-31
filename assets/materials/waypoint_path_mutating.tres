@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://be306kxwjaxvl"]
+
+[ext_resource type="Shader" uid="uid://dymbcun6bauo" path="res://assets/shaders/waypoint_path.gdshader" id="1_ag3be"]
+
+[resource]
+render_priority = -1
+shader = ExtResource("1_ag3be")
+shader_parameter/path_color = Color(1, 0.56, 0.18, 1)
+shader_parameter/core_color = Color(1, 0.88, 0.64, 1)
+shader_parameter/casing_color = Color(0.03, 0.06, 0.07, 1)
+shader_parameter/path_length = 1.0
+shader_parameter/reveal_progress = 1.0
+shader_parameter/opacity = 0.96
+shader_parameter/flow_speed = 1.45
+shader_parameter/chevron_period = 0.32
+shader_parameter/is_mutating = 1.0

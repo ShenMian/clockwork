@@ -1,0 +1,7 @@
+[gd_resource type="MultiMesh" format=3 uid="uid://e3scl4ngih7p"]
+
+[ext_resource type="BoxMesh" uid="uid://bhvydgfvpsju1" path="res://assets/meshes/overlay_path_cell.tres" id="1_dltpu"]
+
+[resource]
+transform_format = 1
+mesh = ExtResource("1_dltpu")

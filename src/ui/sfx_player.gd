@@ -52,16 +52,10 @@ func _ready() -> void:
 				AudioServer.call("register_stream_as_sample", s)
 	_master_bus = AudioServer.get_bus_index("Master")
 	_sfx_bus = AudioServer.get_bus_index("SFX")
-	if _sfx_bus < 0:
-		_sfx_bus = AudioServer.bus_count
-		AudioServer.add_bus(_sfx_bus)
-		AudioServer.set_bus_name(_sfx_bus, "SFX")
-		AudioServer.set_bus_send(_sfx_bus, "Master")
-	for i in 12:
-		var p: AudioStreamPlayer = AudioStreamPlayer.new()
-		p.bus = "SFX"
-		add_child(p)
-		_pool.append(p)
+	_pool.clear()
+	for child in get_children():
+		if child is AudioStreamPlayer:
+			_pool.append(child as AudioStreamPlayer)
 
 
 func apply_audio_settings(master_volume: float, sfx_volume: float) -> void:

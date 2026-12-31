@@ -35,7 +35,6 @@ const ELBOW_REVEAL_SHADER: Shader = preload("res://assets/shaders/elbow_reveal.g
 const WALL_DITHER_SHADER: Shader = preload("res://assets/shaders/wall_dither.gdshader")
 const HAZARD_OVERLAY_SHADER: Shader = preload("res://assets/shaders/hazard_overlay.gdshader")
 const WAYPOINT_MARKER_SHADER: Shader = preload("res://assets/shaders/waypoint_marker.gdshader")
-const WAYPOINT_PATH_PREVIEW_SCRIPT = preload("res://src/view/waypoint_path_preview.gd")
 
 const WAYPOINT_RESTORABLE_COLOR: Color = Color(0.24, 0.86, 0.78)
 const WAYPOINT_MUTATING_COLOR: Color = Color(1.0, 0.56, 0.18)
@@ -132,52 +131,17 @@ func _ensure_containers() -> void:
 	if not _core_face_mmis.is_empty():
 		return
 	for f in CubeTopology.FACE_COUNT:
-		var cm := MultiMeshInstance3D.new()
-		cm.name = "CoreFace_%d" % f
-		add_child(cm)
-		_core_face_mmis.append(cm)
+		_core_face_mmis.append(get_node("CoreFace_%d" % f) as MultiMeshInstance3D)
+		_wall_face_mmis.append(get_node("WallFace_%d" % f) as MultiMeshInstance3D)
+		_wall_shadow_mmis.append(get_node("WallShadow_%d" % f) as MultiMeshInstance3D)
 
-		var wm := MultiMeshInstance3D.new()
-		wm.name = "WallFace_%d" % f
-		add_child(wm)
-		_wall_face_mmis.append(wm)
-
-		var ws := MultiMeshInstance3D.new()
-		ws.name = "WallShadow_%d" % f
-		ws.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		ws.visible = false
-		add_child(ws)
-		_wall_shadow_mmis.append(ws)
-
-	_core_occluder = Area3D.new()
-	_core_occluder.name = "CoreOccluder"
-	_core_occluder.collision_mask = 0
-	_core_occluder.monitoring = false
-	add_child(_core_occluder)
-
-	_targets_root = Node3D.new()
-	_targets_root.name = "Targets"
-	add_child(_targets_root)
-
-	_entities_root = Node3D.new()
-	_entities_root.name = "Entities"
-	add_child(_entities_root)
-
-	_pipes_root = Node3D.new()
-	_pipes_root.name = "Pipes"
-	add_child(_pipes_root)
-
-	_waypoints_root = Node3D.new()
-	_waypoints_root.name = "Waypoints"
-	add_child(_waypoints_root)
-
-	_path_preview = WAYPOINT_PATH_PREVIEW_SCRIPT.new() as WaypointPathPreview
-	_path_preview.name = "WaypointPathPreview"
-	add_child(_path_preview)
-
-	_vfx_root = Node3D.new()
-	_vfx_root.name = "Effects"
-	add_child(_vfx_root)
+	_core_occluder = $CoreOccluder as Area3D
+	_targets_root = $Targets as Node3D
+	_entities_root = $Entities as Node3D
+	_pipes_root = $Pipes as Node3D
+	_waypoints_root = $Waypoints as Node3D
+	_path_preview = $WaypointPathPreview as WaypointPathPreview
+	_vfx_root = $Effects as Node3D
 
 
 func is_animating() -> bool:
@@ -1067,14 +1031,10 @@ func _build_core_multimesh() -> void:
 				i += 1
 		_core_face_mmis[f].multimesh = mm
 
-	for child in _core_occluder.get_children():
-		child.queue_free()
-	var cs: CollisionShape3D = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
+	var cs: CollisionShape3D = _core_occluder.get_node_or_null("CoreOccluderShape") as CollisionShape3D
+	var box: BoxShape3D = cs.shape as BoxShape3D
 	var s: float = maxf(0.1, float(n) * CubeTransform.CELL_SIZE - CORE_OCCLUDER_INSET * 2.0)
 	box.size = Vector3(s, s, s)
-	cs.shape = box
-	_core_occluder.add_child(cs)
 	if _last_cam_pos.is_finite():
 		update_face_culling(_last_cam_pos)
 

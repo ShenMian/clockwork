@@ -57,6 +57,11 @@ layout_mode = 2
 shortcut = SubResource("Shortcut_back")
 text = "UI_LEVELS_BACK"
 
+[node name="BtnCustomTab" type="Button" parent="Margin/VBox/TopBar" unique_id=1319250483]
+custom_minimum_size = Vector2(84, 36)
+layout_mode = 2
+text = "UI_LEVELS_CUSTOM"
+
 [node name="Title" type="Label" parent="Margin/VBox/TopBar" unique_id=889782162]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -103,3 +108,28 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 1
 script = ExtResource("2_vgrid")
+
+[node name="CustomScroll" type="ScrollContainer" parent="Margin/VBox" unique_id=968799091]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/CustomScroll" unique_id=1293553574]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_right = 14
+
+[node name="CustomGrid" type="GridContainer" parent="Margin/VBox/CustomScroll/Margin" unique_id=1532765486]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 4
+
+[node name="CustomEmptyLabel" type="Label" parent="Margin/VBox/CustomScroll/Margin/CustomGrid" unique_id=113547195]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.66, 0.73, 1)
+theme_override_font_sizes/font_size = 14

@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dsk27g8dksncs"]
 
 [ext_resource type="Script" uid="uid://cabqjl44t60te" path="res://src/ui/level_thumbnail_renderer.gd" id="1_renderer"]
-[ext_resource type="Shader" path="res://assets/shaders/studio_sky.gdshader" id="2_studio_sky"]
+[ext_resource type="Shader" uid="uid://jyldgq0y4nyp" path="res://assets/shaders/studio_sky.gdshader" id="2_studio_sky"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky_thumb"]
 shader = ExtResource("2_studio_sky")
@@ -36,6 +36,7 @@ render_target_update_mode = 0
 environment = SubResource("Environment_thumb")
 
 [node name="CameraRig" type="Node3D" parent="Viewport" unique_id=751921167]
+transform = Transform3D(0.70710677, -0.40820402, 0.57738155, 0, 0.81654084, 0.5772877, -0.70710677, -0.40820402, 0.57738155, 0, 0, 0)
 
 [node name="Camera3D" type="Camera3D" parent="Viewport/CameraRig" unique_id=99402776]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 10.6)
@@ -63,3 +64,11 @@ light_specular = 0.65
 sky_mode = 1
 
 [node name="BoardRoot" type="Node3D" parent="Viewport" unique_id=873151465]
+
+[node name="CoreMultiMesh" type="MultiMeshInstance3D" parent="Viewport/BoardRoot" unique_id=835129792]
+
+[node name="BackWallsMultiMesh" type="MultiMeshInstance3D" parent="Viewport/BoardRoot" unique_id=83579065]
+
+[node name="FrontWallsMultiMesh" type="MultiMeshInstance3D" parent="Viewport/BoardRoot" unique_id=943491462]
+visible = false
+ignore_occlusion_culling = true

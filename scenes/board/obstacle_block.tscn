@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://bhoqo8e151p82"]
+
+[ext_resource type="PackedScene" uid="uid://cfvp52vdayt2g" path="res://assets/models/obstacle_block.glb" id="1_ayv8c"]
+
+[node name="ObstacleBlock" type="Node3D" unique_id=170719760]
+
+[node name="Model" parent="." unique_id=915795308 instance=ExtResource("1_ayv8c")]

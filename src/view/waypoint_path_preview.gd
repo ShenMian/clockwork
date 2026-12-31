@@ -2,11 +2,8 @@ class_name WaypointPathPreview
 extends MeshInstance3D
 ## Draws a surface-hugging guidance track along a crate's waypoint trajectory.
 
-const PATH_SHADER: Shader = preload("res://assets/shaders/waypoint_path.gdshader")
-const RESTORABLE_COLOR: Color = Color(0.24, 0.86, 0.78)
-const RESTORABLE_CORE_COLOR: Color = Color(0.76, 1.0, 0.96)
-const MUTATING_COLOR: Color = Color(1.0, 0.56, 0.18)
-const MUTATING_CORE_COLOR: Color = Color(1.0, 0.88, 0.64)
+const RESTORABLE_MATERIAL: ShaderMaterial = preload("res://assets/materials/waypoint_path_restorable.tres")
+const MUTATING_MATERIAL: ShaderMaterial = preload("res://assets/materials/waypoint_path_mutating.tres")
 const CORNER_RADIUS: float = 0.38
 const REVERSAL_CORNER_RADIUS: float = 0.30
 const CORNER_RESOLUTION: int = 12
@@ -24,7 +21,6 @@ const END_TRIM: float = 0.39
 const MIN_VISIBLE_LEN: float = 0.22
 const REVEAL_DURATION: float = 0.18
 
-var _materials: Dictionary = {}
 var _active_material: ShaderMaterial = null
 var _reveal_tween: Tween = null
 var _last_signature: String = ""
@@ -104,24 +100,7 @@ func _kill_reveal_tween() -> void:
 
 
 func _get_material(is_mutating: bool) -> ShaderMaterial:
-	var key: int = 1 if is_mutating else 0
-	if _materials.has(key):
-		return _materials[key] as ShaderMaterial
-	var sm := ShaderMaterial.new()
-	sm.shader = PATH_SHADER
-	# Draw just beneath translucent waypoint pads/shells so docked tips tuck cleanly.
-	sm.render_priority = -1
-	sm.set_shader_parameter(
-		"path_color", MUTATING_COLOR if is_mutating else RESTORABLE_COLOR
-	)
-	sm.set_shader_parameter(
-		"core_color", MUTATING_CORE_COLOR if is_mutating else RESTORABLE_CORE_COLOR
-	)
-	sm.set_shader_parameter("is_mutating", 1.0 if is_mutating else 0.0)
-	sm.set_shader_parameter("flow_speed", 1.45 if is_mutating else 1.1)
-	sm.set_shader_parameter("chevron_period", 0.32 if is_mutating else 0.38)
-	_materials[key] = sm
-	return sm
+	return MUTATING_MATERIAL if is_mutating else RESTORABLE_MATERIAL
 
 
 ## Builds the ribbon mesh in board space for a sequence of adjacent cells.

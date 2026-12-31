@@ -1,0 +1,26 @@
+[gd_scene format=3 uid="uid://dnjbas1t5vfdl"]
+
+[ext_resource type="PackedScene" uid="uid://ctejcmpsmoky0" path="res://scenes/ui/level_preview_card.tscn" id="1_chfou"]
+
+[node name="CustomLevelCard" type="VBoxContainer" unique_id=710745814]
+custom_minimum_size = Vector2(152, 0)
+theme_override_constants/separation = 4
+
+[node name="Card" parent="." unique_id=569815843 instance=ExtResource("1_chfou")]
+custom_minimum_size = Vector2(152, 180)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TitleLabel" type="Label" parent="." unique_id=615954665]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.92, 0.95, 1)
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="EditButton" type="Button" parent="." unique_id=92639917]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "UI_LEVELS_EDIT"

@@ -7,7 +7,7 @@ extends Node
 signal thumbnail_ready(key: String, texture: Texture2D)
 
 const BOARD_SIZE: int = 4
-const CAMERA_DIST: float = 10.6
+const SLOT_SCENE: PackedScene = preload("res://scenes/ui/thumbnail_slot.tscn")
 
 const CORE_MODEL: PackedScene = preload("res://assets/models/core_cell.glb")
 const OBSTACLE_MODEL: PackedScene = preload("res://assets/models/obstacle_block.glb")
@@ -20,9 +20,11 @@ const GLOW_AMBER_MAT: Material = preload("res://assets/materials/mat_glow_amber.
 @onready var _camera_rig: Node3D = $Viewport/CameraRig
 @onready var _camera: Camera3D = $Viewport/CameraRig/Camera3D
 @onready var _board_root: Node3D = $Viewport/BoardRoot
+@onready var _core_mmi: MultiMeshInstance3D = $Viewport/BoardRoot/CoreMultiMesh
+@onready var _back_walls_mmi: MultiMeshInstance3D = $Viewport/BoardRoot/BackWallsMultiMesh
+@onready var _front_walls_mm: MultiMeshInstance3D = $Viewport/BoardRoot/FrontWallsMultiMesh
 
 var _initialized: bool = false
-var _front_walls_mm: MultiMeshInstance3D = null
 var _crate_pool: Array[Node3D] = []
 var _piston_pool: Array[Node3D] = []
 var _target_pool: Array[Node3D] = []
@@ -70,12 +72,6 @@ func _ensure_stage() -> void:
 		_camera = $Viewport/CameraRig/Camera3D
 		_board_root = $Viewport/BoardRoot
 
-	# Golden isometric angle matching OrbitCameraRig.reset_view()
-	_camera_rig.basis = (
-		Basis(Vector3.UP, deg_to_rad(45.0)) * Basis(Vector3.RIGHT, deg_to_rad(-35.26))
-	).orthonormalized()
-	_camera.position = Vector3(0.0, 0.0, CAMERA_DIST)
-
 	_build_static_core_and_back_walls()
 	_build_front_walls_multimesh()
 	# Stage viewport only hosts the shared World3D and lights; never renders directly.
@@ -89,20 +85,13 @@ func _acquire_slot() -> SubViewport:
 		return reused
 
 	if _slot_vps.size() < _max_pool_size:
-		var slot := SubViewport.new()
-		slot.own_world_3d = false
+		var slot: SubViewport = SLOT_SCENE.instantiate() as SubViewport
 		slot.world_3d = _stage_vp.find_world_3d()
-		slot.transparent_bg = true
-		slot.msaa_3d = Viewport.MSAA_DISABLED
 		slot.size = Vector2i(_thumb_size, _thumb_size)
-		slot.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		slot.gui_disable_input = true
 
-		var cam := Camera3D.new()
+		var cam: Camera3D = slot.get_node("Camera3D") as Camera3D
 		cam.fov = _camera.fov
 		cam.transform = _camera_rig.transform * _camera.transform
-		cam.current = true
-		slot.add_child(cam)
 
 		add_child(slot)
 		_slot_vps.append(slot)
@@ -321,8 +310,6 @@ func _find_mesh_recursive(node: Node) -> Mesh:
 func _build_static_core_and_back_walls() -> void:
 	var core_mesh: Mesh = _extract_first_mesh(CORE_MODEL)
 	if core_mesh != null:
-		var core_mmi := MultiMeshInstance3D.new()
-		core_mmi.name = "CoreMultiMesh"
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = core_mesh
@@ -334,13 +321,10 @@ func _build_static_core_and_back_walls() -> void:
 				for c in BOARD_SIZE:
 					mm.set_instance_transform(i, Transform3D(b, CubeTransform.core_cell_position(f, r, c, BOARD_SIZE)))
 					i += 1
-		core_mmi.multimesh = mm
-		_board_root.add_child(core_mmi)
+		_core_mmi.multimesh = mm
 
 	var wall_mesh: Mesh = _extract_first_mesh(OBSTACLE_MODEL)
 	if wall_mesh != null:
-		var back_mmi := MultiMeshInstance3D.new()
-		back_mmi.name = "BackWallsMultiMesh"
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = wall_mesh
@@ -351,13 +335,10 @@ func _build_static_core_and_back_walls() -> void:
 				for c in BOARD_SIZE:
 					mm.set_instance_transform(i, CubeTransform.cell_transform(f, r, c, BOARD_SIZE))
 					i += 1
-		back_mmi.multimesh = mm
-		_board_root.add_child(back_mmi)
+		_back_walls_mmi.multimesh = mm
 
 
 func _build_front_walls_multimesh() -> void:
-	_front_walls_mm = MultiMeshInstance3D.new()
-	_front_walls_mm.name = "FrontWallsMultiMesh"
 	var bounds := AABB(Vector3(-4.0, -4.0, -4.0), Vector3(8.0, 8.0, 8.0))
 	_front_walls_mm.custom_aabb = bounds
 	_front_walls_mm.ignore_occlusion_culling = true
@@ -370,4 +351,3 @@ func _build_front_walls_multimesh() -> void:
 	mm.custom_aabb = bounds
 	_front_walls_mm.multimesh = mm
 	_front_walls_mm.visible = false
-	_board_root.add_child(_front_walls_mm)

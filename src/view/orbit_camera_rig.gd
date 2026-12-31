@@ -60,7 +60,7 @@ var _yaw: float = deg_to_rad(45.0)
 var _pitch: float = deg_to_rad(-35.26)
 var _target_yaw: float = deg_to_rad(45.0)
 var _target_pitch: float = deg_to_rad(-35.26)
-var _camera: Camera3D = null
+@onready var _camera: Camera3D = $Camera3D
 
 # Pointer / touch tracking
 var _lmb_down: bool = false
@@ -87,11 +87,6 @@ var _last_hover_screen_pos: Vector2 = Vector2(-1.0, -1.0)
 
 func _ready() -> void:
 	_base_max_distance = max_distance
-	_camera = get_node_or_null("Camera3D") as Camera3D
-	if _camera == null:
-		_camera = Camera3D.new()
-		_camera.name = "Camera3D"
-		add_child(_camera)
 	reset_view()
 	get_viewport().size_changed.connect(_update_camera_framing)
 	_update_camera_framing()

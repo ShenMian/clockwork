@@ -23,7 +23,10 @@ var _diff_normal_style: StyleBoxFlat = null
 var _diff_hover_style: StyleBoxFlat = null
 var _diff_active_style: StyleBoxFlat = null
 
-const SAVE_DEBOUNCE_SEC: float = 1.5
+const CUSTOM_LEVEL_CARD_SCENE: PackedScene = preload("res://scenes/ui/custom_level_card.tscn")
+const DIFF_NORMAL_STYLE: StyleBoxFlat = preload("res://assets/ui/style_diff_normal.tres")
+const DIFF_HOVER_STYLE: StyleBoxFlat = preload("res://assets/ui/style_diff_hover.tres")
+const DIFF_ACTIVE_STYLE: StyleBoxFlat = preload("res://assets/ui/style_diff_active.tres")
 const BASE_STEP_DURATION: float = 0.09
 const WAYPOINT_MAX_STATES: int = 50000
 const DEADLOCK_FX_IN_SEC: float = 0.28
@@ -72,9 +75,6 @@ var _custom_current_entry: Dictionary = {}
 var _custom_play_list: Array[Dictionary] = []
 var _custom_store: CustomLevelStore = null
 var _show_custom_levels: bool = false
-var _custom_scroll: ScrollContainer = null
-var _custom_grid: GridContainer = null
-var _custom_tab_btn: Button = null
 var _custom_entries_by_idx: Dictionary = {}
 var _custom_card_by_key: Dictionary = {}
 var _custom_cards: Array[LevelPreviewCard] = []
@@ -89,6 +89,10 @@ var _custom_cards: Array[LevelPreviewCard] = []
 @onready var _diff_bar: HBoxContainer = $UI/LevelSelect/Margin/VBox/DiffGroup/DiffScroll/DiffBar
 @onready var _virtual_scroll: ScrollContainer = $UI/LevelSelect/Margin/VBox/VirtualScroll
 @onready var _virtual_grid: VirtualLevelGrid = $UI/LevelSelect/Margin/VBox/VirtualScroll/VirtualContent
+@onready var _custom_tab_btn: Button = $UI/LevelSelect/Margin/VBox/TopBar/BtnCustomTab
+@onready var _custom_scroll: ScrollContainer = $UI/LevelSelect/Margin/VBox/CustomScroll
+@onready var _custom_grid: GridContainer = $UI/LevelSelect/Margin/VBox/CustomScroll/Margin/CustomGrid
+@onready var _custom_empty_label: Label = $UI/LevelSelect/Margin/VBox/CustomScroll/Margin/CustomGrid/CustomEmptyLabel
 @onready var _thumb_renderer: LevelThumbnailRenderer = $UI/LevelSelect/ThumbnailRenderer
 @onready var _hud: Control = $UI/Hud
 @onready var _victory_overlay: Control = $UI/VictoryOverlay
@@ -149,11 +153,8 @@ func _apply_web_font() -> void:
 
 
 func _setup_save_debounce() -> void:
-	_save_timer = Timer.new()
-	_save_timer.one_shot = true
-	_save_timer.wait_time = SAVE_DEBOUNCE_SEC
+	_save_timer = $SaveTimer as Timer
 	_save_timer.timeout.connect(_flush_save)
-	add_child(_save_timer)
 
 	if OS.has_feature("web") and ClassDB.class_exists("JavaScriptBridge"):
 		_web_flush_cb = JavaScriptBridge.create_callback(func(_args: Array) -> void:
@@ -723,21 +724,9 @@ func _show_screen(scr: Screen) -> void:
 
 
 func _build_difficulty_bar() -> void:
-	_diff_normal_style = StyleBoxFlat.new()
-	_diff_normal_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	_diff_normal_style.border_color = Color(0.0, 0.0, 0.0, 0.0)
-	_diff_normal_style.border_width_bottom = 2
-	_diff_normal_style.content_margin_left = 12.0
-	_diff_normal_style.content_margin_right = 12.0
-	_diff_normal_style.content_margin_top = 6.0
-	_diff_normal_style.content_margin_bottom = 6.0
-
-	_diff_hover_style = _diff_normal_style.duplicate() as StyleBoxFlat
-	_diff_hover_style.bg_color = Color(1.0, 1.0, 1.0, 0.04)
-	_diff_hover_style.border_color = Color(0.91, 0.72, 0.29, 0.4)
-
-	_diff_active_style = _diff_normal_style.duplicate() as StyleBoxFlat
-	_diff_active_style.border_color = Color(0.91, 0.72, 0.29, 1.0)
+	_diff_normal_style = DIFF_NORMAL_STYLE
+	_diff_hover_style = DIFF_HOVER_STYLE
+	_diff_active_style = DIFF_ACTIVE_STYLE
 
 	_diff_buttons.clear()
 	for diff in GameCatalog.get_difficulties():
@@ -1553,38 +1542,9 @@ func _restore_world_from_editor() -> void:
 
 
 func _build_custom_tab_ui() -> void:
-	if _level_select == null or _custom_scroll != null:
+	if _level_select == null:
 		return
-	var top_bar: HBoxContainer = _level_select.get_node_or_null("Margin/VBox/TopBar") as HBoxContainer
-	if top_bar != null:
-		_custom_tab_btn = Button.new()
-		_custom_tab_btn.name = "BtnCustomTab"
-		_custom_tab_btn.custom_minimum_size = Vector2(84, 36)
-		_custom_tab_btn.text = tr("UI_LEVELS_CUSTOM")
-		_custom_tab_btn.pressed.connect(_on_custom_tab_pressed)
-		top_bar.add_child(_custom_tab_btn)
-		top_bar.move_child(_custom_tab_btn, 1)
-	var vbox: VBoxContainer = _level_select.get_node_or_null("Margin/VBox") as VBoxContainer
-	if vbox == null:
-		return
-	_custom_scroll = ScrollContainer.new()
-	_custom_scroll.name = "CustomScroll"
-	_custom_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_custom_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_custom_scroll.visible = false
-	vbox.add_child(_custom_scroll)
-	var margin := MarginContainer.new()
-	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_left", 4)
-	margin.add_theme_constant_override("margin_right", 14)
-	_custom_scroll.add_child(margin)
-	_custom_grid = GridContainer.new()
-	_custom_grid.name = "CustomGrid"
-	_custom_grid.columns = 4
-	_custom_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_custom_grid.add_theme_constant_override("h_separation", 12)
-	_custom_grid.add_theme_constant_override("v_separation", 12)
-	margin.add_child(_custom_grid)
+	_custom_tab_btn.pressed.connect(_on_custom_tab_pressed)
 	if _thumb_renderer != null:
 		_thumb_renderer.thumbnail_ready.connect(_on_custom_thumbnail_ready)
 
@@ -1606,7 +1566,8 @@ func _populate_custom_levels() -> void:
 	if _custom_grid == null:
 		return
 	for c in _custom_grid.get_children():
-		c.queue_free()
+		if c != _custom_empty_label:
+			c.queue_free()
 	_custom_cards.clear()
 	_custom_card_by_key.clear()
 	_custom_entries_by_idx.clear()
@@ -1616,49 +1577,32 @@ func _populate_custom_levels() -> void:
 	if progress != null:
 		progress.text = str(entries.size())
 	if entries.is_empty():
-		var empty_lbl := Label.new()
-		empty_lbl.text = tr("UI_LEVELS_CUSTOM_EMPTY")
-		empty_lbl.add_theme_font_size_override("font_size", 14)
-		empty_lbl.add_theme_color_override("font_color", Color(0.62, 0.66, 0.73, 1.0))
-		_custom_grid.add_child(empty_lbl)
+		_custom_empty_label.text = tr("UI_LEVELS_CUSTOM_EMPTY")
+		_custom_empty_label.visible = true
 		return
-	var card_scene: PackedScene = load("res://scenes/ui/level_preview_card.tscn") as PackedScene
+	_custom_empty_label.visible = false
 	for i in entries.size():
 		var entry: Dictionary = entries[i]
 		var key: String = "custom:%s#%d" % [str(entry.get("path", "")), int(entry.get("index", 0))]
-		var wrapper := VBoxContainer.new()
-		wrapper.add_theme_constant_override("separation", 4)
-		wrapper.custom_minimum_size = Vector2(152, 0)
-		var card: LevelPreviewCard = card_scene.instantiate() as LevelPreviewCard
-		card.custom_minimum_size = Vector2(152, 180)
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var wrapper: VBoxContainer = CUSTOM_LEVEL_CARD_SCENE.instantiate() as VBoxContainer
+		var card: LevelPreviewCard = wrapper.get_node("Card") as LevelPreviewCard
+		var title_lbl: Label = wrapper.get_node("TitleLabel") as Label
+		var edit_btn: Button = wrapper.get_node("EditButton") as Button
 		var cached_tex: Texture2D = _thumb_renderer.get_cached(key) if _thumb_renderer != null else null
 		card.bind(i + 1, key, int(entry.get("par", 0)), 0, false, cached_tex)
 		card.level_selected.connect(_on_custom_card_selected)
-		wrapper.add_child(card)
 		_custom_cards.append(card)
 		_custom_card_by_key[key] = card
 		_custom_entries_by_idx[i + 1] = entry
-		var title_lbl := Label.new()
 		var title_text: String = str(entry.get("title", ""))
 		if title_text.is_empty():
 			title_text = str(entry.get("id", "Untitled"))
 		title_lbl.text = title_text
-		title_lbl.clip_text = true
-		title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title_lbl.add_theme_font_size_override("font_size", 12)
-		title_lbl.add_theme_color_override("font_color", Color(0.9, 0.92, 0.95, 1.0))
-		wrapper.add_child(title_lbl)
-		var edit_btn := Button.new()
 		edit_btn.text = tr("UI_LEVELS_EDIT")
-		edit_btn.custom_minimum_size = Vector2(0, 30)
-		edit_btn.add_theme_font_size_override("font_size", 12)
 		edit_btn.pressed.connect(func() -> void:
 			_sfx.play_ui_click()
 			_open_editor_with_entry(entry)
 		)
-		wrapper.add_child(edit_btn)
 		_custom_grid.add_child(wrapper)
 		if _thumb_renderer != null and cached_tex == null:
 			_thumb_renderer.request(key, str(entry.get("grid", "")))

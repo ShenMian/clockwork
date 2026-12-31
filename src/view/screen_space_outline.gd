@@ -7,7 +7,6 @@ extends Node
 ## the result with a canvas_item post-process shader below the HUD.
 
 const OutlineLayer = preload("res://src/view/outline_layer.gd")
-const POST_SHADER: Shader = preload("res://assets/shaders/outline_post.gdshader")
 
 @export var camera_path: NodePath = ^"../World/OrbitCameraRig/Camera3D"
 @export var source_viewport_path: NodePath
@@ -31,18 +30,18 @@ const POST_SHADER: Shader = preload("res://assets/shaders/outline_post.gdshader"
 
 var _main_camera: Camera3D = null
 var _source_viewport: Viewport = null
-var _outline_viewport: SubViewport = null
-var _outline_camera: Camera3D = null
-var _canvas_layer: CanvasLayer = null
-var _outline_rect: TextureRect = null
-var _material: ShaderMaterial = null
-var _silhouette_environment: Environment = null
 var _active: bool = false
+
+@onready var _outline_viewport: SubViewport = $OutlineViewport
+@onready var _outline_camera: Camera3D = $OutlineViewport/OutlineCamera
+@onready var _canvas_layer: CanvasLayer = $OutlineLayer
+@onready var _outline_rect: TextureRect = $OutlineLayer/OutlineOverlay
+@onready var _material: ShaderMaterial = _outline_rect.material as ShaderMaterial
 
 
 func _ready() -> void:
 	_resolve_nodes()
-	_build_pass()
+	_bind_scene_nodes()
 	_connect_size_signal()
 	set_active(false)
 
@@ -93,54 +92,11 @@ func _resolve_nodes() -> void:
 		_source_viewport = get_viewport()
 
 
-func _build_pass() -> void:
-	_silhouette_environment = Environment.new()
-	_silhouette_environment.background_mode = Environment.BG_CLEAR_COLOR
-	_silhouette_environment.background_color = Color(0.0, 0.0, 0.0, 0.0)
-	_silhouette_environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
-	_silhouette_environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	_silhouette_environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	_silhouette_environment.glow_enabled = false
-	_silhouette_environment.ssao_enabled = false
-
-	_outline_viewport = SubViewport.new()
-	_outline_viewport.name = "OutlineViewport"
-	_outline_viewport.transparent_bg = true
-	_outline_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_outline_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
-	_outline_viewport.handle_input_locally = false
-	_outline_viewport.gui_disable_input = true
-	_outline_viewport.size = _target_viewport_size()
-	add_child(_outline_viewport)
-
+func _bind_scene_nodes() -> void:
+	_canvas_layer.layer = canvas_layer_index
+	_outline_rect.texture = _outline_viewport.get_texture()
 	if _source_viewport != null:
 		_outline_viewport.world_3d = _source_viewport.find_world_3d()
-
-	_outline_camera = Camera3D.new()
-	_outline_camera.name = "OutlineCamera"
-	_outline_camera.cull_mask = OutlineLayer.LAYER_MASK
-	_outline_camera.environment = _silhouette_environment
-	_outline_camera.current = true
-	_outline_viewport.add_child(_outline_camera)
-
-	_canvas_layer = CanvasLayer.new()
-	_canvas_layer.name = "OutlineLayer"
-	_canvas_layer.layer = canvas_layer_index
-	add_child(_canvas_layer)
-
-	_outline_rect = TextureRect.new()
-	_outline_rect.name = "OutlineOverlay"
-	_outline_rect.texture = _outline_viewport.get_texture()
-	_outline_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_outline_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	_outline_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_outline_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_canvas_layer.add_child(_outline_rect)
-	_outline_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	_material = ShaderMaterial.new()
-	_material.shader = POST_SHADER
-	_outline_rect.material = _material
 	_apply_shader_parameters()
 
 

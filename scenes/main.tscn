@@ -5,16 +5,17 @@
 [ext_resource type="Script" uid="uid://c5op7uke3ce0s" path="res://src/view/board_view_3d.gd" id="3_view"]
 [ext_resource type="Script" uid="uid://c7itgo1863uph" path="res://src/ui/sfx_player.gd" id="4_sfx"]
 [ext_resource type="PackedScene" uid="uid://4ykqy8kqlpqi" path="res://scenes/vfx/ambient_dust.tscn" id="4_ya4ey"]
+[ext_resource type="Script" uid="uid://cr1saj14n1lkj" path="res://src/view/waypoint_path_preview.gd" id="5_jbj1t"]
 [ext_resource type="PackedScene" uid="uid://cicwcsmy7pnvd" path="res://scenes/ui/main_menu.tscn" id="5_menu"]
 [ext_resource type="PackedScene" uid="uid://c02leyjtbnry6" path="res://scenes/ui/level_select.tscn" id="8_level"]
 [ext_resource type="PackedScene" uid="uid://lsvafm3l8vel" path="res://scenes/ui/hud.tscn" id="9_hud"]
 [ext_resource type="PackedScene" uid="uid://bx2o4nw3rc07v" path="res://scenes/ui/victory_overlay.tscn" id="10_victory"]
 [ext_resource type="PackedScene" uid="uid://fa1ug2bhe38d" path="res://scenes/ui/settings_overlay.tscn" id="11_settings"]
-[ext_resource type="Script" uid="uid://c3qb2jycenfb8" path="res://src/view/screen_space_outline.gd" id="12_outline"]
-[ext_resource type="PackedScene" path="res://scenes/ui/solver_panel.tscn" id="13_solver"]
-[ext_resource type="PackedScene" path="res://scenes/ui/level_editor.tscn" id="15_editor"]
+[ext_resource type="PackedScene" uid="uid://doomo5evt7fhm" path="res://scenes/ui/solver_panel.tscn" id="13_solver"]
 [ext_resource type="Shader" uid="uid://bdeg0oiu7rjxe" path="res://assets/shaders/deadlock_border.gdshader" id="14_deadlock_border"]
-[ext_resource type="Shader" path="res://assets/shaders/studio_sky.gdshader" id="16_studio_sky"]
+[ext_resource type="PackedScene" uid="uid://4db6745gt2co" path="res://scenes/ui/level_editor.tscn" id="15_editor"]
+[ext_resource type="PackedScene" uid="uid://bd5v5oii2eeue" path="res://scenes/vfx/screen_space_outline.tscn" id="15_jkv2x"]
+[ext_resource type="Shader" uid="uid://jyldgq0y4nyp" path="res://assets/shaders/studio_sky.gdshader" id="16_studio_sky"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("16_studio_sky")
@@ -51,6 +52,9 @@ glow_hdr_scale = 1.5
 adjustment_enabled = true
 adjustment_contrast = 1.13
 adjustment_saturation = 1.15
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_muem4"]
+size = Vector3(7.6, 7.6, 7.6)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_deadlock_border"]
 shader = ExtResource("14_deadlock_border")
@@ -115,13 +119,114 @@ sky_mode = 1
 [node name="BoardView3D" type="Node3D" parent="World" unique_id=1321514117]
 script = ExtResource("3_view")
 
+[node name="CoreFace_0" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=389643013]
+
+[node name="WallFace_0" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=48705412]
+
+[node name="WallShadow_0" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=1447280496]
+visible = false
+cast_shadow = 3
+
+[node name="CoreFace_1" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=928690635]
+
+[node name="WallFace_1" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=493991664]
+
+[node name="WallShadow_1" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=1285228838]
+visible = false
+cast_shadow = 3
+
+[node name="CoreFace_2" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=224716626]
+
+[node name="WallFace_2" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=1073962160]
+
+[node name="WallShadow_2" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=954925103]
+visible = false
+cast_shadow = 3
+
+[node name="CoreFace_3" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=1279563350]
+
+[node name="WallFace_3" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=1912115889]
+
+[node name="WallShadow_3" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=1297585364]
+visible = false
+cast_shadow = 3
+
+[node name="CoreFace_4" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=926192411]
+
+[node name="WallFace_4" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=88007309]
+
+[node name="WallShadow_4" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=964912426]
+visible = false
+cast_shadow = 3
+
+[node name="CoreFace_5" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=1315882581]
+
+[node name="WallFace_5" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=1129208706]
+
+[node name="WallShadow_5" type="MultiMeshInstance3D" parent="World/BoardView3D" unique_id=522637669]
+visible = false
+cast_shadow = 3
+
+[node name="CoreOccluder" type="Area3D" parent="World/BoardView3D" unique_id=2025358866]
+collision_mask = 0
+monitoring = false
+
+[node name="CoreOccluderShape" type="CollisionShape3D" parent="World/BoardView3D/CoreOccluder" unique_id=753681386]
+shape = SubResource("BoxShape3D_muem4")
+
+[node name="Targets" type="Node3D" parent="World/BoardView3D" unique_id=1278627930]
+
+[node name="Entities" type="Node3D" parent="World/BoardView3D" unique_id=474930250]
+
+[node name="Pipes" type="Node3D" parent="World/BoardView3D" unique_id=559465552]
+
+[node name="Waypoints" type="Node3D" parent="World/BoardView3D" unique_id=1171150051]
+
+[node name="Effects" type="Node3D" parent="World/BoardView3D" unique_id=498156021]
+
+[node name="WaypointPathPreview" type="MeshInstance3D" parent="World/BoardView3D" unique_id=1484767597]
+script = ExtResource("5_jbj1t")
+
 [node name="AmbientDust" parent="World" unique_id=1103003224 instance=ExtResource("4_ya4ey")]
 
 [node name="SfxPlayer" type="Node" parent="." unique_id=1718819920]
 script = ExtResource("4_sfx")
 
-[node name="ScreenSpaceOutline" type="Node" parent="." unique_id=699883027]
-script = ExtResource("12_outline")
+[node name="SfxVoice0" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=183885420]
+bus = &"SFX"
+
+[node name="SfxVoice1" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=46825652]
+bus = &"SFX"
+
+[node name="SfxVoice2" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=1760501244]
+bus = &"SFX"
+
+[node name="SfxVoice3" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=620317862]
+bus = &"SFX"
+
+[node name="SfxVoice4" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=1438268192]
+bus = &"SFX"
+
+[node name="SfxVoice5" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=1288079959]
+bus = &"SFX"
+
+[node name="SfxVoice6" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=456214438]
+bus = &"SFX"
+
+[node name="SfxVoice7" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=510163796]
+bus = &"SFX"
+
+[node name="SfxVoice8" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=491616557]
+bus = &"SFX"
+
+[node name="SfxVoice9" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=745082793]
+bus = &"SFX"
+
+[node name="SfxVoice10" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=1005033626]
+bus = &"SFX"
+
+[node name="SfxVoice11" type="AudioStreamPlayer" parent="SfxPlayer" unique_id=982799939]
+bus = &"SFX"
 
 [node name="UI" type="CanvasLayer" parent="." unique_id=218931206]
 
@@ -153,3 +258,9 @@ visible = false
 
 [node name="LevelEditor" parent="UI" unique_id=1800000040 instance=ExtResource("15_editor")]
 visible = false
+
+[node name="ScreenSpaceOutline" parent="." unique_id=1347516911 instance=ExtResource("15_jkv2x")]
+
+[node name="SaveTimer" type="Timer" parent="." unique_id=769095462]
+wait_time = 1.5
+one_shot = true
