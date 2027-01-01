@@ -29,7 +29,7 @@ const PISTON_SCENE: PackedScene = preload("res://scenes/board/piston.tscn")
 const TARGET_SCENE: PackedScene = preload("res://scenes/board/target_zone.tscn")
 const WAYPOINT_MARKER_SCENE: PackedScene = preload("res://scenes/board/waypoint_marker.tscn")
 
-const GLOW_AMBER_MAT: Material = preload("res://assets/materials/mat_glow_amber.tres")
+const TARGET_GLASS_ON_MAT: Material = preload("res://assets/materials/mat_target_glass_on.tres")
 const OutlineLayer = preload("res://src/view/outline_layer.gd")
 const ELBOW_REVEAL_SHADER: Shader = preload("res://assets/shaders/elbow_reveal.gdshader")
 const WALL_DITHER_SHADER: Shader = preload("res://assets/shaders/wall_dither.gdshader")
@@ -1124,9 +1124,9 @@ func _set_node_emissive_boost(node: Node, active: bool) -> void:
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null:
-			# TargetZone slot 3 switches the corner studs to amber when occupied.
+			# TargetZone slot 3 switches the glass lamp modules to mint-cyan-green when occupied.
 			if mi.get_surface_override_material_count() >= 4:
-				mi.set_surface_override_material(3, GLOW_AMBER_MAT if active else null)
+				mi.set_surface_override_material(3, TARGET_GLASS_ON_MAT if active else null)
 	for c in node.get_children():
 		_set_node_emissive_boost(c, active)
 

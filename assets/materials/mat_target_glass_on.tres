@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/target_glass.gdshader" id="1_glass"]
+
+[resource]
+resource_name = "Mat_Target_Glass_On"
+shader = ExtResource("1_glass")
+shader_parameter/glass_color = Color(0.07, 0.34, 0.26, 1)
+shader_parameter/edge_tint = Color(0.18, 0.62, 0.48, 1)
+shader_parameter/emission_core = Color(0.24, 1.0, 0.72, 1)
+shader_parameter/emission_outer = Color(0.06, 0.60, 0.42, 1)
+shader_parameter/emission_strength = 1.65
+shader_parameter/base_alpha = 0.76
+shader_parameter/fresnel_alpha = 0.22
+shader_parameter/roughness_val = 0.05
+shader_parameter/metallic_val = 0.08

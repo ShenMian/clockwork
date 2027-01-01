@@ -14,7 +14,7 @@ const OBSTACLE_MODEL: PackedScene = preload("res://assets/models/obstacle_block.
 const CRATE_SCENE: PackedScene = preload("res://scenes/board/crate.tscn")
 const PISTON_SCENE: PackedScene = preload("res://scenes/board/piston.tscn")
 const TARGET_SCENE: PackedScene = preload("res://scenes/board/target_zone.tscn")
-const GLOW_AMBER_MAT: Material = preload("res://assets/materials/mat_glow_amber.tres")
+const TARGET_GLASS_ON_MAT: Material = preload("res://assets/materials/mat_target_glass_on.tres")
 
 @onready var _stage_vp: SubViewport = $Viewport
 @onready var _camera_rig: Node3D = $Viewport/CameraRig
@@ -283,7 +283,7 @@ func _set_target_glow(node: Node, active: bool) -> void:
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null and mi.get_surface_override_material_count() >= 4:
-			mi.set_surface_override_material(3, GLOW_AMBER_MAT if active else null)
+			mi.set_surface_override_material(3, TARGET_GLASS_ON_MAT if active else null)
 	for c in node.get_children():
 		_set_target_glow(c, active)
 
