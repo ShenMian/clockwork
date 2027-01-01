@@ -6,6 +6,12 @@ extends Node
 enum Tier { LOW = 0, MEDIUM = 1, HIGH = 2 }
 
 const AMBIENT_FALLBACK_COLOR: Color = Color(0.65, 0.68, 0.73, 1.0)
+const COMPAT_SKY_AMBIENT_COLOR: Color = Color(0.76, 0.78, 0.80, 1.0)
+const COMPAT_SKY_AMBIENT_ENERGY: float = 1.0
+const COMPAT_LIGHT_ENERGY_SCALE: float = 0.25
+const COMPAT_ADJUSTMENT_CONTRAST: float = 1.02
+const COMPAT_SHADOW_BIAS: float = 0.05
+const COMPAT_SHADOW_NORMAL_BIAS: float = 0.9
 const MSAA_MODES: Dictionary = {
 	"off": Viewport.MSAA_DISABLED,
 	"2x": Viewport.MSAA_2X,
@@ -16,6 +22,10 @@ const MSAA_MODES: Dictionary = {
 
 static func is_forward_plus() -> bool:
 	return RenderingServer.get_current_rendering_method() == "forward_plus"
+
+
+static func is_compatibility() -> bool:
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
 
 static func detect_auto_tier() -> int:
@@ -91,9 +101,23 @@ func apply_to_scene(
 	var use_shadows: bool = get_effective_shadows(save)
 	var use_sky: bool = get_effective_ambient_sky(save)
 
+	var compat: bool = is_compatibility()
+
 	if env != null:
+		if compat:
+			# Compatibility renders 3D to LDR before AgX tonemapping; high
+			# contrast amplifies clipping on bright maple crates.
+			env.adjustment_contrast = COMPAT_ADJUSTMENT_CONTRAST
 		if use_sky:
-			env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+			# In Godot's Compatibility renderer, AMBIENT_SOURCE_SKY ignores
+			# ambient_light_energy and renders clamped LDR ambient far too dark.
+			# Keep sky reflections while supplying calibrated ambient color.
+			if compat:
+				env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+				env.ambient_light_color = COMPAT_SKY_AMBIENT_COLOR
+				env.ambient_light_energy = COMPAT_SKY_AMBIENT_ENERGY
+			else:
+				env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 			env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 			if env.sky != null:
 				env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -101,6 +125,8 @@ func apply_to_scene(
 		else:
 			env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 			env.ambient_light_color = AMBIENT_FALLBACK_COLOR
+			if compat:
+				env.ambient_light_energy = COMPAT_SKY_AMBIENT_ENERGY
 			env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 
 		var ao_on: bool = save.get_ssao_enabled() if save != null else (tier == Tier.HIGH)
@@ -108,15 +134,29 @@ func apply_to_scene(
 
 	if key_light != null:
 		key_light.shadow_enabled = use_shadows
+		if compat:
+			key_light.shadow_bias = COMPAT_SHADOW_BIAS
+			key_light.shadow_normal_bias = COMPAT_SHADOW_NORMAL_BIAS
+			var rig: Node = key_light.get_parent()
+			if rig != null:
+				for child in rig.get_children():
+					if (child is SpotLight3D or child is OmniLight3D) and not child.has_meta("compat_light_scaled"):
+						child.light_energy *= COMPAT_LIGHT_ENERGY_SCALE
+						child.set_meta("compat_light_scaled", true)
 
 	if viewport != null:
 		viewport.positional_shadow_atlas_size = get_shadow_atlas_size(tier) if use_shadows else 0
+		# SpotLight3D uses the positional shadow atlas; 16-bit depth causes
+		# severe shadow acne in WebGL2 / Compatibility.
+		viewport.positional_shadow_atlas_16_bits = false
 		viewport.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
 		var msaa: Viewport.MSAA = MSAA_MODES[save.get_msaa()] if save != null else Viewport.MSAA_DISABLED
 		var use_smaa: bool = tier == Tier.HIGH and is_forward_plus() and msaa == Viewport.MSAA_DISABLED
 		viewport.use_taa = false
 		viewport.msaa_3d = msaa
-		if use_smaa:
+		if compat:
+			pass
+		elif use_smaa:
 			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 		elif msaa == Viewport.MSAA_DISABLED:
 			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
