@@ -58,6 +58,19 @@ pressed = true
 [sub_resource type="Shortcut" id="Shortcut_open_menu"]
 events = [SubResource("InputEventAction_open_menu")]
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kicr4"]
+shader = ExtResource("3_kicr4")
+shader_parameter/rect_size = Vector2(40, 40)
+shader_parameter/corner_radius = 4.0
+shader_parameter/blur_lod = 2.0
+shader_parameter/blur_radius = 6.0
+shader_parameter/pixel_ratio = 1.6563192904656319
+shader_parameter/tint_color = Color(0.09, 0.105, 0.135, 1)
+shader_parameter/tint_amount = 0.62
+shader_parameter/border_color = Color(0.85, 0.88, 0.94, 0.12)
+shader_parameter/border_width = 1.0
+shader_parameter/saturation = 1.0
+
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_mj13f"]
 shader = ExtResource("3_kicr4")
 shader_parameter/rect_size = Vector2(288, 48)
@@ -149,6 +162,7 @@ expand_icon = true
 
 [node name="Glass" type="Control" parent="SafeMargin/OverlayRoot/TopLeft/BtnMenu" unique_id=1800000104]
 show_behind_parent = true
+material = SubResource("ShaderMaterial_kicr4")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -158,13 +172,6 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("9_glass")
 corner_radius = 4.0
-blur_lod = 2.0
-blur_radius = 6.0
-tint_color = Color(0.09, 0.105, 0.135, 1)
-tint_amount = 0.62
-border_color = Color(0.85, 0.88, 0.94, 0.12)
-border_width = 1.0
-saturation = 1.0
 
 [node name="Divider" type="VSeparator" parent="SafeMargin/OverlayRoot/TopLeft" unique_id=1825116919]
 custom_minimum_size = Vector2(1, 28)

@@ -1,57 +1,8 @@
 [gd_scene format=3 uid="uid://cicwcsmy7pnvd"]
 
 [ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
-[ext_resource type="Script" path="res://src/ui/glass_surface.gd" id="2_glass"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_menu_normal"]
-content_margin_left = 16.0
-content_margin_top = 10.0
-content_margin_right = 16.0
-content_margin_bottom = 10.0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_focus"]
-bg_color = Color(0, 0, 0, 0)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.91, 0.72, 0.29, 0.75)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_hover"]
-content_margin_left = 16.0
-content_margin_top = 10.0
-content_margin_right = 16.0
-content_margin_bottom = 10.0
-bg_color = Color(0.195, 0.22, 0.27, 0.5)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.91, 0.72, 0.29, 0.6)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_pressed"]
-content_margin_left = 16.0
-content_margin_top = 10.0
-content_margin_right = 16.0
-content_margin_bottom = 10.0
-bg_color = Color(0.11, 0.125, 0.155, 0.5)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.91, 0.72, 0.29, 0.85)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+[ext_resource type="Shader" uid="uid://jk8ta44tsn2h" path="res://assets/shaders/glass_surface.gdshader" id="2_1g8jr"]
+[ext_resource type="Script" uid="uid://dna11j5b0emfn" path="res://src/ui/glass_surface.gd" id="2_glass"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_normal"]
 content_margin_left = 18.0
@@ -101,11 +52,126 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_focus"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 0.75)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [sub_resource type="InputEventAction" id="InputEventAction_r14kd"]
 action = &"ui_cancel"
 
 [sub_resource type="Shortcut" id="Shortcut_kglrp"]
 events = [SubResource("InputEventAction_r14kd")]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_m1kxf"]
+shader = ExtResource("2_1g8jr")
+shader_parameter/rect_size = Vector2(188, 46)
+shader_parameter/corner_radius = 4.0
+shader_parameter/blur_lod = 2.0
+shader_parameter/blur_radius = 6.0
+shader_parameter/pixel_ratio = 1.6563192904656319
+shader_parameter/tint_color = Color(0.16, 0.18, 0.22, 1)
+shader_parameter/tint_amount = 0.62
+shader_parameter/border_color = Color(0.85, 0.88, 0.94, 0.12)
+shader_parameter/border_width = 0.0
+shader_parameter/saturation = 1.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_menu_normal"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_pressed"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.11, 0.125, 0.155, 0.5)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 0.85)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_hover"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.195, 0.22, 0.27, 0.5)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 0.6)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_x2yvf"]
+shader = ExtResource("2_1g8jr")
+shader_parameter/rect_size = Vector2(224, 46)
+shader_parameter/corner_radius = 4.0
+shader_parameter/blur_lod = 2.0
+shader_parameter/blur_radius = 6.0
+shader_parameter/pixel_ratio = 1.6563192904656319
+shader_parameter/tint_color = Color(0.145, 0.165, 0.205, 1)
+shader_parameter/tint_amount = 0.62
+shader_parameter/border_color = Color(0.85, 0.88, 0.94, 0.14)
+shader_parameter/border_width = 1.0
+shader_parameter/saturation = 1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_uhagc"]
+shader = ExtResource("2_1g8jr")
+shader_parameter/rect_size = Vector2(224, 44)
+shader_parameter/corner_radius = 4.0
+shader_parameter/blur_lod = 2.0
+shader_parameter/blur_radius = 6.0
+shader_parameter/pixel_ratio = 1.6563192904656319
+shader_parameter/tint_color = Color(0.145, 0.165, 0.205, 1)
+shader_parameter/tint_amount = 0.62
+shader_parameter/border_color = Color(0.85, 0.88, 0.94, 0.14)
+shader_parameter/border_width = 1.0
+shader_parameter/saturation = 1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_btxxm"]
+shader = ExtResource("2_1g8jr")
+shader_parameter/rect_size = Vector2(224, 44)
+shader_parameter/corner_radius = 4.0
+shader_parameter/blur_lod = 2.0
+shader_parameter/blur_radius = 6.0
+shader_parameter/pixel_ratio = 1.6563192904656319
+shader_parameter/tint_color = Color(0.145, 0.165, 0.205, 1)
+shader_parameter/tint_amount = 0.62
+shader_parameter/border_color = Color(0.85, 0.88, 0.94, 0.14)
+shader_parameter/border_width = 1.0
+shader_parameter/saturation = 1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wb0q5"]
+shader = ExtResource("2_1g8jr")
+shader_parameter/rect_size = Vector2(224, 44)
+shader_parameter/corner_radius = 4.0
+shader_parameter/blur_lod = 2.0
+shader_parameter/blur_radius = 6.0
+shader_parameter/pixel_ratio = 1.6563192904656319
+shader_parameter/tint_color = Color(0.145, 0.165, 0.205, 1)
+shader_parameter/tint_amount = 0.62
+shader_parameter/border_color = Color(0.85, 0.88, 0.94, 0.14)
+shader_parameter/border_width = 1.0
+shader_parameter/saturation = 1.0
 
 [node name="MainMenu" type="Control" unique_id=246500326]
 layout_mode = 3
@@ -169,6 +235,7 @@ alignment = 0
 
 [node name="Glass" type="Control" parent="ActionsBox/BtnContinue" unique_id=1800000110]
 show_behind_parent = true
+material = SubResource("ShaderMaterial_m1kxf")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -178,12 +245,8 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2_glass")
 corner_radius = 4.0
-blur_lod = 2.0
-blur_radius = 6.0
 tint_color = Color(0.16, 0.18, 0.22, 1)
-tint_amount = 0.62
 border_width = 0.0
-saturation = 1.0
 
 [node name="BtnLevels" type="Button" parent="ActionsBox" unique_id=1872519798]
 custom_minimum_size = Vector2(0, 46)
@@ -197,6 +260,7 @@ alignment = 0
 
 [node name="Glass" type="Control" parent="ActionsBox/BtnLevels" unique_id=1800000111]
 show_behind_parent = true
+material = SubResource("ShaderMaterial_x2yvf")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -206,13 +270,8 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2_glass")
 corner_radius = 4.0
-blur_lod = 2.0
-blur_radius = 6.0
 tint_color = Color(0.145, 0.165, 0.205, 1)
-tint_amount = 0.62
 border_color = Color(0.85, 0.88, 0.94, 0.14)
-border_width = 1.0
-saturation = 1.0
 
 [node name="BtnEditor" type="Button" parent="ActionsBox" unique_id=1180170648]
 custom_minimum_size = Vector2(0, 44)
@@ -226,6 +285,7 @@ alignment = 0
 
 [node name="Glass" type="Control" parent="ActionsBox/BtnEditor" unique_id=1800000112]
 show_behind_parent = true
+material = SubResource("ShaderMaterial_uhagc")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -235,13 +295,8 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2_glass")
 corner_radius = 4.0
-blur_lod = 2.0
-blur_radius = 6.0
 tint_color = Color(0.145, 0.165, 0.205, 1)
-tint_amount = 0.62
 border_color = Color(0.85, 0.88, 0.94, 0.14)
-border_width = 1.0
-saturation = 1.0
 
 [node name="BtnSettings" type="Button" parent="ActionsBox" unique_id=1180170647]
 custom_minimum_size = Vector2(0, 44)
@@ -255,6 +310,7 @@ alignment = 0
 
 [node name="Glass" type="Control" parent="ActionsBox/BtnSettings" unique_id=1800000113]
 show_behind_parent = true
+material = SubResource("ShaderMaterial_btxxm")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -264,13 +320,8 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2_glass")
 corner_radius = 4.0
-blur_lod = 2.0
-blur_radius = 6.0
 tint_color = Color(0.145, 0.165, 0.205, 1)
-tint_amount = 0.62
 border_color = Color(0.85, 0.88, 0.94, 0.14)
-border_width = 1.0
-saturation = 1.0
 
 [node name="BtnQuit" type="Button" parent="ActionsBox" unique_id=1842937516]
 custom_minimum_size = Vector2(0, 44)
@@ -284,6 +335,7 @@ alignment = 0
 
 [node name="Glass" type="Control" parent="ActionsBox/BtnQuit" unique_id=1800000114]
 show_behind_parent = true
+material = SubResource("ShaderMaterial_wb0q5")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -293,10 +345,5 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2_glass")
 corner_radius = 4.0
-blur_lod = 2.0
-blur_radius = 6.0
 tint_color = Color(0.145, 0.165, 0.205, 1)
-tint_amount = 0.62
 border_color = Color(0.85, 0.88, 0.94, 0.14)
-border_width = 1.0
-saturation = 1.0
