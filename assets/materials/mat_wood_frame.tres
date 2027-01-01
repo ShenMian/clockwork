@@ -7,8 +7,12 @@
 [resource]
 resource_name = "Mat_Wood_Frame"
 albedo_texture = ExtResource("1_alb")
+metallic = 1.0
+metallic_texture = ExtResource("2_rgh")
+metallic_texture_channel = 2
 roughness = 0.86
 roughness_texture = ExtResource("2_rgh")
+roughness_texture_channel = 1
 normal_enabled = true
 normal_scale = 0.32
 normal_texture = ExtResource("3_nrm")

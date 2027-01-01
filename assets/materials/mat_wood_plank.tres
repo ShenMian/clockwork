@@ -9,6 +9,7 @@ resource_name = "Mat_Wood_Plank"
 albedo_texture = ExtResource("1_alb")
 roughness = 0.9
 roughness_texture = ExtResource("2_rgh")
+roughness_texture_channel = 1
 normal_enabled = true
 normal_scale = 0.29
 normal_texture = ExtResource("3_nrm")

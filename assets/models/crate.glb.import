@@ -45,17 +45,17 @@ _subresources={
 "Crate_1": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/mat_wood_frame.tres",
-"use_external/path": "res://assets/materials/mat_wood_frame.tres"
+"use_external/path": "uid://mn6832m75hc5"
 },
 "Crate_2": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/mat_wood_plank.tres",
-"use_external/path": "res://assets/materials/mat_wood_plank.tres"
+"use_external/path": "uid://douk5bc5nntci"
 },
 "Crate_3": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/mat_wood_plank_alt.tres",
-"use_external/path": "res://assets/materials/mat_wood_plank_alt.tres"
+"use_external/path": "uid://bf5juaj2rapum"
 },
 "Crate_4": {
 "use_external/enabled": true,
