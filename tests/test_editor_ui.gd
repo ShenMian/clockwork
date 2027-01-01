@@ -438,6 +438,7 @@ func _test_editor_flow() -> void:
 	_assert(not editor.is_playtesting() and editor._edit_chrome.visible, "return to edit restores edit chrome")
 	_assert(editor._board_view.get("_board") == editor._preview_board, "return to edit rebinds preview board")
 	await _test_playtest_playback(editor, main, sm)
+	await _test_hover_bounds_regression(editor)
 
 	# Responsive portrait layout + localization
 	var root_vp: Window = get_root()
@@ -498,6 +499,32 @@ func _test_editor_flow() -> void:
 	if FileAccess.file_exists(cfg_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg_path))
 	_remove_dir_recursive(custom_dir)
+
+
+func _test_hover_bounds_regression(editor: LevelEditorController) -> void:
+	var doc2: EditorDocument = EditorDocument.create_empty(2, "empty")
+	editor.open_level_dict(doc2.to_level_dict())
+	await process_frame
+	editor._set_tool(LevelEditorController.Tool.CRATE)
+	editor._on_rig_cell_hovered_raw(CubeTopology.FACE_B, 1, 1)
+	_assert(editor._hover_cell == Vector3i(CubeTopology.FACE_B, 1, 1),
+		"hover should accept an in-bounds cell on a 2x2 board")
+	editor._apply_resize(1, "center")
+	_assert(editor._doc.size == 1, "shrink to 1x1 should succeed")
+	_assert(editor._hover_cell == Vector3i(-1, -1, -1), "resize should clear stale hover cell")
+	editor._on_rig_cell_hovered_raw(CubeTopology.FACE_B, 1, 1)
+	_assert(editor._hover_cell == Vector3i(-1, -1, -1),
+		"out-of-bounds hover should be ignored on a 1x1 board")
+	var doc2b: EditorDocument = EditorDocument.create_empty(2, "empty")
+	editor.open_level_dict(doc2b.to_level_dict())
+	await process_frame
+	editor._on_rig_cell_hovered_raw(CubeTopology.FACE_B, 1, 1)
+	var doc1: EditorDocument = EditorDocument.create_empty(1, "empty")
+	editor.open_level_dict(doc1.to_level_dict())
+	await process_frame
+	_assert(editor._hover_cell == Vector3i(-1, -1, -1),
+		"opening a smaller level should clear hover from the previous board")
+	_assert(editor._rig.board_size == editor._doc.size, "rig board size should match the new document")
 
 
 func _pack_titles(editor: LevelEditorController) -> Array[String]:

@@ -153,11 +153,21 @@ func coord_of(index: int) -> Vector3i:
 
 
 func get_cell(face: int, row: int, col: int) -> int:
-	return int(cells[idx(face, row, col)])
+	if not in_bounds(face, row, col):
+		return CELL_EMPTY
+	var i: int = idx(face, row, col)
+	if i < 0 or i >= cells.size():
+		return CELL_EMPTY
+	return int(cells[i])
 
 
 func get_dest(face: int, row: int, col: int) -> bool:
-	return int(dest[idx(face, row, col)]) != 0
+	if not in_bounds(face, row, col):
+		return false
+	var i: int = idx(face, row, col)
+	if i < 0 or i >= dest.size():
+		return false
+	return int(dest[i]) != 0
 
 
 func reset_buffers_to_default(three_faces_only: bool = false) -> void:

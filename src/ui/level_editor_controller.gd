@@ -764,7 +764,7 @@ func _load_new_document(doc: EditorDocument, mark_clean: bool) -> void:
 		_history = EditorHistory.new()
 	else:
 		_history.clear()
-	_selected_cell = Vector3i(-1, -1, -1)
+	_reset_pointer_state()
 	_solver_result = {}
 	_stop_solver(true)
 	if _rig != null:
@@ -780,7 +780,7 @@ func _open_loaded_docs(docs: Array[EditorDocument], path: String, is_pack: bool,
 	_current_path = path
 	_pack.load_documents(docs, is_pack, mark_clean)
 	_history.clear()
-	_selected_cell = Vector3i(-1, -1, -1)
+	_reset_pointer_state()
 	_pending_confirm_action = ""
 	if _rig != null:
 		_rig.set_board_size(_doc.size)
@@ -800,7 +800,7 @@ func _pack_select(index: int) -> void:
 	_history.clear()
 	if _rig != null:
 		_rig.set_board_size(_doc.size)
-	_selected_cell = Vector3i(-1, -1, -1)
+	_reset_pointer_state()
 	_solver_result = {}
 	_stop_solver(true)
 	_refresh_all(true)
@@ -810,6 +810,9 @@ func _pack_add() -> void:
 	if _pack.add_empty() == null:
 		return
 	_history.clear()
+	_reset_pointer_state()
+	if _rig != null:
+		_rig.set_board_size(_doc.size)
 	_refresh_all(true)
 
 
@@ -817,6 +820,9 @@ func _pack_duplicate() -> void:
 	if _pack.duplicate_current() == null:
 		return
 	_history.clear()
+	_reset_pointer_state()
+	if _rig != null:
+		_rig.set_board_size(_doc.size)
 	_refresh_all(true)
 
 
@@ -824,6 +830,9 @@ func _pack_delete() -> void:
 	if not _pack.delete_current():
 		return
 	_history.clear()
+	_reset_pointer_state()
+	if _rig != null:
+		_rig.set_board_size(_doc.size)
 	_refresh_all(true)
 
 
@@ -1148,6 +1157,12 @@ func _refresh_layer_buttons() -> void:
 
 # --- Selection / inspector ---
 
+func _reset_pointer_state() -> void:
+	_selected_cell = Vector3i(-1, -1, -1)
+	_hover_cell = Vector3i(-1, -1, -1)
+	_update_hover_coord_label()
+
+
 func _select_cell(cell: Vector3i) -> void:
 	if _doc != null and cell.x >= 0 and not _doc.in_bounds(cell.x, cell.y, cell.z):
 		cell = Vector3i(-1, -1, -1)
@@ -1162,7 +1177,7 @@ func _select_cell(cell: Vector3i) -> void:
 func _apply_selection_to_overlay() -> void:
 	if _overlay == null or _doc == null:
 		return
-	if _selected_cell.x < 0:
+	if _selected_cell.x < 0 or not _doc.in_bounds(_selected_cell.x, _selected_cell.y, _selected_cell.z):
 		_overlay.set_selected_cell(Vector3i(-1, -1, -1))
 		return
 	var v: int = _doc.get_cell(_selected_cell.x, _selected_cell.y, _selected_cell.z)
@@ -1175,7 +1190,7 @@ func _apply_selection_to_overlay() -> void:
 func _apply_extension_preview() -> void:
 	if _overlay == null or _doc == null:
 		return
-	if _selected_cell.x < 0:
+	if _selected_cell.x < 0 or not _doc.in_bounds(_selected_cell.x, _selected_cell.y, _selected_cell.z):
 		_overlay.set_extension_preview([], Vector3i(-1, -1, -1))
 		return
 	var v: int = _doc.get_cell(_selected_cell.x, _selected_cell.y, _selected_cell.z)
@@ -1453,8 +1468,7 @@ func _on_rig_cell_hovered_raw(face: int, row: int, col: int) -> void:
 	if _playtesting:
 		_update_playtest_hover(face, row, col)
 		return
-	var cell := Vector3i(face, row, col)
-	_hover_cell = cell
+	_hover_cell = Vector3i(face, row, col) if _doc.in_bounds(face, row, col) else Vector3i(-1, -1, -1)
 	_update_hover_coord_label()
 	_refresh_ghost()
 
@@ -1470,7 +1484,10 @@ func _on_rig_cell_right_clicked(face: int, row: int, col: int) -> void:
 func _refresh_ghost() -> void:
 	if _overlay == null or _doc == null or _playtesting:
 		return
-	if _hover_cell.x < 0 or _tool == Tool.VIEW:
+	if (
+		_hover_cell.x < 0 or _tool == Tool.VIEW
+		or not _doc.in_bounds(_hover_cell.x, _hover_cell.y, _hover_cell.z)
+	):
 		_overlay.set_ghost(Vector3i(-1, -1, -1), "none")
 		return
 	var kind: String = str(TOOL_NAMES.get(_tool, "none"))
@@ -1844,7 +1861,7 @@ func _apply_resize(new_size: int, mode: String, corner_face: int = -1) -> bool:
 				_sfx.play_editor_resize_expand()
 			elif _doc.size < old_size:
 				_sfx.play_editor_resize_shrink()
-		_selected_cell = Vector3i(-1, -1, -1)
+		_reset_pointer_state()
 		if _rig != null:
 			_rig.set_board_size(_doc.size, true)
 		_after_edit(true)
@@ -1932,7 +1949,7 @@ func _do_undo() -> void:
 	if _history.undo(_doc):
 		if _sfx != null:
 			_sfx.play_undo()
-		_selected_cell = Vector3i(-1, -1, -1)
+		_reset_pointer_state()
 		_after_edit(true)
 
 
@@ -1942,7 +1959,7 @@ func _do_redo() -> void:
 	if _history.redo(_doc):
 		if _sfx != null:
 			_sfx.play_redo()
-		_selected_cell = Vector3i(-1, -1, -1)
+		_reset_pointer_state()
 		_after_edit(true)
 
 

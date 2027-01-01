@@ -24,6 +24,7 @@ class FakeParseBridge extends AlgorithmBridge:
 
 func _init() -> void:
 	_test_document_roundtrip()
+	_test_document_bounds_guards()
 	_test_extended_pipes_and_truncation()
 	_test_resize_and_face_ops()
 	_test_validation_levels()
@@ -118,6 +119,18 @@ func _test_document_roundtrip() -> void:
 	var three: EditorDocument = EditorDocument.create_empty(4, "wall", true)
 	_assert(three.get_cell(CubeTopology.FACE_U, 2, 2) == EditorDocument.CELL_EMPTY, "three-face U empty")
 	_assert(three.get_cell(CubeTopology.FACE_D, 2, 2) == EditorDocument.CELL_WALL, "three-face D wall")
+
+
+func _test_document_bounds_guards() -> void:
+	var doc: EditorDocument = EditorDocument.create_empty(1, "empty")
+	_assert(doc.cells.size() == 6 and doc.dest.size() == 6, "1x1 document buffers should have 6 cells")
+	_assert(not doc.get_dest(4, 1, 1), "get_dest should reject out-of-bounds coordinates")
+	_assert(doc.get_cell(4, 1, 1) == EditorDocument.CELL_EMPTY, "get_cell should reject out-of-bounds coordinates")
+	_assert(not doc.get_dest(6, 0, 0), "get_dest should reject out-of-range faces")
+	_assert(doc.get_cell(-1, 0, 0) == EditorDocument.CELL_EMPTY, "get_cell should reject negative coordinates")
+	var short_doc: EditorDocument = EditorDocument.create_empty(2, "empty")
+	short_doc.dest.resize(6)
+	_assert(not short_doc.get_dest(1, 1, 1), "get_dest should guard against truncated dest buffers")
 
 
 func _test_extended_pipes_and_truncation() -> void:
