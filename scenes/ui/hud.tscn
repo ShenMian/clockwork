@@ -2,12 +2,14 @@
 
 [ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
 [ext_resource type="Texture2D" uid="uid://cxqnol5qi8hk2" path="res://assets/ui/icons/menu_list.svg" id="2_menu"]
+[ext_resource type="Shader" uid="uid://jk8ta44tsn2h" path="res://assets/shaders/glass_surface.gdshader" id="3_kicr4"]
 [ext_resource type="Texture2D" uid="uid://crejywoj4chnm" path="res://assets/ui/icons/previous.svg" id="3_prev"]
 [ext_resource type="Texture2D" uid="uid://3o8aooe3mk8l" path="res://assets/ui/icons/backward.svg" id="4_undo"]
 [ext_resource type="Texture2D" uid="uid://dr1gg0rg6heph" path="res://assets/ui/icons/forward.svg" id="5_redo"]
 [ext_resource type="Texture2D" uid="uid://btdu5n5e747y1" path="res://assets/ui/icons/reset.svg" id="6_reset"]
 [ext_resource type="Texture2D" uid="uid://c4uuk86tyoehx" path="res://assets/ui/icons/next.svg" id="7_next"]
 [ext_resource type="Texture2D" uid="uid://dmqktrtr0b161" path="res://assets/ui/icons/solve.svg" id="8_solve"]
+[ext_resource type="Script" uid="uid://dna11j5b0emfn" path="res://src/ui/glass_surface.gd" id="9_glass"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_icon"]
 content_margin_left = 8.0
@@ -21,10 +23,10 @@ content_margin_top = 8.0
 content_margin_right = 8.0
 content_margin_bottom = 8.0
 bg_color = Color(0.91, 0.72, 0.29, 0.18)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_icon_hover"]
 content_margin_left = 8.0
@@ -32,10 +34,22 @@ content_margin_top = 8.0
 content_margin_right = 8.0
 content_margin_bottom = 8.0
 bg_color = Color(1, 1, 1, 0.1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_icon_focus"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 0.75)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="InputEventAction" id="InputEventAction_open_menu"]
 action = &"open_menu"
@@ -44,21 +58,24 @@ pressed = true
 [sub_resource type="Shortcut" id="Shortcut_open_menu"]
 events = [SubResource("InputEventAction_open_menu")]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toolbar"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_mj13f"]
+shader = ExtResource("3_kicr4")
+shader_parameter/rect_size = Vector2(288, 48)
+shader_parameter/corner_radius = 4.0
+shader_parameter/blur_lod = 2.0
+shader_parameter/blur_radius = 6.0
+shader_parameter/pixel_ratio = 1.6563192904656319
+shader_parameter/tint_color = Color(0.09, 0.105, 0.135, 1)
+shader_parameter/tint_amount = 0.62
+shader_parameter/border_color = Color(0.85, 0.88, 0.94, 0.12)
+shader_parameter/border_width = 1.0
+shader_parameter/saturation = 1.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_toolbar"]
 content_margin_left = 6.0
 content_margin_top = 4.0
 content_margin_right = 6.0
 content_margin_bottom = 4.0
-bg_color = Color(0.09, 0.105, 0.135, 0.78)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.85, 0.88, 0.94, 0.12)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
 
 [sub_resource type="InputEventAction" id="InputEventAction_reset"]
 action = &"reset"
@@ -124,10 +141,30 @@ theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_icon_focus")
 shortcut = SubResource("Shortcut_open_menu")
 icon = ExtResource("2_menu")
 icon_alignment = 1
 expand_icon = true
+
+[node name="Glass" type="Control" parent="SafeMargin/OverlayRoot/TopLeft/BtnMenu" unique_id=1800000104]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("9_glass")
+corner_radius = 4.0
+blur_lod = 2.0
+blur_radius = 6.0
+tint_color = Color(0.09, 0.105, 0.135, 1)
+tint_amount = 0.62
+border_color = Color(0.85, 0.88, 0.94, 0.12)
+border_width = 1.0
+saturation = 1.0
 
 [node name="Divider" type="VSeparator" parent="SafeMargin/OverlayRoot/TopLeft" unique_id=1825116919]
 custom_minimum_size = Vector2(1, 28)
@@ -154,17 +191,20 @@ theme_override_font_sizes/font_size = 13
 text = "Moves 0  ·  Par 4  ·  Best -"
 
 [node name="ToolbarPanel" type="PanelContainer" parent="SafeMargin/OverlayRoot" unique_id=2012343394]
+material = SubResource("ShaderMaterial_mj13f")
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -296.0
+offset_left = -288.0
 offset_top = -48.0
 grow_horizontal = 0
 grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_toolbar")
+theme_override_styles/panel = SubResource("StyleBoxEmpty_toolbar")
+script = ExtResource("9_glass")
+corner_radius = 4.0
 
 [node name="HBox" type="HBoxContainer" parent="SafeMargin/OverlayRoot/ToolbarPanel" unique_id=529128447]
 layout_mode = 2
@@ -179,6 +219,7 @@ theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_icon_focus")
 shortcut = SubResource("Shortcut_reset")
 icon = ExtResource("6_reset")
 icon_alignment = 1
@@ -198,6 +239,7 @@ theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_icon_focus")
 shortcut = SubResource("Shortcut_undo")
 icon = ExtResource("4_undo")
 icon_alignment = 1
@@ -211,6 +253,7 @@ theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_icon_focus")
 shortcut = SubResource("Shortcut_redo")
 icon = ExtResource("5_redo")
 icon_alignment = 1
@@ -224,6 +267,7 @@ theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_icon_focus")
 icon = ExtResource("8_solve")
 icon_alignment = 1
 expand_icon = true
@@ -242,6 +286,7 @@ theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_icon_focus")
 icon = ExtResource("3_prev")
 icon_alignment = 1
 expand_icon = true
@@ -254,6 +299,7 @@ theme_override_styles/normal = SubResource("StyleBoxEmpty_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_icon_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_icon_hover")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_icon_focus")
 icon = ExtResource("7_next")
 icon_alignment = 1
 expand_icon = true

@@ -1,54 +1,105 @@
 [gd_scene format=3 uid="uid://cicwcsmy7pnvd"]
 
 [ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
+[ext_resource type="Script" path="res://src/ui/glass_surface.gd" id="2_glass"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_menu_normal"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_focus"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 0.75)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_hover"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.195, 0.22, 0.27, 0.5)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 0.6)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_pressed"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.11, 0.125, 0.155, 0.5)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.72, 0.29, 0.85)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_normal"]
 content_margin_left = 18.0
 content_margin_top = 10.0
 content_margin_right = 18.0
 content_margin_bottom = 10.0
-bg_color = Color(0.16, 0.18, 0.22, 0.94)
+bg_color = Color(0.16, 0.18, 0.22, 0)
 border_width_left = 3
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.91, 0.72, 0.29, 0.85)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_pressed"]
 content_margin_left = 18.0
 content_margin_top = 10.0
 content_margin_right = 18.0
 content_margin_bottom = 10.0
-bg_color = Color(0.12, 0.135, 0.165, 1)
+bg_color = Color(0.12, 0.135, 0.165, 0.55)
 border_width_left = 3
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.91, 0.72, 0.29, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_hover"]
 content_margin_left = 18.0
 content_margin_top = 10.0
 content_margin_right = 18.0
 content_margin_bottom = 10.0
-bg_color = Color(0.22, 0.24, 0.29, 0.98)
+bg_color = Color(0.22, 0.24, 0.29, 0.5)
 border_width_left = 3
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.96, 0.78, 0.36, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="InputEventAction" id="InputEventAction_r14kd"]
 action = &"ui_cancel"
@@ -111,30 +162,141 @@ theme_override_colors/font_color = Color(0.98, 0.96, 0.9, 1)
 theme_override_styles/normal = SubResource("StyleBoxFlat_primary_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_primary_hover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_focus")
 shortcut = SubResource("Shortcut_kglrp")
 text = "UI_MENU_CONTINUE"
 alignment = 0
 
+[node name="Glass" type="Control" parent="ActionsBox/BtnContinue" unique_id=1800000110]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_glass")
+corner_radius = 4.0
+blur_lod = 2.0
+blur_radius = 6.0
+tint_color = Color(0.16, 0.18, 0.22, 1)
+tint_amount = 0.62
+border_width = 0.0
+saturation = 1.0
+
 [node name="BtnLevels" type="Button" parent="ActionsBox" unique_id=1872519798]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_hover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_focus")
 text = "UI_MENU_LEVELS"
 alignment = 0
+
+[node name="Glass" type="Control" parent="ActionsBox/BtnLevels" unique_id=1800000111]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_glass")
+corner_radius = 4.0
+blur_lod = 2.0
+blur_radius = 6.0
+tint_color = Color(0.145, 0.165, 0.205, 1)
+tint_amount = 0.62
+border_color = Color(0.85, 0.88, 0.94, 0.14)
+border_width = 1.0
+saturation = 1.0
 
 [node name="BtnEditor" type="Button" parent="ActionsBox" unique_id=1180170648]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_hover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_focus")
 text = "UI_MENU_EDITOR"
 alignment = 0
+
+[node name="Glass" type="Control" parent="ActionsBox/BtnEditor" unique_id=1800000112]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_glass")
+corner_radius = 4.0
+blur_lod = 2.0
+blur_radius = 6.0
+tint_color = Color(0.145, 0.165, 0.205, 1)
+tint_amount = 0.62
+border_color = Color(0.85, 0.88, 0.94, 0.14)
+border_width = 1.0
+saturation = 1.0
 
 [node name="BtnSettings" type="Button" parent="ActionsBox" unique_id=1180170647]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_hover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_focus")
 text = "UI_MENU_SETTINGS"
 alignment = 0
+
+[node name="Glass" type="Control" parent="ActionsBox/BtnSettings" unique_id=1800000113]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_glass")
+corner_radius = 4.0
+blur_lod = 2.0
+blur_radius = 6.0
+tint_color = Color(0.145, 0.165, 0.205, 1)
+tint_amount = 0.62
+border_color = Color(0.85, 0.88, 0.94, 0.14)
+border_width = 1.0
+saturation = 1.0
 
 [node name="BtnQuit" type="Button" parent="ActionsBox" unique_id=1842937516]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_hover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_focus")
 text = "UI_MENU_QUIT"
 alignment = 0
+
+[node name="Glass" type="Control" parent="ActionsBox/BtnQuit" unique_id=1800000114]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_glass")
+corner_radius = 4.0
+blur_lod = 2.0
+blur_radius = 6.0
+tint_color = Color(0.145, 0.165, 0.205, 1)
+tint_amount = 0.62
+border_color = Color(0.85, 0.88, 0.94, 0.14)
+border_width = 1.0
+saturation = 1.0

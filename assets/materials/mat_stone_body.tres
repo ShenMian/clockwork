@@ -1,4 +1,4 @@
-[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://cigo78tyhnfvv"]
 
 [ext_resource type="Texture2D" uid="uid://dwxv0qjdtcc5x" path="res://assets/textures/stone_body_albedo.png" id="1_alb"]
 [ext_resource type="Texture2D" uid="uid://cocmryosshlht" path="res://assets/textures/stone_roughness.png" id="2_rgh"]
