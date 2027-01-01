@@ -4,7 +4,7 @@
 
 Uniform `1.0 m` voxel grid, Godot Y-Up (`Blender (X, +Y, +Z) → Godot (X, +Z, -Y)`).
 
-Open [`clockwork_assets.blend`](../assets/blend/clockwork_assets.blend) and render the active camera for the [Cycles preview](imgs/clockwork_assets.png). `00_Studio` holds the lights, camera and floor. `02_Puzzle_Showcase` uses linked copies of the eight meshes in `01_Assets`. Hide the showcase and unhide `01_Assets` to edit the originals. Vertex groups identify individual assemblies.
+Open [`clockwork_assets.blend`](../assets/blend/clockwork_assets.blend) and render the active camera for the [Cycles preview](imgs/rendered_assets.png). `00_Studio` holds the lights, camera and floor. `02_Puzzle_Showcase` uses linked copies of the eight meshes in `01_Assets`. Hide the showcase and unhide `01_Assets` to edit the originals. Vertex groups identify individual assemblies.
 
 | File                       | Key Dimensions / Orientation                                      | Material Slots (Order)                                                                                         |
 | :------------------------- | :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
@@ -22,7 +22,7 @@ Open [`clockwork_assets.blend`](../assets/blend/clockwork_assets.blend) and rend
 The 17 board materials live in `assets/materials/mat_*.tres`. Blender links to `//../textures/`. Keep this directory next to `blend/`. Godot imports the `1024×1024` PNGs at `512×512` with mipmaps.
 
 - **[Jade window](imgs/clockwork_jade.png)**: `jade_window.gdshader` and the Blender `Mat_Core_Recess` nodes use the same two parallax depths. `jade_inlay.png` stores the fixed metallic border (R), near gear (G), rear gears (B) and shadow (A). Import as linear channel data. Enable mipmaps and disable alpha border correction. The window stays opaque.
-- **[Wall and crate](imgs/clockwork_wall_crate.png)**: Matte graphite walls have shallow recessed borders and flush brass fasteners. The crate uses pale, unstained maple with lighter cross braces and a satin finish. Keep the three wood material tints white so the albedo maps retain their natural color.
+- **[Wall and crate](imgs/rendered_wall_crate.png)**: The `stone_*` maps give the wall a blackened cast-iron finish. The bevels catch a narrow highlight, and the inset normal map defines the fine brushing, panel seam and seats around the flush brass fasteners. The [Godot comparison](imgs/wall_godot_comparison.png) shows the previous graphite finish on the left and the cast iron on the right. The crate uses pale, unstained maple with lighter cross braces and a satin finish. Keep the three wood material tints white so the albedo maps retain their natural color.
 - **[Target frame](imgs/clockwork_frame.png)**: Twelve striped rails leave room for a crate, piston head or pipe along any axis. A parked crate switches the corner studs (slot 3) to `Mat_Glow_Amber`.
 - **Pipes**: `sight_glass.gdshader` uses the same `progress` parameter as `elbow_reveal.gdshader` to expose the glass and metal together.
 - **Blender export**: Select one original mesh, temporarily move it to `(0,0,0)` and export to its `source_file` under `assets/models/` as binary glTF (GLB) with `use_selection=True`, `export_yup=True`, `export_materials="PLACEHOLDER"`, `export_apply=True`. Restore its position afterwards.

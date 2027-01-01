@@ -6,6 +6,6 @@
 [resource]
 resource_name = "Mat_Stone_Body"
 albedo_texture = ExtResource("1_alb")
-metallic = 0.38
-roughness = 0.94
+metallic = 0.61
+roughness = 0.84
 roughness_texture = ExtResource("2_rgh")

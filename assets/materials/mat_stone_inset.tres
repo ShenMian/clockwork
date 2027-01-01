@@ -7,8 +7,8 @@
 [resource]
 resource_name = "Mat_Stone_Inset"
 albedo_texture = ExtResource("1_alb")
-metallic = 0.24
+metallic = 0.44
 roughness_texture = ExtResource("2_rgh")
 normal_enabled = true
-normal_scale = 0.95
+normal_scale = 0.84
 normal_texture = ExtResource("3_nrm")
