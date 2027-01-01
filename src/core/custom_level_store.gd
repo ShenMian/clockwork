@@ -193,42 +193,57 @@ func load_file(path: String) -> Dictionary:
 
 
 func parse_text(text: String) -> Dictionary:
-	var is_pack: bool = text.contains("[[levels]]")
-	if is_pack:
-		if _bridge != null and _bridge.available:
-			var parsed: Array[Dictionary] = _bridge.parse_pack(text)
-			if not parsed.is_empty():
-				var first_error: String = ""
-				for item in parsed:
-					if not bool(item.get("ok", false)):
-						first_error = str(item.get("error", "Failed to parse pack"))
-						break
-				if first_error.is_empty():
-					return {"ok": true, "is_pack": true, "levels": parsed, "error": ""}
-				return {"ok": false, "is_pack": true, "levels": [], "error": first_error}
-		var fallback: Array[Dictionary] = CwlLoader.parse_pack(text)
-		if not fallback.is_empty():
-			var fallback_error: String = ""
-			for item in fallback:
-				if not bool(item.get("ok", false)):
-					fallback_error = str(item.get("error", "Failed to parse pack"))
-					break
-			if fallback_error.is_empty():
-				return {"ok": true, "is_pack": true, "levels": fallback, "error": ""}
-			return {"ok": false, "is_pack": true, "levels": [], "error": fallback_error}
+	if text.contains("[[levels]]"):
+		return _parse_pack_text(text)
+	return _parse_single_text(text)
+
+
+func _parse_pack_text(text: String) -> Dictionary:
+	if _bridge != null and _bridge.available:
+		var parsed: Array[Dictionary] = _bridge.parse_pack(text)
+		if not parsed.is_empty():
+			return _pack_result(parsed)
+	return _pack_result(CwlLoader.parse_pack(text))
+
+
+func _pack_result(levels: Array[Dictionary]) -> Dictionary:
+	if levels.is_empty():
 		return {"ok": false, "is_pack": true, "levels": [], "error": "Failed to parse pack"}
+	for item in levels:
+		if not bool(item.get("ok", false)):
+			return {
+				"ok": false,
+				"is_pack": true,
+				"levels": [],
+				"error": str(item.get("error", "Failed to parse pack")),
+			}
+	return {"ok": true, "is_pack": true, "levels": levels, "error": ""}
+
+
+func _parse_single_text(text: String) -> Dictionary:
+	var native_error: String = ""
 	if _bridge != null and _bridge.available:
 		var single: Dictionary = _bridge.parse_level(text)
 		if bool(single.get("ok", false)):
-			return {"ok": true, "is_pack": false, "levels": [single], "error": ""}
-		var fallback_single: Dictionary = CwlLoader.parse_single(text)
-		if bool(fallback_single.get("ok", false)):
-			return {"ok": true, "is_pack": false, "levels": [fallback_single], "error": ""}
-		return {"ok": false, "is_pack": false, "levels": [], "error": str(single.get("error", "Parse failed"))}
-	var parsed_single: Dictionary = CwlLoader.parse_single(text)
-	if bool(parsed_single.get("ok", false)):
-		return {"ok": true, "is_pack": false, "levels": [parsed_single], "error": ""}
-	return {"ok": false, "is_pack": false, "levels": [], "error": str(parsed_single.get("error", "Parse failed"))}
+			return _single_result(single)
+		native_error = str(single.get("error", "Parse failed"))
+	var fallback: Dictionary = CwlLoader.parse_single(text)
+	if bool(fallback.get("ok", false)):
+		return _single_result(fallback)
+	if not native_error.is_empty():
+		return _single_error(native_error)
+	return _single_error(str(fallback.get("error", "Parse failed")))
+
+
+func _single_result(level: Dictionary) -> Dictionary:
+	var levels: Array[Dictionary] = []
+	levels.append(level)
+	return {"ok": true, "is_pack": false, "levels": levels, "error": ""}
+
+
+func _single_error(error: String) -> Dictionary:
+	var levels: Array[Dictionary] = []
+	return {"ok": false, "is_pack": false, "levels": levels, "error": error}
 
 
 func serialize_level(level: Dictionary) -> Dictionary:

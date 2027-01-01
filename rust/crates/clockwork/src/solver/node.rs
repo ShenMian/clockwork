@@ -1,6 +1,7 @@
 //! Search node view and packed state keys.
 
 use std::hash::{Hash, Hasher};
+use std::rc::Rc;
 
 use crate::board::{CELL_CRATE, CELL_EMPTY, CELL_PIPE_BASE, CELL_PUSHER_BASE, CELL_WALL};
 
@@ -84,7 +85,7 @@ const fn decode_cell(code: u8) -> u8 {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum StateKey {
     Packed([u64; PACKED_WORDS]),
-    Bytes(Box<[u8]>),
+    Bytes(Rc<[u8]>),
 }
 
 impl Hash for StateKey {
@@ -95,7 +96,7 @@ impl Hash for StateKey {
                     state.write_u64(word);
                 }
             }
-            StateKey::Bytes(bytes) => state.write(bytes),
+            StateKey::Bytes(bytes) => state.write(bytes.as_ref()),
         }
     }
 }
@@ -112,7 +113,7 @@ impl StateKey {
             }
             Self::Packed(words)
         } else {
-            Self::Bytes(cells.to_vec().into_boxed_slice())
+            Self::Bytes(Rc::from(cells))
         }
     }
 
@@ -127,7 +128,7 @@ impl StateKey {
                 }
             }
             Self::Bytes(bytes) => {
-                out.extend_from_slice(bytes);
+                out.extend_from_slice(bytes.as_ref());
             }
         }
     }

@@ -28,6 +28,46 @@ fn bench_parse(c: &mut Criterion) {
     });
 }
 
+fn synthetic_5x5_level() -> Level {
+    let size = 5;
+    let rows = ["r$__.", ".__$l", "r$__.", ".__$l", "r$__."];
+    let total = FACE_COUNT * size * size;
+    let mut cells = vec![CELL_WALL; total];
+    let mut dest = vec![0u8; total];
+    let face = Face::F;
+    for (row, line) in rows.iter().enumerate() {
+        for (col, symbol) in line.chars().enumerate() {
+            let index = cell_index(face, row, col, size);
+            match symbol {
+                '_' => cells[index] = CELL_EMPTY,
+                '.' => {
+                    cells[index] = CELL_EMPTY;
+                    dest[index] = 1;
+                }
+                '$' => cells[index] = CELL_CRATE,
+                'r' => cells[index] = pusher_value(Dir::R),
+                'l' => cells[index] = pusher_value(Dir::L),
+                'u' => cells[index] = pusher_value(Dir::U),
+                'd' => cells[index] = pusher_value(Dir::D),
+                _ => {}
+            }
+        }
+    }
+    Level {
+        id: "bench-5x5".to_owned(),
+        title: String::new(),
+        pack: String::new(),
+        difficulty: String::new(),
+        size,
+        par: 3,
+        default_face: DefaultFace::Wall,
+        extended: Vec::new(),
+        solution: Solution::new(),
+        cells,
+        dest,
+    }
+}
+
 fn bench_solve(c: &mut Criterion) {
     let samples = [
         ("01_practice", 1usize),
@@ -49,6 +89,15 @@ fn bench_solve(c: &mut Criterion) {
             });
         });
     }
+    let five = synthetic_5x5_level();
+    let solver = Solver::new(&five).expect("solver");
+    let opts = SearchOptions::default();
+    c.bench_function("bfs_synthetic_5x5", |b| {
+        b.iter(|| {
+            let result = solver.search(black_box(&opts)).expect("solve");
+            black_box(result.solution.len())
+        });
+    });
 }
 
 criterion_group! {

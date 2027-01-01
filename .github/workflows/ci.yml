@@ -51,6 +51,8 @@ jobs:
     timeout-minutes: 20
     container:
       image: barichello/godot-ci:4.8
+    env:
+      CLOCKWORK_REQUIRE_GDEXTENSION: "1"
 
     steps:
       - name: Checkout repository
@@ -77,20 +79,25 @@ jobs:
         run: godot --headless --import
 
       - name: Run core unit tests
-        run: godot --headless --path . --script res://tests/test_core.gd --quit
+        run: godot --headless --path . --script res://tests/test_core.gd
 
       - name: Run view math tests
-        run: godot --headless --path . --script res://tests/test_view_math.gd --quit
+        run: godot --headless --path . --script res://tests/test_view_math.gd
 
       - name: Run settings UI tests
         run: godot --headless --path . --script res://tests/test_settings_ui.gd
 
+      - name: Run colorblind overlay tests
+        run: godot --headless --path . --script res://tests/test_colorblind_overlay.gd
+
+      - name: Run editor core tests
+        run: godot --headless --path . --script res://tests/test_editor_core.gd
+
+      - name: Run editor UI tests
+        run: godot --headless --path . --script res://tests/test_editor_ui.gd
+
       - name: Run algorithm bridge tests
-        env:
-          CLOCKWORK_REQUIRE_GDEXTENSION: "1"
-        run: godot --headless --path . --script res://tests/test_algorithm_bridge.gd --quit
+        run: godot --headless --path . --script res://tests/test_algorithm_bridge.gd
 
       - name: Run solver flow tests
-        env:
-          CLOCKWORK_REQUIRE_GDEXTENSION: "1"
         run: godot --headless --path . --script res://tests/test_solver_flow.gd

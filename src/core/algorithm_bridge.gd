@@ -2,6 +2,9 @@ class_name AlgorithmBridge
 extends RefCounted
 ## Thin GDScript wrapper around the Clockwork GDExtension bridge.
 
+const ALGORITHM_LABEL_KEYS: Array[String] = ["UI_ALGO_BFS", "UI_ALGO_ASTAR", "UI_ALGO_IDASTAR"]
+const STRATEGY_LABEL_KEYS: Array[String] = ["UI_STRATEGY_OPTIMAL", "UI_STRATEGY_QUICK"]
+
 var _bridge: Variant = null
 var available: bool = false
 
@@ -180,3 +183,68 @@ func poll_solve() -> Dictionary:
 func stop_solve() -> void:
 	if available:
 		_bridge.stop_solve()
+
+
+static func solve_options(save: SaveManager) -> Dictionary:
+	var algorithm_idx: int = 1
+	var strategy_idx: int = 0
+	if save != null:
+		algorithm_idx = maxi(0, SaveManager.SOLVER_ALGORITHMS.find(save.get_solver_algorithm()))
+		strategy_idx = maxi(0, SaveManager.SOLVER_STRATEGIES.find(save.get_solver_strategy()))
+	return {
+		"algorithm": algorithm_idx,
+		"strategy": strategy_idx,
+	}
+
+
+static func algorithm_label_key(options: Dictionary) -> String:
+	return ALGORITHM_LABEL_KEYS[clampi(int(options.get("algorithm", 1)), 0, 2)]
+
+
+static func strategy_label_key(options: Dictionary) -> String:
+	return STRATEGY_LABEL_KEYS[clampi(int(options.get("strategy", 0)), 0, 1)]
+
+
+static func status_for_error(error: String) -> String:
+	if error == "no_solution":
+		return "NO_SOLUTION"
+	if error == "limit_exceeded":
+		return "LIMIT_EXCEEDED"
+	if error == "interrupted":
+		return "IDLE"
+	return "ERROR"
+
+
+static func poll_outcome(poll: Dictionary) -> Dictionary:
+	var state: String = str(poll.get("state", "idle"))
+	var moves: Array[Vector3i] = []
+	var outcome: Dictionary = {
+		"state": state,
+		"status": "IDLE",
+		"ok": false,
+		"error": "",
+		"expanded": int(poll.get("expanded", 0)),
+		"generated": int(poll.get("generated", 0)),
+		"moves": moves,
+		"solution": "",
+	}
+	if state == "running":
+		outcome["status"] = "SEARCHING"
+		return outcome
+	if state != "done":
+		return outcome
+	if bool(poll.get("ok", false)):
+		var raw_moves: Variant = poll.get("moves", [])
+		if raw_moves is Array:
+			for move in raw_moves as Array:
+				if move is Vector3i:
+					moves.append(move as Vector3i)
+		outcome["status"] = "SOLVED"
+		outcome["ok"] = true
+		outcome["moves"] = moves
+		outcome["solution"] = str(poll.get("solution", ""))
+		return outcome
+	var error: String = str(poll.get("error", ""))
+	outcome["error"] = error
+	outcome["status"] = status_for_error(error)
+	return outcome

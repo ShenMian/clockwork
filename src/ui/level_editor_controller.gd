@@ -80,16 +80,14 @@ var _overlay: BoardEditorOverlay3D = null
 var _bridge: AlgorithmBridge = null
 var _store: CustomLevelStore = null
 
-var _doc: EditorDocument = null
+var _pack: EditorPack = EditorPack.new()
+var _doc: EditorDocument:
+	get:
+		return _pack.current_doc() if _pack != null else null
 var _history: EditorHistory = null
 var _preview_board: BoardState = null
 var _play_board: BoardState = null
-var _saved_state: Dictionary = {}
 var _current_path: String = ""
-var _is_pack: bool = false
-var _pack_docs: Array[EditorDocument] = []
-var _pack_saved_states: Array[Dictionary] = []
-var _pack_index: int = 0
 
 var _tool: int = Tool.VIEW
 var _pusher_dir: int = CubeTopology.DIR_R
@@ -119,8 +117,7 @@ var _pending_confirm_action: String = ""
 var _solver_running: bool = false
 var _solver_context: String = "edit"
 var _solver_result: Dictionary = {}
-var _autoplay_moves: Array[Vector3i] = []
-var _autoplay_index: int = 0
+var _autoplay: AutoplayQueue = AutoplayQueue.new()
 var _autoplay_active: bool = false
 var _autoplay_tick_pending: bool = false
 var _expand_handles_3d: Dictionary = {}
@@ -499,8 +496,8 @@ func open_custom_entry(entry: Dictionary) -> void:
 	if not bool(res.get("ok", false)):
 		return
 	if bool(entry.get("is_pack", false)):
-		var idx: int = clampi(int(entry.get("index", 1)) - 1, 0, _pack_docs.size() - 1)
-		if idx != _pack_index:
+		var idx: int = clampi(int(entry.get("index", 1)) - 1, 0, _pack.count() - 1)
+		if idx != _pack.index():
 			_pack_select(idx)
 
 
@@ -761,17 +758,12 @@ func _on_overflow_menu_id(id: int) -> void:
 # --- Document lifecycle ---
 
 func _load_new_document(doc: EditorDocument, mark_clean: bool) -> void:
-	_is_pack = false
-	_pack_docs.clear()
-	_pack_saved_states.clear()
-	_pack_index = 0
+	_pack.load_single(doc, mark_clean)
 	_current_path = ""
-	_doc = doc
 	if _history == null:
 		_history = EditorHistory.new()
 	else:
 		_history.clear()
-	_saved_state = _doc.capture_state() if mark_clean else {}
 	_selected_cell = Vector3i(-1, -1, -1)
 	_solver_result = {}
 	_stop_solver(true)
@@ -779,153 +771,70 @@ func _load_new_document(doc: EditorDocument, mark_clean: bool) -> void:
 		_rig.set_board_size(_doc.size)
 		_rig.set_view_preset("Iso", false)
 	if _top_bar != null:
-		_sync_all_ui_from_doc()
 		_refresh_all(true)
-		_update_title_label()
 
 
 func _open_loaded_docs(docs: Array[EditorDocument], path: String, is_pack: bool, mark_clean: bool) -> void:
 	_stop_solver(true)
 	_solver_result = {}
-	_is_pack = is_pack or docs.size() > 1
-	_pack_docs = docs
-	_pack_index = 0
 	_current_path = path
-	_doc = docs[0] if not docs.is_empty() else null
-	if _doc == null:
-		_doc = EditorDocument.create_empty(4, "wall", true)
-		_pack_docs = [_doc]
-		_is_pack = false
+	_pack.load_documents(docs, is_pack, mark_clean)
 	_history.clear()
-	_pack_saved_states.clear()
-	if mark_clean:
-		_saved_state = _doc.capture_state()
-		for d in _pack_docs:
-			_pack_saved_states.append(d.capture_state())
-	else:
-		_saved_state = {}
 	_selected_cell = Vector3i(-1, -1, -1)
 	_pending_confirm_action = ""
 	if _rig != null:
 		_rig.set_board_size(_doc.size)
 		_rig.set_view_preset("Iso", false)
-	_sync_all_ui_from_doc()
 	_refresh_all(true)
-	_update_title_label()
 
 
 func _convert_to_pack() -> void:
-	if _is_pack:
+	if not _pack.convert_to_pack():
 		return
-	_is_pack = true
-	_pack_docs = [_doc.copy()]
-	_pack_index = 0
-	_pack_saved_states = []
-	if not _saved_state.is_empty():
-		_pack_saved_states.append(_saved_state.duplicate())
-	else:
-		_pack_saved_states.append(_doc.capture_state())
 	_update_title_label()
 
 
 func _pack_select(index: int) -> void:
-	if index < 0 or index >= _pack_docs.size() or index == _pack_index:
+	if not _pack.select(index):
 		return
-	_pack_index = index
-	_doc = _pack_docs[index]
 	_history.clear()
 	if _rig != null:
 		_rig.set_board_size(_doc.size)
 	_selected_cell = Vector3i(-1, -1, -1)
 	_solver_result = {}
 	_stop_solver(true)
-	_sync_all_ui_from_doc()
 	_refresh_all(true)
-	_update_title_label()
 
 
 func _pack_add() -> void:
-	if not _is_pack:
+	if _pack.add_empty() == null:
 		return
-	var nd: EditorDocument = EditorDocument.create_empty(_doc.size, "wall", true)
-	nd.pack = _doc.pack
-	_pack_docs.append(nd)
-	_pack_saved_states.append({})
-	_pack_index = _pack_docs.size() - 1
-	_doc = nd
 	_history.clear()
-	_sync_all_ui_from_doc()
 	_refresh_all(true)
-	_update_title_label()
 
 
 func _pack_duplicate() -> void:
-	if not _is_pack or _doc == null:
+	if _pack.duplicate_current() == null:
 		return
-	var dup: EditorDocument = _doc.copy()
-	dup.id = EditorDocument.generate_id()
-	dup.title = (_doc.title + " Copy").strip_edges()
-	_pack_docs.insert(_pack_index + 1, dup)
-	_pack_saved_states.insert(_pack_index + 1, {})
-	_pack_index += 1
-	_doc = dup
 	_history.clear()
-	_sync_all_ui_from_doc()
 	_refresh_all(true)
-	_update_title_label()
 
 
 func _pack_delete() -> void:
-	if not _is_pack or _pack_docs.size() <= 1:
+	if not _pack.delete_current():
 		return
-	_pack_docs.remove_at(_pack_index)
-	if _pack_index < _pack_saved_states.size():
-		_pack_saved_states.remove_at(_pack_index)
-	_pack_index = clampi(_pack_index, 0, _pack_docs.size() - 1)
-	_doc = _pack_docs[_pack_index]
 	_history.clear()
-	_sync_all_ui_from_doc()
 	_refresh_all(true)
-	_update_title_label()
 
 
 func _pack_move(delta: int) -> void:
-	if not _is_pack:
+	if not _pack.move_current(delta):
 		return
-	var target: int = _pack_index + delta
-	if target < 0 or target >= _pack_docs.size():
-		return
-	var d: EditorDocument = _pack_docs[_pack_index]
-	_pack_docs.remove_at(_pack_index)
-	_pack_docs.insert(target, d)
-	if _pack_index < _pack_saved_states.size() and target < _pack_saved_states.size():
-		var s: Dictionary = _pack_saved_states[_pack_index]
-		_pack_saved_states.remove_at(_pack_index)
-		_pack_saved_states.insert(target, s)
-	_pack_index = target
 	_update_title_label()
 
 
-func _capture_current_pack_states() -> void:
-	if _is_pack:
-		_pack_saved_states.clear()
-		for d in _pack_docs:
-			_pack_saved_states.append(d.capture_state())
-
-
 func _is_dirty() -> bool:
-	if _doc == null:
-		return false
-	if _is_pack:
-		if _pack_saved_states.size() != _pack_docs.size():
-			return true
-		for i in _pack_docs.size():
-			if not EditorHistory.states_equal(_pack_docs[i].capture_state(), _pack_saved_states[i]):
-				return true
-		return false
-	if _saved_state.is_empty():
-		return true
-	return not EditorHistory.states_equal(_doc.capture_state(), _saved_state)
+	return _pack.is_dirty()
 
 
 func _update_title_label() -> void:
@@ -934,7 +843,7 @@ func _update_title_label() -> void:
 	var base: String = _doc.title.strip_edges()
 	if base.is_empty():
 		base = tr("UI_EDITOR_UNTITLED")
-	var prefix: String = "[%d/%d] " % [_pack_index + 1, _pack_docs.size()] if _is_pack else ""
+	var prefix: String = "[%d/%d] " % [_pack.index() + 1, _pack.count()] if _pack.is_pack() else ""
 	var suffix: String = "  •" if _is_dirty() else ""
 	_title_label.text = prefix + base + suffix
 
@@ -948,7 +857,6 @@ func _sync_all_ui_from_doc() -> void:
 	_spin_par.value = _doc.par
 	_spin_size.value = _doc.size
 	_syncing_ui = false
-	_refresh_size_controls()
 
 
 func _refresh_size_controls() -> void:
@@ -984,6 +892,20 @@ func _apply_meta_change(key: String, value: Variant, merge_key: String) -> void:
 		_after_edit(false)
 
 
+func _refresh_document_ui(rebind_board: bool) -> void:
+	if _doc == null:
+		return
+	if rebind_board:
+		_refresh_preview_and_view()
+	else:
+		_apply_extension_preview()
+	_refresh_validation()
+	_update_title_label()
+	_sync_all_ui_from_doc()
+	_refresh_size_controls()
+	_refresh_expand_handles_3d()
+
+
 func _after_edit(rebind_board: bool) -> void:
 	if _solver_running:
 		_stop_solver(true)
@@ -991,14 +913,7 @@ func _after_edit(rebind_board: bool) -> void:
 		_rig.set_board_size(_doc.size, true)
 	_solver_result = {}
 	_update_solver_buttons()
-	if rebind_board:
-		_refresh_preview_and_view()
-	else:
-		_apply_extension_preview()
-	_refresh_validation()
-	_update_title_label()
-	_refresh_size_controls()
-	_refresh_expand_handles_3d()
+	_refresh_document_ui(rebind_board)
 	if _autosave_timer != null:
 		_autosave_timer.start()
 
@@ -1006,14 +921,9 @@ func _after_edit(rebind_board: bool) -> void:
 func _refresh_all(rebind_board: bool) -> void:
 	if _doc == null:
 		return
-	if rebind_board:
-		_refresh_preview_and_view()
-	_refresh_validation()
-	_update_title_label()
+	_refresh_document_ui(rebind_board)
 	if _overlay != null:
 		_overlay.set_editor_visible(_active and not _playtesting)
-	_refresh_size_controls()
-	_refresh_expand_handles_3d()
 
 
 func _refresh_preview_and_view() -> void:
@@ -1688,7 +1598,7 @@ func _on_save_as_pressed() -> void:
 
 func _show_save_as_dialog() -> void:
 	_file_save_dialog.title = tr("UI_EDITOR_FILE_SAVE_TITLE")
-	var default_name: String = "custom_pack" if _is_pack else _doc.id.strip_edges()
+	var default_name: String = "custom_pack" if _pack.is_pack() else _doc.id.strip_edges()
 	if default_name.is_empty():
 		default_name = "custom-level"
 	var current_file_name: String = default_name + ".cwl"
@@ -1706,9 +1616,9 @@ func _save_current(path_override: String = "") -> Dictionary:
 		_show_error(tr("UI_EDITOR_SAVE_ERROR_BLOCK"))
 		return {"ok": false, "error": "validation_error"}
 	var res: Dictionary
-	if _is_pack:
+	if _pack.is_pack():
 		var levels: Array = []
-		for d in _pack_docs:
+		for d in _pack.docs():
 			levels.append(d.to_level_dict())
 		var target: String = path_override if not path_override.is_empty() else _current_path
 		if target.is_empty():
@@ -1722,10 +1632,7 @@ func _save_current(path_override: String = "") -> Dictionary:
 		res = _store.save_level(_doc.to_level_dict(), target_single)
 	if bool(res.get("ok", false)):
 		_current_path = str(res.get("path", _current_path))
-		if _is_pack:
-			_capture_current_pack_states()
-		else:
-			_saved_state = _doc.capture_state()
+		_pack.mark_saved()
 		if _autosave_timer != null:
 			_autosave_timer.stop()
 		_store.clear_autosave()
@@ -1760,9 +1667,9 @@ func _on_export_text_pressed() -> void:
 
 
 func _serialize_current_text() -> Dictionary:
-	if _is_pack:
+	if _pack.is_pack():
 		var levels: Array = []
-		for d in _pack_docs:
+		for d in _pack.docs():
 			levels.append(d.to_level_dict())
 		return _store.serialize_pack(levels)
 	return _store.serialize_level(_doc.to_level_dict())
@@ -1940,7 +1847,6 @@ func _apply_resize(new_size: int, mode: String, corner_face: int = -1) -> bool:
 		_selected_cell = Vector3i(-1, -1, -1)
 		if _rig != null:
 			_rig.set_board_size(_doc.size, true)
-		_sync_all_ui_from_doc()
 		_after_edit(true)
 	else:
 		_reset_size_spin()
@@ -2024,12 +1930,9 @@ func _do_undo() -> void:
 	if _doc == null or _playtesting:
 		return
 	if _history.undo(_doc):
-		if _is_pack:
-			_pack_docs[_pack_index] = _doc
 		if _sfx != null:
 			_sfx.play_undo()
 		_selected_cell = Vector3i(-1, -1, -1)
-		_sync_all_ui_from_doc()
 		_after_edit(true)
 
 
@@ -2037,12 +1940,9 @@ func _do_redo() -> void:
 	if _doc == null or _playtesting:
 		return
 	if _history.redo(_doc):
-		if _is_pack:
-			_pack_docs[_pack_index] = _doc
 		if _sfx != null:
 			_sfx.play_redo()
 		_selected_cell = Vector3i(-1, -1, -1)
-		_sync_all_ui_from_doc()
 		_after_edit(true)
 
 
@@ -2058,15 +1958,7 @@ func _on_labels_toggle(pressed: bool) -> void:
 # --- Solver integration ---
 
 func _current_solve_options() -> Dictionary:
-	var algo_idx: int = 1
-	var strat_idx: int = 0
-	if _save != null:
-		algo_idx = maxi(0, SaveManager.SOLVER_ALGORITHMS.find(_save.get_solver_algorithm()))
-		strat_idx = maxi(0, SaveManager.SOLVER_STRATEGIES.find(_save.get_solver_strategy()))
-	return {
-		"algorithm": algo_idx,
-		"strategy": strat_idx,
-	}
+	return AlgorithmBridge.solve_options(_save)
 
 
 func _on_solver_start_pressed() -> void:
@@ -2081,39 +1973,37 @@ func _on_solver_start_pressed() -> void:
 		_show_error(tr("UI_EDITOR_SOLVE_BLOCKED"))
 		return
 	var lv: Dictionary = _doc.to_level_dict()
-	var started: Dictionary = _bridge.start_solve(int(lv["size"]), lv["cells"], lv["dest"], _current_solve_options())
+	var options: Dictionary = _current_solve_options()
+	var started: Dictionary = _bridge.start_solve(int(lv["size"]), lv["cells"], lv["dest"], options)
 	_solver_context = "edit"
 	_solver_result = {}
 	if bool(started.get("ok", false)):
 		_solver_running = true
-		_open_solver_panel()
+		_open_solver_panel(options)
 		if _sfx != null:
 			_sfx.play_solver_start()
 	else:
 		if _sfx != null:
 			_sfx.play_solver_fail()
 		if _solver_panel != null:
-			_solver_panel.open(_algo_label_key(), _strategy_label_key())
+			_solver_panel.open(
+				AlgorithmBridge.algorithm_label_key(options),
+				AlgorithmBridge.strategy_label_key(options)
+			)
 			_solver_panel.finish("ERROR")
 		_show_error(tr("UI_EDITOR_SOLVER_ERROR") % str(started.get("error", "")))
 	_update_solver_buttons()
 
 
-func _algo_label_key() -> String:
-	var names: Array[String] = ["UI_ALGO_BFS", "UI_ALGO_ASTAR", "UI_ALGO_IDASTAR"]
-	return names[clampi(int(_current_solve_options().get("algorithm", 1)), 0, 2)]
-
-
-func _strategy_label_key() -> String:
-	var names: Array[String] = ["UI_STRATEGY_OPTIMAL", "UI_STRATEGY_QUICK"]
-	return names[clampi(int(_current_solve_options().get("strategy", 0)), 0, 1)]
-
-
-func _open_solver_panel() -> void:
+func _open_solver_panel(options: Dictionary = {}) -> void:
 	if _solver_panel == null:
 		return
+	if options.is_empty():
+		options = _current_solve_options()
 	_update_solver_panel_margins()
-	_solver_panel.open(_algo_label_key(), _strategy_label_key())
+	_solver_panel.open(
+		AlgorithmBridge.algorithm_label_key(options), AlgorithmBridge.strategy_label_key(options)
+	)
 	_solver_panel.update_layout(get_viewport_rect().size)
 
 
@@ -2303,46 +2193,32 @@ func _process(_delta: float) -> void:
 	if not _active or not _solver_running:
 		return
 	var poll: Dictionary = _bridge.poll_solve()
-	var state: String = str(poll.get("state", "idle"))
-	if state == "running":
+	var outcome: Dictionary = AlgorithmBridge.poll_outcome(poll)
+	var status: String = str(outcome["status"])
+	if status == "SEARCHING":
 		if _solver_panel != null:
-			_solver_panel.update_stats(int(poll.get("expanded", 0)), int(poll.get("generated", 0)))
+			_solver_panel.update_stats(int(outcome["expanded"]), int(outcome["generated"]))
 		return
 	_solver_running = false
-	if state == "done":
+	if _solver_panel != null:
+		_solver_panel.update_stats(int(outcome["expanded"]), int(outcome["generated"]))
+	if status == "SOLVED":
+		if _sfx != null:
+			_sfx.play_solver_solved()
 		if _solver_panel != null:
-			_solver_panel.update_stats(int(poll.get("expanded", 0)), int(poll.get("generated", 0)))
-		if bool(poll.get("ok", false)):
-			if _sfx != null:
-				_sfx.play_solver_solved()
-			if _solver_panel != null:
-				_solver_panel.finish("SOLVED")
-			if _solver_context == "playtest":
-				var moves: Array[Vector3i] = []
-				for mv in poll.get("moves", []):
-					if mv is Vector3i:
-						moves.append(mv)
-				_start_autoplay(moves)
-			else:
-				_solver_result = poll
-				_on_apply_both_pressed()
+			_solver_panel.finish(status)
+		if _solver_context == "playtest":
+			_start_autoplay(outcome["moves"])
 		else:
-			var err: String = str(poll.get("error", ""))
-			var status: String = "NO_SOLUTION"
-			if err == "limit_exceeded":
-				status = "LIMIT_EXCEEDED"
-			elif err == "interrupted":
-				status = "IDLE"
-			elif err != "no_solution":
-				status = "ERROR"
-			if status != "IDLE" and _sfx != null:
-				_sfx.play_solver_fail()
-			if _solver_panel != null:
-				_solver_panel.finish(status)
-			if _solver_context == "edit":
-				_solver_result = {}
-	elif _solver_panel != null:
-		_solver_panel.finish("IDLE")
+			_solver_result = poll
+			_on_apply_both_pressed()
+	else:
+		if status != "IDLE" and _sfx != null:
+			_sfx.play_solver_fail()
+		if _solver_panel != null:
+			_solver_panel.finish(status)
+		if _solver_context == "edit":
+			_solver_result = {}
 	_update_solver_buttons()
 
 
@@ -2382,7 +2258,6 @@ func _on_apply_both_pressed() -> void:
 	_syncing_ui = false
 	_after_edit(false)
 	_solver_result = keep_result
-	_update_title_label()
 
 
 func _on_replay_pressed() -> void:
@@ -2562,14 +2437,17 @@ func _select_playtest_crate(crate_cell: Vector3i) -> void:
 		if err != "extension_unavailable" and _sfx != null:
 			_sfx.play_blocked()
 		return
-	var restorable_cells: Array[Vector3i] = []
-	var mutating_cells: Array[Vector3i] = []
-	_collect_play_waypoints(result.get("restorable", []), crate_cell, restorable_cells)
-	_collect_play_waypoints(result.get("mutating", []), crate_cell, mutating_cells)
+	var parsed_waypoints: Dictionary = WaypointParser.parse(
+		result.get("restorable", []), result.get("mutating", []), crate_cell
+	)
+	var restorable_cells: Array[Vector3i] = parsed_waypoints["restorable"]
+	var mutating_cells: Array[Vector3i] = parsed_waypoints["mutating"]
 	if restorable_cells.is_empty() and mutating_cells.is_empty():
 		if _sfx != null:
 			_sfx.play_blocked()
 		return
+	_play_waypoint_moves = parsed_waypoints["moves"]
+	_play_waypoint_trajectories = parsed_waypoints["trajectories"]
 	_play_selected_crate = crate_cell
 	if _board_view != null:
 		_board_view.set_selected_crate(crate_cell)
@@ -2578,34 +2456,6 @@ func _select_playtest_crate(crate_cell: Vector3i) -> void:
 		)
 	if _sfx != null:
 		_sfx.play_waypoint_select()
-
-
-func _collect_play_waypoints(entries: Array, crate_cell: Vector3i, out_cells: Array[Vector3i]) -> void:
-	for entry in entries:
-		if not (entry is Dictionary):
-			continue
-		var dict: Dictionary = entry as Dictionary
-		var cell: Variant = dict.get("cell", Vector3i(-1, -1, -1))
-		if not (cell is Vector3i):
-			continue
-		var target_cell: Vector3i = cell as Vector3i
-		var raw_moves: Array = dict.get("moves", [])
-		if target_cell == crate_cell or raw_moves.is_empty():
-			continue
-		var typed_moves: Array[Vector3i] = []
-		for mv in raw_moves:
-			if mv is Vector3i:
-				typed_moves.append(mv as Vector3i)
-		if typed_moves.is_empty():
-			continue
-		_play_waypoint_moves[target_cell] = typed_moves
-		var typed_trajectory: Array[Vector3i] = []
-		for cell_entry in dict.get("trajectory", []):
-			if cell_entry is Vector3i:
-				typed_trajectory.append(cell_entry as Vector3i)
-		if typed_trajectory.size() >= 2:
-			_play_waypoint_trajectories[target_cell] = typed_trajectory
-		out_cells.append(target_cell)
 
 
 func _clear_playtest_crate_selection() -> void:
@@ -2695,13 +2545,6 @@ func _on_playtest_post_move() -> void:
 		_show_playtest_complete()
 
 
-func _schedule_autoplay_step() -> void:
-	if _autoplay_tick_pending:
-		return
-	_autoplay_tick_pending = true
-	call_deferred("_autoplay_step")
-
-
 func _show_playtest_complete() -> void:
 	_playtest_complete_shown = true
 	_clear_playtest_crate_selection()
@@ -2780,33 +2623,42 @@ func _on_playtest_solve_pressed() -> void:
 	_update_solver_buttons()
 
 
-func _start_autoplay(moves: Array[Vector3i]) -> void:
+func _start_autoplay(moves: Array) -> void:
 	_finish_autoplay()
 	if not _playtesting or moves.is_empty():
 		return
 	_clear_playtest_crate_selection()
 	_clear_playtest_hover()
-	_autoplay_moves = moves.duplicate()
-	_autoplay_index = 0
+	_autoplay.start(moves)
+	if not _autoplay.has_next():
+		return
 	_autoplay_active = true
 	_update_playtest_hud()
 	_schedule_autoplay_step()
 
 
 func _finish_autoplay() -> void:
+	_autoplay.stop()
 	_autoplay_active = false
 	_autoplay_tick_pending = false
-	_autoplay_moves.clear()
-	_autoplay_index = 0
 	if _playtesting and _play_board != null:
 		_update_playtest_hud()
 
 
-func _autoplay_step() -> void:
+func _schedule_autoplay_step() -> void:
+	if not _autoplay_active or _autoplay_tick_pending:
+		return
+	_autoplay_tick_pending = true
+	call_deferred("_autoplay_step", _autoplay.token())
+
+
+func _autoplay_step(token: int) -> void:
+	if not _autoplay.is_current(token):
+		return
 	_autoplay_tick_pending = false
 	if not _autoplay_active or not _playtesting:
 		return
-	if _autoplay_index >= _autoplay_moves.size() or _play_board.is_solved():
+	if not _autoplay.has_next() or _play_board.is_solved():
 		_finish_autoplay()
 		if _play_board.is_solved() and not _playtest_complete_shown:
 			_show_playtest_complete()
@@ -2814,8 +2666,7 @@ func _autoplay_step() -> void:
 	if _board_view != null and _board_view.is_animating():
 		_schedule_autoplay_step()
 		return
-	var mv: Vector3i = _autoplay_moves[_autoplay_index]
-	_autoplay_index += 1
+	var mv: Vector3i = _autoplay.next()
 	_playtest_activate(mv.x, mv.y, mv.z)
 	if _autoplay_active and _board_view != null and not _board_view.is_animating():
 		_schedule_autoplay_step()

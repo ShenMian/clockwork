@@ -34,6 +34,19 @@ var unknown_fields: String = ""
 var cells: PackedByteArray = PackedByteArray()
 var dest: PackedByteArray = PackedByteArray()
 var extended: Dictionary = {} # Vector3i base -> requested length
+var revision: int = 0
+var board_revision: int = 0
+var _solver_cache_board_revision: int = -1
+var _solver_warning_issues: Array[Dictionary] = []
+
+
+func _touch() -> void:
+	revision += 1
+
+
+func _touch_board() -> void:
+	revision += 1
+	board_revision += 1
 
 
 func _init() -> void:
@@ -167,6 +180,7 @@ func reset_buffers_to_default(three_faces_only: bool = false) -> void:
 				cells[i] = CELL_WALL if fill_wall else CELL_EMPTY
 				dest[i] = 0
 	extended.clear()
+	_touch_board()
 
 
 func capture_state() -> Dictionary:
@@ -199,6 +213,7 @@ func restore_state(state: Dictionary) -> void:
 	cells = (state["cells"] as PackedByteArray).duplicate()
 	dest = (state["dest"] as PackedByteArray).duplicate()
 	extended = (state["extended"] as Dictionary).duplicate()
+	_touch_board()
 
 
 func copy() -> EditorDocument:
@@ -302,11 +317,16 @@ func max_extension_len(base: Vector3i) -> int:
 
 
 func set_extension(base: Vector3i, length: int) -> int:
+	var before: int = get_extension(base)
 	if _pusher_direction(base) < 0:
 		extended.erase(base)
+		if before != 0:
+			_touch_board()
 		return 0
 	if length <= 0:
 		extended.erase(base)
+		if before != 0:
+			_touch_board()
 		return 0
 	var max_len: int = max_extension_len(base)
 	var eff: int = mini(length, max_len)
@@ -314,6 +334,8 @@ func set_extension(base: Vector3i, length: int) -> int:
 		extended[base] = eff
 	else:
 		extended.erase(base)
+	if eff != before:
+		_touch_board()
 	return eff
 
 
@@ -401,6 +423,7 @@ func set_entity(face: int, row: int, col: int, value: int) -> bool:
 	if not is_pusher_value(value):
 		extended.erase(Vector3i(face, row, col))
 	_clamp_extensions()
+	_touch_board()
 	return true
 
 
@@ -415,6 +438,7 @@ func set_cell_full(face: int, row: int, col: int, value: int, dest_flag: bool) -
 	dest[i] = new_dest
 	extended.erase(Vector3i(face, row, col))
 	_clamp_extensions()
+	_touch_board()
 	return true
 
 
@@ -429,6 +453,7 @@ func toggle_dest(face: int, row: int, col: int, force: int = -1) -> bool:
 	if int(dest[i]) == target:
 		return false
 	dest[i] = target
+	_touch_board()
 	return true
 
 
@@ -464,6 +489,7 @@ func set_meta_value(key: String, value: Variant) -> bool:
 			default_face = v
 		_:
 			return false
+	_touch()
 	return true
 
 
@@ -609,6 +635,7 @@ func _resize_with_offsets(
 	dest = new_dest
 	extended = new_extended
 	_clamp_extensions()
+	_touch_board()
 	return true
 
 
@@ -624,6 +651,7 @@ func _fill_face(face: int, target_cell: int) -> bool:
 			cells[i] = target_cell
 			dest[i] = 0
 	_clamp_extensions()
+	_touch_board()
 	return true
 
 
@@ -700,6 +728,7 @@ func _transform_face(face: int, map_cell: Callable, map_dir: Callable) -> bool:
 	dest = new_dest
 	extended = new_ext
 	_clamp_extensions()
+	_touch_board()
 	return true
 
 
@@ -728,27 +757,25 @@ func get_stats() -> Dictionary:
 	var dest_count: int = 0
 	var pusher_count: int = 0
 	var active_faces: int = 0
+	var active_mask: int = 0
 	var total: int = FACE_COUNT * size * size
-	for i in mini(total, cells.size()):
-		var v: int = int(cells[i])
-		if v == CELL_CRATE:
-			crate_count += 1
-		elif is_pusher_value(v):
-			pusher_count += 1
-	for i in mini(total, dest.size()):
-		if dest[i] != 0:
+	var cell_limit: int = mini(total, cells.size())
+	var dest_limit: int = mini(total, dest.size())
+	var area: int = maxi(1, size * size)
+	for i in maxi(cell_limit, dest_limit):
+		var cell_v: int = int(cells[i]) if i < cell_limit else CELL_WALL
+		var has_dest: bool = i < dest_limit and int(dest[i]) != 0
+		if i < cell_limit:
+			if cell_v == CELL_CRATE:
+				crate_count += 1
+			elif is_pusher_value(cell_v):
+				pusher_count += 1
+		if has_dest:
 			dest_count += 1
+		if has_dest or cell_v != CELL_WALL:
+			active_mask |= 1 << (i / area)
 	for f in FACE_COUNT:
-		var active: bool = false
-		for r in size:
-			for c in size:
-				var i: int = idx(f, r, c)
-				if int(dest[i]) != 0 or int(cells[i]) != CELL_WALL:
-					active = true
-					break
-			if active:
-				break
-		if active:
+		if active_mask & (1 << f):
 			active_faces += 1
 	return {
 		"crates": crate_count,
@@ -826,30 +853,11 @@ func validate(bridge: AlgorithmBridge = null, check_solver_warnings: bool = true
 	if eff_bridge == null:
 		eff_bridge = AlgorithmBridge.new()
 	if check_solver_warnings and eff_bridge != null and eff_bridge.available:
-		var lv2: Dictionary = to_level_dict()
-		var cells_with_pipes: PackedByteArray = lv2["cells"]
-		var dest_bytes: PackedByteArray = lv2["dest"]
-		var dead_res: Dictionary = eff_bridge.dead_cells(size, cells_with_pipes, dest_bytes)
-		if bool(dead_res.get("ok", false)):
-			var dead_cells: PackedByteArray = dead_res.get("dead_cells", PackedByteArray())
-			var dead_crates_res: Dictionary = eff_bridge.dead_crates(
-				size, cells_with_pipes, dest_bytes, dead_cells
-			)
-			if bool(dead_crates_res.get("ok", false)):
-				for cell in dead_crates_res.get("dead_crates", []):
-					if cell is Vector3i:
-						issues.append(_issue(LEVEL_WARNING, "crate_on_dead_cell",
-							"Crate placed on a dead cell", cell))
-		var report: Dictionary = eff_bridge.deadlock_report(size, cells_with_pipes, dest_bytes)
-		if bool(report.get("ok", false)) and bool(report.get("deadlocked", false)):
-			for cell in report.get("frozen_crates", []):
-				if cell is Vector3i:
-					issues.append(_issue(LEVEL_WARNING, "frozen_crate",
-						"Crate is frozen", cell))
-			for cell in report.get("stranded_crates", []):
-				if cell is Vector3i:
-					issues.append(_issue(LEVEL_WARNING, "stranded_crate",
-						"Crate is stranded", cell))
+		if _solver_cache_board_revision != board_revision:
+			_compute_solver_warning_issues(eff_bridge)
+			_solver_cache_board_revision = board_revision
+		for issue in _solver_warning_issues:
+			issues.append(issue.duplicate())
 
 	# INFO
 	issues.append(_issue(LEVEL_INFO, "summary",
@@ -857,6 +865,34 @@ func validate(bridge: AlgorithmBridge = null, check_solver_warnings: bool = true
 			crate_count, dest_count, pusher_count, int(stats["active_faces"])
 		], Vector3i(-1, -1, -1)))
 	return issues
+
+
+func _compute_solver_warning_issues(bridge: AlgorithmBridge) -> void:
+	_solver_warning_issues.clear()
+	var lv: Dictionary = to_level_dict()
+	var cells_with_pipes: PackedByteArray = lv["cells"]
+	var dest_bytes: PackedByteArray = lv["dest"]
+	var dead_res: Dictionary = bridge.dead_cells(size, cells_with_pipes, dest_bytes)
+	if bool(dead_res.get("ok", false)):
+		var dead_cells: PackedByteArray = dead_res.get("dead_cells", PackedByteArray())
+		var dead_crates_res: Dictionary = bridge.dead_crates(
+			size, cells_with_pipes, dest_bytes, dead_cells
+		)
+		if bool(dead_crates_res.get("ok", false)):
+			for cell in dead_crates_res.get("dead_crates", []):
+				if cell is Vector3i:
+					_solver_warning_issues.append(_issue(LEVEL_WARNING, "crate_on_dead_cell",
+						"Crate placed on a dead cell", cell))
+	var report: Dictionary = bridge.deadlock_report(size, cells_with_pipes, dest_bytes)
+	if bool(report.get("ok", false)) and bool(report.get("deadlocked", false)):
+		for cell in report.get("frozen_crates", []):
+			if cell is Vector3i:
+				_solver_warning_issues.append(_issue(LEVEL_WARNING, "frozen_crate",
+					"Crate is frozen", cell))
+		for cell in report.get("stranded_crates", []):
+			if cell is Vector3i:
+				_solver_warning_issues.append(_issue(LEVEL_WARNING, "stranded_crate",
+					"Crate is stranded", cell))
 
 
 func _issue(level: String, code: String, message: String, cell: Vector3i) -> Dictionary:

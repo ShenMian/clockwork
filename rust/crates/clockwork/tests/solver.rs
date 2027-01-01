@@ -107,6 +107,68 @@ fn quick_a_star_finds_valid_solution() {
     }
 }
 
+fn synthetic_five_by_five_level() -> Level {
+    let size = 5;
+    let rows = ["r$__.", ".__$l", "r$__.", ".__$l", "r$__."];
+    let total = FACE_COUNT * size * size;
+    let mut cells = vec![CELL_WALL; total];
+    let mut dest = vec![0u8; total];
+    let face = Face::F;
+    for (row, line) in rows.iter().enumerate() {
+        for (col, symbol) in line.chars().enumerate() {
+            let index = cell_index(face, row, col, size);
+            match symbol {
+                '_' => cells[index] = CELL_EMPTY,
+                '.' => {
+                    cells[index] = CELL_EMPTY;
+                    dest[index] = 1;
+                }
+                '$' => cells[index] = CELL_CRATE,
+                'r' => cells[index] = pusher_value(Dir::R),
+                'l' => cells[index] = pusher_value(Dir::L),
+                _ => {}
+            }
+        }
+    }
+    Level {
+        id: "synthetic-5x5".to_owned(),
+        size,
+        par: 5,
+        default_face: DefaultFace::Wall,
+        cells,
+        dest,
+        ..Level::default()
+    }
+}
+
+#[test]
+fn five_by_five_heap_keys_match_search_modes() {
+    let level = synthetic_five_by_five_level();
+    let solver = Solver::new(&level).unwrap();
+    let bfs = solver.search(&SearchOptions::default()).unwrap();
+    assert!(bfs.optimal);
+    assert_eq!(bfs.solution.len(), 5);
+    verify_solution(&level, &bfs.solution).unwrap();
+    let optimal = solver
+        .search(&SearchOptions {
+            algorithm: Algorithm::AStar,
+            strategy: Strategy::Optimal,
+            ..SearchOptions::default()
+        })
+        .unwrap();
+    assert!(optimal.optimal);
+    assert_eq!(optimal.solution.len(), bfs.solution.len());
+    let quick = solver
+        .search(&SearchOptions {
+            algorithm: Algorithm::AStar,
+            strategy: Strategy::Quick,
+            ..SearchOptions::default()
+        })
+        .unwrap();
+    assert!(quick.solution.len() >= level.par as usize);
+    verify_solution(&level, &quick.solution).unwrap();
+}
+
 #[test]
 fn search_limits_are_respected() {
     let level = load("04_average", 3);

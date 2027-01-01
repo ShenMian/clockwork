@@ -56,8 +56,8 @@ var _solver: AlgorithmBridge = AlgorithmBridge.new()
 var _solver_running: bool = false
 var _solver_autoplay: bool = false
 var _autoplay_from_solver: bool = false
-var _autoplay_moves: Array[Vector3i] = []
-var _autoplay_index: int = 0
+var _autoplay: AutoplayQueue = AutoplayQueue.new()
+var _autoplay_step_pending: bool = false
 var _autoplay_stepping: bool = false
 var _solve_tween: Tween = null
 var _victory_chime_tween: Tween = null
@@ -919,35 +919,23 @@ func _step_level(delta: int) -> void:
 func _process(_delta: float) -> void:
 	if not _solver_running:
 		return
-	var poll: Dictionary = _solver.poll_solve()
-	var state: String = str(poll.get("state", "idle"))
-	if state == "running":
-		_solver_panel.update_stats(int(poll.get("expanded", 0)), int(poll.get("generated", 0)))
+	var outcome: Dictionary = AlgorithmBridge.poll_outcome(_solver.poll_solve())
+	var status: String = str(outcome["status"])
+	if status == "SEARCHING":
+		_solver_panel.update_stats(int(outcome["expanded"]), int(outcome["generated"]))
 		return
 	_solver_running = false
 	_stop_solve_pulse()
-	if state == "done":
-		_solver_panel.update_stats(int(poll.get("expanded", 0)), int(poll.get("generated", 0)))
-		if bool(poll.get("ok", false)):
-			_sfx.play_solver_solved()
-			_solver_panel.finish("SOLVED")
-			_start_autoplay(poll.get("moves", []))
-		else:
-			var error: String = str(poll.get("error", ""))
-			var status: String = "NO_SOLUTION"
-			if error == "limit_exceeded":
-				status = "LIMIT_EXCEEDED"
-			elif error == "interrupted":
-				status = "IDLE"
-			elif error != "no_solution":
-				status = "ERROR"
-			if status != "IDLE":
-				_sfx.play_solver_fail()
-			_solver_panel.finish(status)
-			if status == "NO_SOLUTION":
-				_flash_solve_button_error()
-	else:
-		_solver_panel.finish("IDLE")
+	_solver_panel.update_stats(int(outcome["expanded"]), int(outcome["generated"]))
+	_solver_panel.finish(status)
+	if status == "SOLVED":
+		_sfx.play_solver_solved()
+		_start_autoplay(outcome["moves"])
+	elif status == "NO_SOLUTION":
+		_sfx.play_solver_fail()
+		_flash_solve_button_error()
+	elif status == "LIMIT_EXCEEDED" or status == "ERROR":
+		_sfx.play_solver_fail()
 	_update_hud()
 
 
@@ -963,14 +951,11 @@ func _on_solve_pressed() -> void:
 		return
 	_clear_crate_selection()
 	_clear_click_queue()
-	var algorithm: String = _save.get_solver_algorithm()
-	var strategy: String = _save.get_solver_strategy()
-	var options: Dictionary = {
-		"algorithm": maxi(0, SaveManager.SOLVER_ALGORITHMS.find(algorithm)),
-		"strategy": maxi(0, SaveManager.SOLVER_STRATEGIES.find(strategy)),
-	}
+	var options: Dictionary = AlgorithmBridge.solve_options(_save)
 	var started: Dictionary = _solver.start_solve(_board.size, _board.cells, _board.dest, options)
-	_solver_panel.open("UI_ALGO_" + algorithm.to_upper(), "UI_STRATEGY_" + strategy.to_upper())
+	_solver_panel.open(
+		AlgorithmBridge.algorithm_label_key(options), AlgorithmBridge.strategy_label_key(options)
+	)
 	if bool(started.get("ok", false)):
 		_sfx.play_solver_start()
 		_solver_running = true
@@ -994,38 +979,47 @@ func _stop_solver() -> void:
 
 
 func _start_autoplay(moves: Array, from_solver: bool = true) -> void:
+	_finish_autoplay()
 	_solver_autoplay = true
 	_autoplay_from_solver = from_solver
-	_autoplay_moves.clear()
-	for mv in moves:
-		if mv is Vector3i:
-			_autoplay_moves.append(mv as Vector3i)
-	_autoplay_index = 0
 	_autoplay_stepping = false
-	if _autoplay_moves.is_empty() or _board.is_solved():
+	_autoplay.start(moves)
+	if not _autoplay.has_next() or _board.is_solved():
 		_finish_autoplay()
 		return
-	call_deferred("_autoplay_step")
+	_schedule_autoplay_step()
 
 
 func _finish_autoplay() -> void:
+	_autoplay.stop()
 	_solver_autoplay = false
 	_autoplay_from_solver = false
-	_autoplay_moves.clear()
-	_autoplay_index = 0
+	_autoplay_step_pending = false
 	_autoplay_stepping = false
 	_stop_solve_pulse()
 	_update_hud()
 
 
-func _autoplay_step() -> void:
+func _schedule_autoplay_step() -> void:
+	if not _solver_autoplay or _autoplay_step_pending:
+		return
+	_autoplay_step_pending = true
+	call_deferred("_autoplay_step", _autoplay.token())
+
+
+func _autoplay_step(token: int) -> void:
+	if not _autoplay.is_current(token):
+		return
+	_autoplay_step_pending = false
 	if not _solver_autoplay or _autoplay_stepping:
 		return
-	if _screen != Screen.GAMEPLAY or _board.is_solved() or _autoplay_index >= _autoplay_moves.size():
+	if _screen != Screen.GAMEPLAY or _board.is_solved() or not _autoplay.has_next():
 		_finish_autoplay()
 		return
-	var mv: Vector3i = _autoplay_moves[_autoplay_index]
-	_autoplay_index += 1
+	if _board_view.is_animating():
+		_schedule_autoplay_step()
+		return
+	var mv: Vector3i = _autoplay.next()
 	_autoplay_stepping = true
 	_try_activate(mv.x, mv.y, mv.z)
 	_autoplay_stepping = false
@@ -1037,7 +1031,7 @@ func _autoplay_step() -> void:
 			_on_level_solved()
 		return
 	if not _board_view.is_animating():
-		call_deferred("_autoplay_step")
+		_schedule_autoplay_step()
 
 
 func _select_crate(crate_cell: Vector3i) -> void:
@@ -1053,47 +1047,22 @@ func _select_crate(crate_cell: Vector3i) -> void:
 			_sfx.play_blocked()
 		return
 
-	var restorable_cells: Array[Vector3i] = []
-	var mutating_cells: Array[Vector3i] = []
-	_collect_waypoints(result.get("restorable", []), crate_cell, restorable_cells)
-	_collect_waypoints(result.get("mutating", []), crate_cell, mutating_cells)
+	var parsed_waypoints: Dictionary = WaypointParser.parse(
+		result.get("restorable", []), result.get("mutating", []), crate_cell
+	)
+	var restorable_cells: Array[Vector3i] = parsed_waypoints["restorable"]
+	var mutating_cells: Array[Vector3i] = parsed_waypoints["mutating"]
 
 	if restorable_cells.is_empty() and mutating_cells.is_empty():
 		_sfx.play_blocked()
 		return
 
+	_waypoint_moves = parsed_waypoints["moves"]
+	_waypoint_trajectories = parsed_waypoints["trajectories"]
 	_selected_crate = crate_cell
 	_board_view.set_selected_crate(crate_cell)
 	_board_view.set_waypoints(restorable_cells, mutating_cells, _waypoint_trajectories)
 	_sfx.play_waypoint_select()
-
-
-func _collect_waypoints(entries: Array, crate_cell: Vector3i, out_cells: Array[Vector3i]) -> void:
-	for entry in entries:
-		if not (entry is Dictionary):
-			continue
-		var dict: Dictionary = entry as Dictionary
-		var cell: Variant = dict.get("cell", Vector3i(-1, -1, -1))
-		if not (cell is Vector3i):
-			continue
-		var target_cell: Vector3i = cell as Vector3i
-		var raw_moves: Array = dict.get("moves", [])
-		if target_cell == crate_cell or raw_moves.is_empty():
-			continue
-		var typed_moves: Array[Vector3i] = []
-		for mv in raw_moves:
-			if mv is Vector3i:
-				typed_moves.append(mv as Vector3i)
-		if typed_moves.is_empty():
-			continue
-		_waypoint_moves[target_cell] = typed_moves
-		var typed_trajectory: Array[Vector3i] = []
-		for cell_entry in dict.get("trajectory", []):
-			if cell_entry is Vector3i:
-				typed_trajectory.append(cell_entry as Vector3i)
-		if typed_trajectory.size() >= 2:
-			_waypoint_trajectories[target_cell] = typed_trajectory
-		out_cells.append(target_cell)
 
 
 func _clear_crate_selection() -> void:
@@ -1138,14 +1107,15 @@ func _on_cell_clicked(face: int, row: int, col: int) -> void:
 
 
 func _on_animation_finished() -> void:
+	if _autoplay_stepping:
+		return
 	if _board.is_solved() and not _victory_shown and _screen == Screen.GAMEPLAY:
 		if _solver_autoplay:
 			_finish_autoplay()
 		_on_level_solved()
 		return
 	if _solver_autoplay:
-		if not _autoplay_stepping:
-			_autoplay_step()
+		_schedule_autoplay_step()
 		return
 	var queued: Vector3i = _camera_rig.pop_queued_click()
 	if queued.x >= 0:

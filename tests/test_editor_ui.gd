@@ -40,6 +40,37 @@ func _remove_dir_recursive(path: String) -> void:
 	DirAccess.remove_absolute(abs_path)
 
 
+func _test_waypoint_parser() -> void:
+	var crate := Vector3i(CubeTopology.FACE_F, 0, 1)
+	var target := Vector3i(CubeTopology.FACE_F, 0, 3)
+	var other_target := Vector3i(CubeTopology.FACE_U, 1, 2)
+	var move := Vector3i(CubeTopology.FACE_F, 0, 0)
+	var second_move := Vector3i(CubeTopology.FACE_U, 0, 1)
+	var parsed: Dictionary = WaypointParser.parse(
+		[
+			{"cell": target, "moves": [move], "trajectory": [crate, Vector3i(CubeTopology.FACE_F, 0, 2), target]},
+			{"cell": crate, "moves": [move]},
+			{"cell": "bad", "moves": [move]},
+			{"cell": Vector3i(CubeTopology.FACE_F, 1, 1), "moves": []},
+			{"cell": Vector3i(CubeTopology.FACE_F, 1, 2), "moves": ["not-a-move"]},
+			{"cell": Vector3i(CubeTopology.FACE_F, 1, 3), "moves": "not-an-array"},
+			"not-a-dictionary",
+		],
+		[{"cell": other_target, "moves": [move, second_move], "trajectory": [crate]}],
+		crate
+	)
+	var restorable_cells: Array[Vector3i] = parsed["restorable"]
+	var mutating_cells: Array[Vector3i] = parsed["mutating"]
+	var moves: Dictionary = parsed["moves"]
+	var trajectories: Dictionary = parsed["trajectories"]
+	_assert(restorable_cells == [target], "editor parser should drop invalid restorable entries")
+	_assert(mutating_cells == [other_target], "editor parser should keep valid mutating cell")
+	_assert(moves.get(other_target, []) == [move, second_move], "editor parser should keep move sequence")
+	_assert(trajectories.has(target) and trajectories[target].size() == 3,
+		"editor parser should keep valid trajectory")
+	_assert(not trajectories.has(other_target), "editor parser should ignore one-cell trajectory")
+
+
 func _make_solvable_doc() -> EditorDocument:
 	var doc: EditorDocument = EditorDocument.create_empty(4, "wall", true)
 	doc.id = "ui-solvable"
@@ -54,6 +85,7 @@ func _make_solvable_doc() -> EditorDocument:
 
 func _run() -> void:
 	await process_frame
+	_test_waypoint_parser()
 	await _test_editor_flow()
 	await _test_custom_tab_flow()
 	if _failures == 0:
@@ -122,9 +154,10 @@ func _test_editor_flow() -> void:
 
 	# Resize strategy on blank template
 	editor._apply_resize(5, "topleft")
-	_assert(editor._doc.size == 5 and editor._doc.cells.size() == 150, "resize to 5x5 top-left")
+	_assert(editor._doc.size == 5 and editor._doc.cells.size() == 150
+		and editor._preview_board.size == 5, "resize to 5x5 top-left should refresh preview")
 	editor._apply_resize(4, "topleft")
-	_assert(editor._doc.size == 4, "resize back to 4x4")
+	_assert(editor._doc.size == 4 and editor._preview_board.size == 4, "resize back to 4x4")
 	var expand_cam_before: Dictionary = editor._rig.snapshot_camera_state()
 	var undo_before_expand: int = editor._history.undo_count()
 	editor._expand_toward("top_left")
@@ -173,11 +206,15 @@ func _test_editor_flow() -> void:
 	_assert(editor._doc.size == 4 and editor._doc.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_WALL,
 		"undo should revert edited-level expansion")
 	editor._do_undo()
-	_assert(editor._doc.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_EMPTY, "undo should revert wall")
+	_assert(editor._doc.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_EMPTY
+		and editor._preview_board.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_EMPTY,
+		"undo should revert wall in document and preview")
 	_assert(editor._doc.can_resize() and editor._spin_size.mouse_filter == Control.MOUSE_FILTER_STOP,
 		"undo back to blank template should unlock resizing")
 	editor._do_redo()
-	_assert(editor._doc.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_WALL, "redo should restore wall")
+	_assert(editor._doc.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_WALL
+		and editor._preview_board.get_cell(cell.x, cell.y, cell.z) == EditorDocument.CELL_WALL,
+		"redo should restore wall in document and preview")
 
 	# Drag stroke merge: 3 cells in one stroke
 	editor._set_tool(LevelEditorController.Tool.WALL)
@@ -239,13 +276,22 @@ func _test_editor_flow() -> void:
 	var solvable: EditorDocument = _make_solvable_doc()
 	editor.open_level_dict(solvable.to_level_dict())
 	await process_frame
+	editor._preview_board.moves_count = 42
+	editor._apply_meta_change("par", 2, "")
+	_assert(editor._doc.par == 2 and editor._preview_board.moves_count == 42
+		and editor._board_view.get("_board") == editor._preview_board,
+		"changing par should not reload or rebind the preview board")
+	editor._apply_meta_change("par", 1, "")
 	_assert(EditorDocument.severity(editor._validation_issues) == "ok",
 		"solvable draft should validate cleanly")
 	_assert(editor._issues_list.get_child_count() == 0, "valid draft should have empty issue list")
 	editor._show_issues_popup()
 	_assert(not editor._issues_popup.visible, "issues popup should stay hidden when validation passes")
 	editor._on_solver_start_pressed()
-	_assert(editor._solver_running, "solver should start for valid draft")
+	editor._on_solver_start_pressed()
+	_assert(not editor._solver_running, "second editor solve press should cancel")
+	editor._on_solver_start_pressed()
+	_assert(editor._solver_running, "solver should restart immediately after cancel")
 	var solved: bool = false
 	for _i in 600:
 		if not editor._solver_running:
@@ -310,26 +356,41 @@ func _test_editor_flow() -> void:
 
 	# Pack management
 	editor._convert_to_pack()
+	_assert(_pack_titles(editor).size() == 1 and editor._title_label.text.begins_with("[1/1] "),
+		"convert should create a one-level pack")
 	editor._pack_add()
-	_assert(editor._pack_docs.size() == 2 and editor._is_pack, "convert/add pack should create 2 levels")
+	_assert(_pack_titles(editor).size() == 2 and editor._title_label.text.begins_with("[2/2] "),
+		"add should append a level and select it")
 	editor._pack_duplicate()
-	_assert(editor._pack_docs.size() == 3, "duplicate should create 3 levels")
+	_assert(_pack_titles(editor).size() == 3, "duplicate should create 3 levels")
 	editor._pack_move(-1)
 	editor._pack_delete()
-	_assert(editor._pack_docs.size() == 2, "delete should leave 2 levels")
+	_assert(_pack_titles(editor).size() == 2, "delete should leave 2 levels")
 	var pack_path: String = custom_dir.path_join("ui_pack.cwl")
-	var pack_save: Dictionary = editor._store.save_pack(
-		[editor._pack_docs[0].to_level_dict(), editor._pack_docs[1].to_level_dict()], pack_path
-	)
-	_assert(bool(pack_save.get("ok", false)), "pack save should succeed")
+	var pack_save: Dictionary = editor._save_current(pack_path)
+	_assert(bool(pack_save.get("ok", false)), "pack save should succeed: %s" % str(pack_save.get("error", "")))
 	editor.open_path(pack_path)
 	await process_frame
-	_assert(editor._is_pack and editor._pack_docs.size() == 2, "reopened pack should have 2 levels")
+	_assert(_pack_titles(editor).size() == 2 and editor._title_label.text.begins_with("[1/2] "),
+		"reopened pack should have 2 levels")
+	await _test_pack_dirty_state(editor, custom_dir)
 
 	# Playtest isolation and completion flow
 	var play_doc: EditorDocument = _make_solvable_doc()
 	editor.open_level_dict(play_doc.to_level_dict())
 	await process_frame
+	editor._enter_playtest()
+	await process_frame
+	editor._on_playtest_solve_pressed()
+	_assert(editor._solver_running, "playtest solve should start")
+	editor._return_to_edit_mode()
+	for _i in 5:
+		await process_frame
+	_assert(
+		not editor.is_playtesting() and not editor._solver_running and not editor._autoplay_active
+			and editor._doc.solution.is_empty(),
+		"leaving playtest while solving must discard the old result"
+	)
 	editor._enter_playtest()
 	await process_frame
 	_assert(editor.is_playtesting(), "editor should be in playtest mode")
@@ -376,6 +437,7 @@ func _test_editor_flow() -> void:
 	await process_frame
 	_assert(not editor.is_playtesting() and editor._edit_chrome.visible, "return to edit restores edit chrome")
 	_assert(editor._board_view.get("_board") == editor._preview_board, "return to edit rebinds preview board")
+	await _test_playtest_playback(editor, main, sm)
 
 	# Responsive portrait layout + localization
 	var root_vp: Window = get_root()
@@ -424,7 +486,7 @@ func _test_editor_flow() -> void:
 
 	# Exit editor returns to main menu and restores gameplay board
 	editor._current_path = ""
-	editor._saved_state = editor._doc.capture_state()
+	_assert(not editor.is_dirty(), "blank confirmed draft should stay clean before exit")
 	editor.request_exit()
 	await process_frame
 	_assert(int(main.get("_screen")) == 0, "closing editor should return to MAIN_MENU")
@@ -436,6 +498,154 @@ func _test_editor_flow() -> void:
 	if FileAccess.file_exists(cfg_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg_path))
 	_remove_dir_recursive(custom_dir)
+
+
+func _pack_titles(editor: LevelEditorController) -> Array[String]:
+	var bridge := AlgorithmBridge.new()
+	var serialized: Dictionary = editor._serialize_current_text()
+	var parsed: Array[Dictionary] = bridge.parse_pack(str(serialized.get("text", "")))
+	var titles: Array[String] = []
+	for item in parsed:
+		titles.append(str(item.get("title", "")))
+	return titles
+
+
+func _test_pack_dirty_state(editor: LevelEditorController, custom_dir: String) -> void:
+	var doc_a: EditorDocument = _make_solvable_doc()
+	doc_a.id = "dirty-a"
+	doc_a.title = "Dirty A"
+	var doc_b: EditorDocument = doc_a.copy()
+	doc_b.id = "dirty-b"
+	doc_b.title = "Dirty B"
+	var pack_path: String = custom_dir.path_join("dirty_pack.cwl")
+	var saved: Dictionary = editor._store.save_pack(
+		[doc_a.to_level_dict(), doc_b.to_level_dict()], pack_path
+	)
+	_assert(bool(saved.get("ok", false)), "dirty-state fixture pack save should succeed")
+	editor._autosave_timer.stop()
+	editor._store.clear_autosave()
+	editor.open_path(pack_path)
+	await process_frame
+	_assert(not editor.is_dirty() and _pack_titles(editor) == ["Dirty A", "Dirty B"],
+		"opened saved pack should be clean with original order")
+	_assert(editor._autosave_timer.is_stopped() and not FileAccess.file_exists(editor._store.autosave_path()),
+		"loading a saved pack should not trigger an autosave write")
+
+	editor._pack_move(1)
+	_assert(editor.is_dirty() and _pack_titles(editor) == ["Dirty B", "Dirty A"],
+		"reordering a saved pack should mark it dirty")
+	_assert(editor._title_label.text.ends_with("•"), "dirty pack title should show the modified marker")
+	editor._pack_move(-1)
+	_assert(not editor.is_dirty() and _pack_titles(editor) == ["Dirty A", "Dirty B"],
+		"moving a pack level back to its saved position should restore clean state")
+
+	editor._pack_move(1)
+	var failed_save: Dictionary = editor._save_current(
+		custom_dir.path_join("missing_parent").path_join("dirty_pack.cwl")
+	)
+	_assert(not bool(failed_save.get("ok", true)) and editor.is_dirty(),
+		"failed pack save should keep dirty state")
+	var saved_move: Dictionary = editor._save_current(pack_path)
+	_assert(bool(saved_move.get("ok", false)) and not editor.is_dirty(),
+		"successful pack save should mark reordered pack clean")
+	editor.open_path(pack_path)
+	await process_frame
+	_assert(not editor.is_dirty() and _pack_titles(editor) == ["Dirty B", "Dirty A"],
+		"reopened pack should preserve reordered level order")
+
+	editor._pack_delete()
+	_assert(editor.is_dirty() and _pack_titles(editor) == ["Dirty A"],
+		"deleting a saved pack level should mark it dirty")
+	var saved_delete: Dictionary = editor._save_current(pack_path)
+	_assert(bool(saved_delete.get("ok", false)) and not editor.is_dirty(),
+		"successful pack save should mark deleted pack clean")
+	editor.open_path(pack_path)
+	await process_frame
+	_assert(not editor.is_dirty() and _pack_titles(editor) == ["Dirty A"],
+		"reopened pack should preserve deleted level result")
+
+
+func _test_playtest_playback(
+	editor: LevelEditorController, main: Node, sm: SaveManager
+) -> void:
+	var lv: Dictionary = CwlLoader.load_level_from_pack(
+		GameCatalog.pack_file_path("01_practice"), 1
+	)
+	var bridge := AlgorithmBridge.new()
+	var solved: Dictionary = bridge.solve_from_state(
+		int(lv["size"]), lv["cells"], lv["dest"], {}
+	)
+	var moves: Array = solved.get("moves", [])
+	_assert(bool(solved.get("ok", false)) and moves.size() == 4,
+		"playtest playback fixture should have 4 moves")
+	editor.open_level_dict(lv)
+	await process_frame
+
+	for instant in [true, false]:
+		sm.set_animation_speed("instant" if instant else "normal")
+		main.call("_apply_gameplay_settings")
+		editor._enter_playtest()
+		await process_frame
+		editor._start_autoplay(moves)
+		var completed: bool = false
+		for _i in (600 if instant else 2400):
+			if not editor._autoplay_active and editor._playtest_complete.visible:
+				completed = true
+				break
+			await process_frame
+		var mode: String = "instant" if instant else "normal"
+		_assert(completed, "playtest autoplay should complete with %s animations" % mode)
+		_assert(
+			editor._play_board.is_solved() and editor._play_board.moves_count == moves.size(),
+			"playtest autoplay should apply each of %d moves once (%s, got %d)" % [
+				moves.size(), mode, editor._play_board.moves_count
+			]
+		)
+		editor._return_to_edit_mode()
+		await process_frame
+
+	sm.set_animation_speed("instant")
+	main.call("_apply_gameplay_settings")
+	editor._enter_playtest()
+	await process_frame
+	editor._start_autoplay(moves)
+	editor._finish_autoplay()
+	for _i in 3:
+		await process_frame
+	_assert(
+		editor._play_board.moves_count == 0 and not editor._playtest_complete.visible,
+		"cancelling playtest autoplay before its first step must drop delayed actions"
+	)
+
+	editor._start_autoplay(moves)
+	await process_frame
+	var applied_before_cancel: int = editor._play_board.moves_count
+	editor._finish_autoplay()
+	for _i in 3:
+		await process_frame
+	_assert(editor._play_board.moves_count == applied_before_cancel,
+		"cancelling playtest autoplay mid-run must stop later queued moves")
+	editor._return_to_edit_mode()
+	await process_frame
+
+	editor._enter_playtest()
+	await process_frame
+	editor._start_autoplay(moves)
+	editor._finish_autoplay()
+	editor._start_autoplay(moves)
+	var restarted: bool = false
+	for _i in 600:
+		if not editor._autoplay_active and editor._playtest_complete.visible:
+			restarted = true
+			break
+		await process_frame
+	_assert(
+		restarted and editor._play_board.is_solved()
+			and editor._play_board.moves_count == moves.size(),
+		"restarting playtest autoplay must ignore stale callbacks and apply the new queue once"
+	)
+	editor._return_to_edit_mode()
+	await process_frame
 
 
 func _test_custom_tab_flow() -> void:

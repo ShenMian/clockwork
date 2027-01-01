@@ -413,3 +413,28 @@ func _test_async_solve(bridge: AlgorithmBridge) -> void:
 	bridge.stop_solve()
 	var stopped: Dictionary = bridge.poll_solve()
 	_assert(str(stopped.get("state", "")) == "idle", "stop_solve should clear worker")
+	var immediate: Dictionary = bridge.start_solve(board.size, board.cells, board.dest, {})
+	_assert(bool(immediate.get("ok", false)), "immediate restart after cancel should succeed")
+	var restarted_state: Dictionary = {}
+	var restart_deadline: int = Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < restart_deadline:
+		var poll: Dictionary = bridge.poll_solve()
+		if str(poll.get("state", "")) == "done":
+			restarted_state = poll
+			break
+		OS.delay_msec(2)
+	_assert(
+		str(restarted_state.get("state", "")) == "done"
+			and bool(restarted_state.get("ok", false)),
+		"restarted async solve should complete after cancel: %s" % str(restarted_state)
+	)
+	if bool(restarted_state.get("ok", false)):
+		var restarted_board := BoardState.new()
+		restarted_board.load_level(data["lv"])
+		_assert(
+			restarted_board.replay_moves(str(restarted_state.get("solution", "")))
+				and restarted_board.is_solved(),
+			"restarted async solution should replay"
+		)
+	_assert(str(bridge.poll_solve().get("state", "")) == "idle",
+		"poll after restarted completion should return idle")

@@ -21,6 +21,7 @@ func _assert(cond: bool, msg: String) -> void:
 
 func _run() -> void:
 	await process_frame
+	_test_waypoint_parser()
 	await _test_panel()
 	await _test_controller_flow()
 	if _failures == 0:
@@ -31,7 +32,95 @@ func _run() -> void:
 		quit(1)
 
 
+func _test_waypoint_parser() -> void:
+	var crate := Vector3i(CubeTopology.FACE_F, 0, 1)
+	var restorable_target := Vector3i(CubeTopology.FACE_F, 0, 3)
+	var mutating_target := Vector3i(CubeTopology.FACE_U, 1, 2)
+	var push_move := Vector3i(CubeTopology.FACE_F, 0, 0)
+	var second_move := Vector3i(CubeTopology.FACE_U, 0, 1)
+	var restorable: Array = [
+		{"cell": restorable_target, "moves": [push_move], "trajectory": [crate, Vector3i(CubeTopology.FACE_F, 0, 2), restorable_target]},
+		{"cell": crate, "moves": [push_move]},
+		{"cell": "bad", "moves": [push_move]},
+		{"cell": Vector3i(CubeTopology.FACE_F, 1, 1), "moves": []},
+		{"cell": Vector3i(CubeTopology.FACE_F, 1, 2), "moves": ["not-a-move"]},
+		{"cell": Vector3i(CubeTopology.FACE_F, 1, 3), "moves": "not-an-array"},
+		42,
+	]
+	var mutating: Array = [
+		{
+			"cell": mutating_target,
+			"moves": [push_move, second_move],
+			"trajectory": [crate],
+		},
+		{"cell": Vector3i(CubeTopology.FACE_R, 0, 0), "moves": [second_move]},
+	]
+	var parsed: Dictionary = WaypointParser.parse(restorable, mutating, crate)
+	var restorable_cells: Array[Vector3i] = parsed["restorable"]
+	var mutating_cells: Array[Vector3i] = parsed["mutating"]
+	var moves: Dictionary = parsed["moves"]
+	var trajectories: Dictionary = parsed["trajectories"]
+	_assert(restorable_cells == [restorable_target], "parser should drop invalid restorable entries")
+	_assert(mutating_cells.size() == 2 and mutating_cells[0] == mutating_target,
+		"parser should keep valid mutating cells in order")
+	_assert(moves.get(restorable_target, []) == [push_move], "parser should type restorable moves")
+	_assert(moves.get(mutating_target, []) == [push_move, second_move],
+		"parser should keep full mutating move sequence")
+	_assert(
+		trajectories.get(restorable_target, []).size() == 3,
+		"parser should keep a full restorable trajectory"
+	)
+	_assert(not trajectories.has(mutating_target), "parser should ignore one-cell trajectory")
+	_assert(trajectories.size() == 1, "parser should not retain invalid trajectories")
+
+
 func _test_panel() -> void:
+	var save := SaveManager.new("user://test_solver_flow_options.cfg")
+	save.set_solver_algorithm("idastar")
+	save.set_solver_strategy("quick")
+	var options: Dictionary = AlgorithmBridge.solve_options(save)
+	_assert(options == {"algorithm": 2, "strategy": 1}, "solver options should encode saved mode")
+	_assert(AlgorithmBridge.algorithm_label_key(options) == "UI_ALGO_IDASTAR",
+		"solver algorithm label key")
+	_assert(AlgorithmBridge.strategy_label_key(options) == "UI_STRATEGY_QUICK",
+		"solver strategy label key")
+	var move := Vector3i(CubeTopology.FACE_F, 0, 0)
+	_assert(
+		AlgorithmBridge.poll_outcome({"state": "running", "expanded": 7, "generated": 9}).get("status")
+			== "SEARCHING",
+		"running poll should map to searching"
+	)
+	var solved_poll: Dictionary = AlgorithmBridge.poll_outcome({
+		"state": "done", "ok": true, "moves": [move, "bad"], "solution": "F00", "expanded": 3
+	})
+	_assert(
+		solved_poll.get("status") == "SOLVED" and solved_poll.get("moves") == [move]
+			and solved_poll.get("solution") == "F00",
+		"solved poll should expose typed moves"
+	)
+	_assert(
+		AlgorithmBridge.poll_outcome({"state": "done", "ok": false, "error": "no_solution"}).get("status")
+			== "NO_SOLUTION",
+		"no solution should map to no_solution status"
+	)
+	_assert(
+		AlgorithmBridge.poll_outcome({"state": "done", "ok": false, "error": "limit_exceeded"}).get("status")
+			== "LIMIT_EXCEEDED",
+		"limit exceeded should map to limit_exceeded status"
+	)
+	_assert(
+		AlgorithmBridge.poll_outcome({"state": "done", "ok": false, "error": "interrupted"}).get("status")
+			== "IDLE",
+		"interrupted solve should map to idle status"
+	)
+	_assert(
+		AlgorithmBridge.poll_outcome({"state": "done", "ok": false, "error": "weird"}).get("status")
+			== "ERROR",
+		"unknown solve error should map to error status"
+	)
+	_assert(AlgorithmBridge.poll_outcome({"state": "idle"}).get("status") == "IDLE",
+		"idle poll should map to idle status")
+
 	_assert(SolverPanel.format_count(999) == "999", "format_count small")
 	_assert(SolverPanel.format_count(1500) == "1.5k", "format_count thousands")
 	_assert(SolverPanel.format_duration(0.25) == "250ms", "format_duration millis")
@@ -105,8 +194,39 @@ func _test_controller_flow() -> void:
 	_assert(not bool(main.get("_solver_running")), "second press should cancel the solver")
 	_assert(panel.status == "IDLE", "cancelled solve should show idle")
 
+	main.call("_on_solve_pressed")
+	main.call("_on_solve_pressed")
+	_assert(not bool(main.get("_solver_running")), "cancelled solve should stop before restart")
+	main.call("_on_solve_pressed")
+	_assert(bool(main.get("_solver_running")), "restart immediately after cancel should run")
+	var solved_after_restart: bool = false
+	for _i in 600:
+		if bool(main.get("_victory_shown")):
+			solved_after_restart = true
+			break
+		await process_frame
+	_assert(solved_after_restart and board.is_solved(), "restarted solve should finish on the current board")
+
+	main.call("_step_level", 1)
+	await process_frame
+	var switched_board: BoardState = main.get("_board") as BoardState
+	var switched_level_id: String = switched_board.level_id
+	main.call("_on_solve_pressed")
+	_assert(bool(main.get("_solver_running")), "solve should start before switching levels")
+	main.call("_step_level", 1)
+	await process_frame
+	for _i in 5:
+		await process_frame
+	_assert(switched_board.level_id != switched_level_id, "level switch should load a new board")
+	_assert(
+		not bool(main.get("_solver_running")) and not bool(main.get("_solver_autoplay"))
+			and not switched_board.is_solved(),
+		"switching levels while solving must not apply the old result"
+	)
+
 	await _test_dead_crate_feedback(main, sm)
 	await _test_crate_waypoints_flow(main)
+	await _test_autoplay_playback(main, sm)
 
 	get_root().remove_child(main)
 	main.free()
@@ -337,6 +457,102 @@ func _has_outline_layer(node: Node) -> bool:
 		if _has_outline_layer(child):
 			return true
 	return false
+
+
+func _practice_level_and_moves() -> Dictionary:
+	var lv: Dictionary = CwlLoader.load_level_from_pack(
+		GameCatalog.pack_file_path("01_practice"), 1
+	)
+	var bridge := AlgorithmBridge.new()
+	var solved: Dictionary = bridge.solve_from_state(
+		int(lv.get("size", 0)), lv.get("cells", PackedByteArray()),
+		lv.get("dest", PackedByteArray()), {}
+	)
+	return {"lv": lv, "solved": solved, "moves": solved.get("moves", [])}
+
+
+func _test_autoplay_playback(main: Node, sm: SaveManager) -> void:
+	var fixture: Dictionary = _practice_level_and_moves()
+	var lv: Dictionary = fixture["lv"]
+	var moves: Array = fixture["moves"]
+	_assert(bool((fixture["solved"] as Dictionary).get("ok", false)) and moves.size() == 4,
+		"playback fixture should produce the 4-move practice solution")
+	var board: BoardState = main.get("_board") as BoardState
+	var view: BoardView3D = main.get("_board_view") as BoardView3D
+	var victory: Control = main.get_node("UI/VictoryOverlay") as Control
+	main.call("_show_screen", 2)
+	await process_frame
+
+	for instant in [true, false]:
+		sm.set_animation_speed("instant" if instant else "normal")
+		main.call("_apply_gameplay_settings")
+		board.load_level(lv)
+		view.bind_board(board)
+		victory.visible = false
+		main.set("_victory_shown", false)
+		main.call("_sync_camera_interaction")
+		main.call("_update_hud")
+		await process_frame
+		main.call("_start_autoplay", moves, true)
+		var finished: bool = false
+		for _i in (600 if instant else 2400):
+			if not bool(main.get("_solver_autoplay")):
+				finished = true
+				break
+			await process_frame
+		var mode: String = "instant" if instant else "normal"
+		_assert(finished, "autoplay should finish with %s animations" % mode)
+		_assert(
+			board.is_solved() and board.moves_count == moves.size() and not view.is_animating(),
+			"autoplay should apply each of %d moves exactly once (%s, got %d)" % [
+				moves.size(), mode, board.moves_count
+			]
+		)
+		_assert(bool(main.get("_victory_shown")), "autoplay should finish with victory (%s)" % mode)
+
+	sm.set_animation_speed("instant")
+	main.call("_apply_gameplay_settings")
+	board.load_level(lv)
+	view.bind_board(board)
+	victory.visible = false
+	main.set("_victory_shown", false)
+	main.call("_sync_camera_interaction")
+	await process_frame
+
+	main.call("_start_autoplay", moves, false)
+	main.call("_finish_autoplay")
+	for _i in 3:
+		await process_frame
+	_assert(board.moves_count == 0, "cancel before first autoplay step must drop the delayed callback")
+
+	main.call("_start_autoplay", moves, false)
+	await process_frame
+	var applied_before_cancel: int = board.moves_count
+	main.call("_finish_autoplay")
+	for _i in 3:
+		await process_frame
+	_assert(board.moves_count == applied_before_cancel,
+		"cancel mid-autoplay must stop later queued moves")
+
+	board.load_level(lv)
+	view.bind_board(board)
+	victory.visible = false
+	main.set("_victory_shown", false)
+	main.call("_sync_camera_interaction")
+	await process_frame
+	main.call("_start_autoplay", moves, false)
+	main.call("_finish_autoplay")
+	main.call("_start_autoplay", moves, false)
+	var restarted: bool = false
+	for _i in 600:
+		if not bool(main.get("_solver_autoplay")):
+			restarted = true
+			break
+		await process_frame
+	_assert(
+		restarted and board.is_solved() and board.moves_count == moves.size(),
+		"restart after cancel must ignore the stale callback and apply the new queue once"
+	)
 
 
 func _test_crate_waypoints_flow(main: Node) -> void:

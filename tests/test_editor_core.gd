@@ -8,13 +8,30 @@ var _failures: int = 0
 var _checks: int = 0
 
 
+class FakeParseBridge extends AlgorithmBridge:
+	var single_response: Dictionary = {}
+	var pack_response: Array[Dictionary] = []
+
+	func _init() -> void:
+		available = true
+
+	func parse_level(_text: String) -> Dictionary:
+		return single_response
+
+	func parse_pack(_text: String) -> Array[Dictionary]:
+		return pack_response
+
+
 func _init() -> void:
 	_test_document_roundtrip()
 	_test_extended_pipes_and_truncation()
 	_test_resize_and_face_ops()
 	_test_validation_levels()
 	_test_history()
+	_test_editor_pack()
+	_test_document_analysis_cache()
 	_test_custom_store()
+	_test_parse_text_rules()
 	_test_bridge_writer()
 	if _failures == 0:
 		print("EDITOR CORE TESTS PASSED (%d checks, 0 failures)" % _checks)
@@ -79,6 +96,16 @@ func _test_document_roundtrip() -> void:
 	var small_doc: EditorDocument = EditorDocument.from_level_dict(small)
 	_assert(small_doc.size == 4 and small_doc.default_face == "wall", "small doc meta mismatch")
 	_assert(small_doc.get_cell(CubeTopology.FACE_L, 0, 0) == EditorDocument.CELL_WALL, "three-face template L face should be wall")
+	var stats_doc: EditorDocument = EditorDocument.create_empty(4, "wall", false)
+	stats_doc.set_cell_full(CubeTopology.FACE_F, 0, 0, EditorDocument.CELL_CRATE, false)
+	stats_doc.set_cell_full(CubeTopology.FACE_F, 0, 1, EditorDocument.CELL_EMPTY, true)
+	stats_doc.set_cell_full(CubeTopology.FACE_F, 0, 2, EditorDocument.CELL_PUSHER_BASE + CubeTopology.DIR_R, false)
+	var stats: Dictionary = stats_doc.get_stats()
+	_assert(
+		int(stats["crates"]) == 1 and int(stats["targets"]) == 1
+			and int(stats["pushers"]) == 1 and int(stats["active_faces"]) == 1,
+		"get_stats should count pieces and distinct active faces in one pass"
+	)
 
 	# Template presets
 	var empty6: EditorDocument = EditorDocument.create_empty(4, "empty")
@@ -381,6 +408,116 @@ func _test_validation_levels() -> void:
 	_assert(_find_codes(issues).has("invalid_buffers"), "resized buffer mismatch must be an error")
 
 
+func _make_doc(level_id: String, title: String) -> EditorDocument:
+	var doc: EditorDocument = EditorDocument.from_level_dict(_make_small_level_dict())
+	doc.id = level_id
+	doc.title = title
+	return doc
+
+
+func _test_editor_pack() -> void:
+	var doc_a: EditorDocument = _make_doc("pack-a", "Pack A")
+	var doc_b: EditorDocument = _make_doc("pack-b", "Pack B")
+	var single: EditorPack = EditorPack.new()
+	single.load_single(doc_a, true)
+	_assert(not single.is_pack() and single.count() == 1 and not single.is_dirty(),
+		"clean single document should start clean")
+	_assert(single.convert_to_pack() and single.is_pack() and single.current_doc() == doc_a,
+		"single document should convert to pack without replacing its instance")
+	var changed: bool = single.current_doc().set_meta_value("title", "Edited After Convert")
+	_assert(changed and single.is_dirty(), "editing immediately after pack conversion should dirty the pack")
+	single.mark_saved()
+	_assert(not single.is_dirty(), "mark_saved should clear converted pack dirty state")
+	var duplicate: EditorDocument = single.duplicate_current()
+	_assert(
+		duplicate != null and duplicate != doc_a and single.count() == 2
+			and single.index() == 1 and single.is_dirty(),
+		"duplicating should insert after current, select it, and dirty the pack"
+	)
+	var added: EditorDocument = single.add_empty()
+	_assert(
+		added != null and single.count() == 3 and single.index() == 2 and added.size == doc_a.size
+			and added.pack == doc_a.pack and single.is_dirty(),
+		"add_empty should append a same-sized level"
+	)
+	_assert(single.delete_current() and single.count() == 2 and single.is_dirty(),
+		"delete_current should remove the selected level")
+	single.select(0)
+	_assert(single.delete_current() and single.count() == 1 and not single.delete_current(),
+		"pack should keep at least one level")
+	_assert(single.is_dirty(), "deleting a saved pack level should remain dirty")
+
+	var packed: EditorPack = EditorPack.new()
+	var docs: Array[EditorDocument] = [doc_a.copy(), doc_b.copy()]
+	packed.load_documents(docs, true, true)
+	_assert(not packed.is_dirty() and packed.count() == 2 and packed.is_pack(),
+		"saved two-level pack should load clean")
+	_assert(packed.move_current(1) and packed.index() == 1 and packed.is_dirty(),
+		"moving a saved level should dirty the pack")
+	_assert(packed.move_current(-1) and packed.index() == 0 and not packed.is_dirty(),
+		"moving the level back to saved order should restore clean state")
+	_assert(packed.move_current(1) and packed.is_dirty(), "reordering again should dirty the pack")
+	_assert(packed.delete_current() and packed.count() == 1 and packed.is_dirty(),
+		"deleting a saved level should dirty the pack")
+	packed.mark_saved()
+	_assert(not packed.is_dirty(), "saving should capture the current pack order")
+	_assert(packed.move_current(-1) == false and packed.select(99) == false,
+		"out-of-range pack operations should be ignored")
+
+	var unsaved: EditorPack = EditorPack.new()
+	unsaved.load_single(_make_doc("pack-c", "Pack C"), false)
+	_assert(unsaved.is_dirty(), "unclean single load should dirty")
+	unsaved.convert_to_pack()
+	_assert(unsaved.is_dirty(), "unclean single conversion should stay dirty")
+	unsaved.mark_saved()
+	_assert(not unsaved.is_dirty(), "marking saved should clean single doc within pack")
+
+	var cached_doc: EditorDocument = _make_doc("pack-cache", "Cache Pack")
+	var cached: EditorPack = EditorPack.new()
+	cached.load_single(cached_doc, true)
+	_assert(not cached.is_dirty(), "cached pack should start clean")
+	var revision_before: int = cached_doc.revision
+	_assert(cached_doc.set_meta_value("title", "Changed"), "title mutation should bump revision")
+	_assert(cached.is_dirty() and cached_doc.revision > revision_before,
+		"dirty cache should detect document revision changes")
+	_assert(cached_doc.set_meta_value("title", "Cache Pack"), "revert title mutation")
+	_assert(not cached.is_dirty(), "reverted document should compare equal to saved snapshot")
+
+
+func _solver_warning_codes(issues: Array[Dictionary]) -> Array[String]:
+	var codes: Array[String] = []
+	for issue in issues:
+		var code: String = str(issue.get("code", ""))
+		if code in ["crate_on_dead_cell", "frozen_crate", "stranded_crate"]:
+			codes.append(code)
+	return codes
+
+
+func _test_document_analysis_cache() -> void:
+	var bridge: AlgorithmBridge = _bridge()
+	_assert(bridge.available, "document analysis cache test needs the bridge")
+	if not bridge.available:
+		return
+	var doc: EditorDocument = _make_doc("analysis-cache", "Analysis Cache")
+	var before: Array[Dictionary] = doc.validate(bridge, true)
+	_assert(doc._solver_cache_board_revision == doc.board_revision,
+		"validation should cache solver analysis for the current board revision")
+	var board_rev: int = doc.board_revision
+	var warnings_before: Array[String] = _solver_warning_codes(before)
+	doc.set_meta_value("par", 7)
+	var meta_issues: Array[Dictionary] = doc.validate(bridge, true)
+	_assert(doc.board_revision == board_rev, "metadata mutation should not bump board revision")
+	_assert(doc._solver_cache_board_revision == board_rev,
+		"metadata validation should reuse cached solver warnings")
+	_assert(_solver_warning_codes(meta_issues) == warnings_before,
+		"metadata validation should keep solver warning results")
+	doc.set_cell_full(CubeTopology.FACE_F, 0, 3, EditorDocument.CELL_WALL, false)
+	var board_issues: Array[Dictionary] = doc.validate(bridge, true)
+	_assert(doc.board_revision > board_rev, "board mutation should bump board revision")
+	_assert(doc._solver_cache_board_revision == doc.board_revision
+		and not board_issues.is_empty(), "board validation should refresh cached solver warnings")
+
+
 func _test_history() -> void:
 	var doc: EditorDocument = EditorDocument.create_empty(4, "empty")
 	var history: EditorHistory = EditorHistory.new(3)
@@ -501,6 +638,175 @@ func _test_custom_store() -> void:
 	_assert(fb_parsed.get("dest") == lv["dest"], "fallback output dest mismatch")
 
 	_remove_dir_recursive(dir)
+
+
+func _test_parse_text_rules() -> void:
+	var store: CustomLevelStore = CustomLevelStore.new("user://test_parse_rules")
+	var second: Dictionary = _make_small_level_dict()
+	second["id"] = "second"
+	second["title"] = "Second"
+	var single_text: String = str(store.serialize_level(_make_small_level_dict()).get("text", ""))
+	var pack_text: String = str(store.serialize_pack([_make_small_level_dict(), second]).get("text", ""))
+	var bad_pack: String = (
+		"[[levels]]\nformat = \"cwl/1\"\nsize = 4\ndefault_face = \"wall\"\n"
+		+ "[levels.faces]\nF = \"\"\"\n# # # #\n# $ # _\n# # # #\n# # # #\n\"\"\"\n"
+	)
+	var fake: FakeParseBridge = FakeParseBridge.new()
+	var cases: Array[Dictionary] = [
+		{
+			"name": "native single success",
+			"text": "format = \"cwl/1\"",
+			"use_fake": true,
+			"single": {"ok": true, "id": "native-single", "error": ""},
+			"pack": [],
+			"expect_ok": true,
+			"expect_pack": false,
+			"expect_ids": ["native-single"],
+			"expect_error": "",
+		},
+		{
+			"name": "single native failure falls back to script parser",
+			"text": single_text,
+			"use_fake": true,
+			"single": {"ok": false, "error": "native-single-error"},
+			"pack": [],
+			"expect_ok": true,
+			"expect_pack": false,
+			"expect_ids": ["unit-small"],
+			"expect_error": "",
+		},
+		{
+			"name": "single both parsers fail keeps native error source",
+			"text": "format = \"cwl/2\"",
+			"use_fake": true,
+			"single": {"ok": false, "error": "native-single-error"},
+			"pack": [],
+			"expect_ok": false,
+			"expect_pack": false,
+			"expect_ids": [],
+			"expect_error": "native-single-error",
+		},
+		{
+			"name": "single without bridge uses script parser",
+			"text": single_text,
+			"use_fake": false,
+			"single": {},
+			"pack": [],
+			"expect_ok": true,
+			"expect_pack": false,
+			"expect_ids": ["unit-small"],
+			"expect_error": "",
+		},
+		{
+			"name": "single without bridge reports script error",
+			"text": "format = \"cwl/2\"",
+			"use_fake": false,
+			"single": {},
+			"pack": [],
+			"expect_ok": false,
+			"expect_pack": false,
+			"expect_ids": [],
+			"expect_error": "Unsupported CWL format: cwl/2",
+		},
+		{
+			"name": "pack native error is returned before fallback",
+			"text": "[[levels]]\nformat = \"cwl/2\"",
+			"use_fake": true,
+			"single": {},
+			"pack": [
+				{"ok": false, "error": "native-pack-first"},
+				{"ok": true, "id": "later"},
+			],
+			"expect_ok": false,
+			"expect_pack": true,
+			"expect_ids": [],
+			"expect_error": "native-pack-first",
+		},
+		{
+			"name": "pack native success preserves order",
+			"text": "[[levels]]\nformat = \"cwl/1\"",
+			"use_fake": true,
+			"single": {},
+			"pack": [{"ok": true, "id": "first"}, {"ok": true, "id": "second"}],
+			"expect_ok": true,
+			"expect_pack": true,
+			"expect_ids": ["first", "second"],
+			"expect_error": "",
+		},
+		{
+			"name": "pack empty native result falls back to script parser",
+			"text": pack_text,
+			"use_fake": true,
+			"single": {},
+			"pack": [],
+			"expect_ok": true,
+			"expect_pack": true,
+			"expect_ids": ["unit-small", "second"],
+			"expect_error": "",
+		},
+		{
+			"name": "pack fallback reports first item error",
+			"text": bad_pack,
+			"use_fake": true,
+			"single": {},
+			"pack": [],
+			"expect_ok": false,
+			"expect_pack": true,
+			"expect_ids": [],
+			"expect_error": "Target count (0) != crate count (1)",
+		},
+		{
+			"name": "pack without bridge uses script parser",
+			"text": pack_text,
+			"use_fake": false,
+			"single": {},
+			"pack": [],
+			"expect_ok": true,
+			"expect_pack": true,
+			"expect_ids": ["unit-small", "second"],
+			"expect_error": "",
+		},
+	]
+	for case in cases:
+		if bool(case["use_fake"]):
+			fake.single_response = case["single"]
+			var pack_response: Array[Dictionary] = []
+			for item in case["pack"]:
+				pack_response.append(item as Dictionary)
+			fake.pack_response = pack_response
+			store._bridge = fake
+		else:
+			store._bridge = null
+		var res: Dictionary = store.parse_text(str(case["text"]))
+		var ids: Array[String] = []
+		for level in res.get("levels", []):
+			ids.append(str((level as Dictionary).get("id", "")))
+		var expected_ids: Array[String] = []
+		for level_id in case["expect_ids"]:
+			expected_ids.append(str(level_id))
+		var expected_error: String = str(case["expect_error"])
+		var label: String = str(case["name"])
+		_assert(bool(res.get("ok", false)) == bool(case["expect_ok"]),
+			"%s: ok mismatch (%s)" % [label, str(res)])
+		_assert(bool(res.get("is_pack", false)) == bool(case["expect_pack"]),
+			"%s: is_pack mismatch" % label)
+		_assert(ids == expected_ids, "%s: level order mismatch %s" % [label, str(ids)])
+		_assert(str(res.get("error", "")) == expected_error,
+			"%s: error mismatch got %s" % [label, str(res.get("error", ""))])
+
+	var real_store: CustomLevelStore = CustomLevelStore.new("user://test_parse_rules")
+	var real_bridge: AlgorithmBridge = real_store._bridge
+	_assert(real_bridge != null and real_bridge.available, "parse rules test needs native bridge")
+	if real_bridge != null and real_bridge.available:
+		var two_blocks: String = bad_pack + "\n" + pack_text
+		var native_entries: Array[Dictionary] = real_bridge.parse_pack(two_blocks)
+		_assert(native_entries.size() >= 2, "native pack parser should return both entries")
+		if native_entries.size() >= 2:
+			var expected_native_error: String = str(native_entries[0].get("error", ""))
+			var real_res: Dictionary = real_store.parse_text(two_blocks)
+			_assert(not bool(real_res.get("ok", true)) and bool(real_res.get("is_pack", false))
+				and str(real_res.get("error", "")) == expected_native_error,
+				"pack native partial error should preserve first error source")
 
 
 func _test_bridge_writer() -> void:
