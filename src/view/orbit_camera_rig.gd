@@ -23,6 +23,10 @@ const CLICK_QUEUE_CAPACITY: int = 2
 const PITCH_MIN_RAD: float = deg_to_rad(-80.0)
 const PITCH_MAX_RAD: float = deg_to_rad(80.0)
 const ZOOM_OUT_DISTANCE_PER_CELL: float = 6.0
+const PORTRAIT_FOV_DEG: float = 50.0
+const PORTRAIT_FIT_MARGIN: float = 1.06
+const LANDSCAPE_FOV_DEG: float = 42.0
+const LANDSCAPE_FIT_MARGIN: float = 1.18
 
 @export var board_size: int = 4:
 	set(value):
@@ -119,13 +123,29 @@ func _resize_lights(ratio: float) -> void:
 		child.light_energy *= ratio * ratio
 
 
+func _default_distance() -> float:
+	var n: float = float(maxi(board_size, 1))
+	var half_n: float = n * 0.5
+	# Fit the rotating puzzle's outer-entity bounding sphere to the limiting FOV axis.
+	var outer_radius: float = sqrt(2.0 * half_n * half_n + (half_n + 1.0) * (half_n + 1.0))
+	var is_portrait: bool = false
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var vp_size: Vector2 = vp.get_visible_rect().size
+		is_portrait = vp_size.y > 0.0 and vp_size.x < vp_size.y
+	var fov_deg: float = PORTRAIT_FOV_DEG if is_portrait else LANDSCAPE_FOV_DEG
+	var margin: float = PORTRAIT_FIT_MARGIN if is_portrait else LANDSCAPE_FIT_MARGIN
+	var sin_half_fov: float = sin(deg_to_rad(fov_deg * 0.5))
+	return clampf((outer_radius / sin_half_fov) * margin, min_distance, max_distance)
+
+
 func reset_view() -> void:
 	# Original golden isometric angle: yaw=45°, pitch=-35.26°, roll=0°
 	_target_yaw = deg_to_rad(45.0)
 	_target_pitch = deg_to_rad(-35.26)
 	_yaw = _target_yaw
 	_pitch = _target_pitch
-	_target_distance = clampf(float(board_size) * 3.1, min_distance, max_distance)
+	_target_distance = _default_distance()
 	distance = _target_distance
 	_apply_transform()
 
@@ -177,11 +197,11 @@ func _update_camera_framing() -> void:
 	var aspect: float = vp_size.x / vp_size.y
 	if aspect < 1.0:
 		_camera.keep_aspect = Camera3D.KEEP_WIDTH
-		_camera.fov = 50.0
+		_camera.fov = PORTRAIT_FOV_DEG
 		_camera.v_offset = portrait_v_offset
 	else:
 		_camera.keep_aspect = Camera3D.KEEP_HEIGHT
-		_camera.fov = 42.0
+		_camera.fov = LANDSCAPE_FOV_DEG
 		_camera.v_offset = 0.0
 
 
