@@ -71,10 +71,8 @@ jobs:
 
   export-windows:
     name: Windows Export
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 60
-    container:
-      image: barichello/godot-ci:4.8
 
     steps:
       - name: Checkout repository
@@ -83,13 +81,8 @@ jobs:
           lfs: true
           persist-credentials: false
 
-      - name: Install system dependencies
-        run: apt-get update && apt-get install -y build-essential curl g++-mingw-w64-x86-64 p7zip-full
-
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-gnu
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
@@ -97,29 +90,78 @@ jobs:
           workspaces: rust -> target
 
       - name: Build GDExtension
-        run: |
-          cargo build --manifest-path rust/Cargo.toml --locked --release -p clockwork-gdextension --target x86_64-pc-windows-gnu
-          mkdir -p rust/target/release
-          cp rust/target/x86_64-pc-windows-gnu/release/clockwork_gdextension.dll rust/target/release/clockwork_gdextension.dll
+        run: cargo build --manifest-path rust/Cargo.toml --locked --release -p clockwork-gdextension
 
-      - name: Setup Godot
+      - name: Verify GDExtension loads
+        shell: pwsh
         run: |
-          mkdir -v -p ~/.local/share/godot/export_templates/
-          mv /root/.local/share/godot/export_templates/4.8.stable ~/.local/share/godot/export_templates/4.8.stable
+          $ErrorActionPreference = "Stop"
+          $dll = Join-Path $PWD "rust\target\release\clockwork_gdextension.dll"
+          $lib = [System.Runtime.InteropServices.NativeLibrary]::Load($dll)
+          try {
+            $entry = [System.Runtime.InteropServices.NativeLibrary]::GetExport($lib, "gdext_rust_init")
+            if ($entry -eq [IntPtr]::Zero) {
+              throw "gdext_rust_init export not found in $dll"
+            }
+          } finally {
+            [System.Runtime.InteropServices.NativeLibrary]::Free($lib)
+          }
+
+      - name: Install Godot and export templates
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $release = "4.8-stable"
+          $baseUrl = "https://github.com/godotengine/godot/releases/download/$release"
+          $toolDir = Join-Path $env:RUNNER_TEMP "godot-tools"
+          $godotDir = Join-Path $toolDir "godot"
+          $templatesDir = Join-Path $toolDir "templates"
+          $godotZip = Join-Path $toolDir "Godot_v${release}_win64.exe.zip"
+          $templates = Join-Path $toolDir "Godot_v${release}_export_templates.tpz"
+          $templatesZip = Join-Path $toolDir "templates.zip"
+          New-Item -ItemType Directory -Force -Path $toolDir | Out-Null
+          curl.exe -fL --retry 3 -o $godotZip "$baseUrl/Godot_v${release}_win64.exe.zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          curl.exe -fL --retry 3 -o $templates "$baseUrl/Godot_v${release}_export_templates.tpz"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          7z x -y "-o$godotDir" $godotZip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item $templates $templatesZip
+          7z x -y "-o$templatesDir" $templatesZip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $templateDir = Join-Path $env:APPDATA "Godot\export_templates\4.8.stable"
+          New-Item -ItemType Directory -Force -Path $templateDir | Out-Null
+          Copy-Item -Path "$templatesDir\templates\*" -Destination $templateDir -Recurse -Force
+          $godot = Join-Path $godotDir "Godot_v${release}_win64_console.exe"
+          if (-not (Test-Path $godot)) {
+            throw "Godot executable not found: $godot"
+          }
+          "GODOT_BIN=$godot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Import resources
-        run: godot --headless --import
+        shell: pwsh
+        run: |
+          & $env:GODOT_BIN --headless --import
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Export
+        shell: pwsh
         run: |
-          mkdir -v -p builds/windows
-          EXPORT_DIR="$(readlink -f builds)"
-          godot --headless --verbose --export-release "Windows Desktop" "$EXPORT_DIR/windows/$EXPORT_NAME.exe"
+          $exportDir = Join-Path $PWD "builds"
+          New-Item -ItemType Directory -Force -Path (Join-Path $exportDir "windows") | Out-Null
+          $target = Join-Path $exportDir "windows\$($env:EXPORT_NAME).exe"
+          & $env:GODOT_BIN --headless --verbose --export-release "Windows Desktop" $target
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Create archive
+        shell: pwsh
         run: |
-          cd builds/windows
-          7z a -tzip "../../$ARCHIVE_PREFIX-windows-x86_64.zip" .
+          $archive = Join-Path $PWD "$($env:ARCHIVE_PREFIX)-windows-x86_64.zip"
+          Push-Location "builds\windows"
+          7z a -tzip $archive .
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { exit $code }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
