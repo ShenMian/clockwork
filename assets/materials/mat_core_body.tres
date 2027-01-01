@@ -1,4 +1,4 @@
-[gd_resource type="StandardMaterial3D" load_steps=4 format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://clm8y0hvenjuf"]
 
 [ext_resource type="Texture2D" uid="uid://dbqojej8v5yj4" path="res://assets/textures/jade_body_albedo.png" id="1_alb"]
 [ext_resource type="Texture2D" uid="uid://cm370ovwbf3dn" path="res://assets/textures/jade_roughness.png" id="2_rgh"]
@@ -7,7 +7,7 @@
 [resource]
 resource_name = "Mat_Core_Body"
 albedo_texture = ExtResource("1_alb")
-metallic_specular = 0.20
+metallic_specular = 0.2
 roughness = 0.51
 roughness_texture = ExtResource("2_rgh")
 normal_enabled = true
