@@ -66,8 +66,7 @@ void sky() {
 		vec3 col = mix(bg_top_color, bg_horizon_color, smoothstep(0.0, 0.52, uv.y));
 		col = mix(col, bg_bottom_color, smoothstep(0.52, 1.0, uv.y));
 		vec2 spill = (uv - vec2(0.81, 0.84)) * vec2(3.75, 3.55);
-		vec2 shade = (uv - vec2(0.443, 0.81)) * vec2(5.9, 5.3);
 		col += vec3(0.12, 0.115, 0.105) * exp(-dot(spill, spill));
-		COLOR = col * (1.0 - 0.85 * exp(-dot(shade, shade)));
+		COLOR = col;
 	}
 }
