@@ -2,6 +2,6 @@
 
 [resource]
 resource_name = "Mat_Hazard_Black"
-albedo_color = Color(0.03, 0.03, 0.04, 1)
-metallic = 0.15
-roughness = 0.4
+albedo_color = Color(0.29, 0.28, 0.25, 1)
+metallic = 0.72
+roughness = 0.35

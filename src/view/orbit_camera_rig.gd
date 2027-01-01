@@ -24,7 +24,11 @@ const PITCH_MIN_RAD: float = deg_to_rad(-80.0)
 const PITCH_MAX_RAD: float = deg_to_rad(80.0)
 const ZOOM_OUT_DISTANCE_PER_CELL: float = 6.0
 
-@export var board_size: int = 4
+@export var board_size: int = 4:
+	set(value):
+		if is_node_ready() and value != board_size:
+			_resize_lights(float(maxi(value, 4)) / float(maxi(board_size, 4)))
+		board_size = value
 @export var interaction_enabled: bool = true:
 	set(value):
 		interaction_enabled = value
@@ -53,6 +57,7 @@ const ZOOM_OUT_DISTANCE_PER_CELL: float = 6.0
 @export var hover_include_empty: bool = false
 @export var context_click_enabled: bool = false
 @export var touch_orbit_enabled: bool = true
+@export var sky_environment_path: NodePath = ^"../WorldEnvironment"
 
 var distance: float = 12.0
 var _target_distance: float = 12.0
@@ -61,6 +66,8 @@ var _pitch: float = deg_to_rad(-35.26)
 var _target_yaw: float = deg_to_rad(45.0)
 var _target_pitch: float = deg_to_rad(-35.26)
 @onready var _camera: Camera3D = $Camera3D
+var _sky_env_node: WorldEnvironment = null
+var _default_basis_inv: Basis = Basis.IDENTITY
 
 # Pointer / touch tracking
 var _lmb_down: bool = false
@@ -87,9 +94,29 @@ var _last_hover_screen_pos: Vector2 = Vector2(-1.0, -1.0)
 
 func _ready() -> void:
 	_base_max_distance = max_distance
+	_default_basis_inv = Basis.from_euler(Vector3(deg_to_rad(-35.26), deg_to_rad(45.0), 0.0), EULER_ORDER_YXZ).inverse()
+	if not sky_environment_path.is_empty():
+		_sky_env_node = get_node_or_null(sky_environment_path) as WorldEnvironment
+	_resize_lights(float(maxi(board_size, 4)) / 4.0)
 	reset_view()
 	get_viewport().size_changed.connect(_update_camera_framing)
 	_update_camera_framing()
+
+
+func _resize_lights(ratio: float) -> void:
+	if is_equal_approx(ratio, 1.0):
+		return
+	# Preserve inverse-square illumination when the editor enlarges the board.
+	for child in get_children():
+		if child is SpotLight3D:
+			child.spot_range *= ratio
+		elif child is OmniLight3D:
+			child.omni_range *= ratio
+		else:
+			continue
+		child.position *= ratio
+		child.light_size *= ratio
+		child.light_energy *= ratio * ratio
 
 
 func reset_view() -> void:
@@ -163,6 +190,13 @@ func _apply_transform() -> void:
 		return
 	global_basis = Basis.from_euler(Vector3(_pitch, _yaw, 0.0), EULER_ORDER_YXZ)
 	_camera.position = Vector3(0.0, 0.0, distance)
+	if _sky_env_node != null and _sky_env_node.environment != null:
+		var env: Environment = _sky_env_node.environment
+		if (
+			env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY
+			or env.reflected_light_source == Environment.REFLECTION_SOURCE_SKY
+		):
+			env.sky_rotation = (global_basis * _default_basis_inv).get_euler()
 	camera_moved.emit(_camera.global_position)
 
 

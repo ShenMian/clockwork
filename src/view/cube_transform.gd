@@ -60,6 +60,13 @@ static func core_cell_position(face: int, row: int, col: int, size: int) -> Vect
 		+ FACE_ROW_DIRS[face] * v
 
 
+static func core_cell_transform(face: int, row: int, col: int, size: int) -> Transform3D:
+	var pos: Vector3 = core_cell_position(face, row, col, size)
+	# Adjacent faces share edge cells. Vary the inlay by position so both copies agree.
+	var turns: int = roundi(pos.x + 2.0 * pos.y - 3.0 * pos.z) % 4
+	return Transform3D(Basis(Vector3.UP, turns * PI * 0.5), pos)
+
+
 ## Center position of a surface cell (crate, wall, pusher, pipe, target zone).
 static func surface_cell_position(face: int, row: int, col: int, size: int) -> Vector3:
 	var half: float = float(size) * 0.5 * CELL_SIZE

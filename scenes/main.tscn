@@ -19,24 +19,6 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("16_studio_sky")
-shader_parameter/bg_top_color = Color(0.215, 0.245, 0.295, 1)
-shader_parameter/bg_horizon_color = Color(0.245, 0.275, 0.335, 1)
-shader_parameter/bg_bottom_color = Color(0.155, 0.18, 0.22, 1)
-shader_parameter/studio_top_color = Color(0.18, 0.21, 0.27, 1)
-shader_parameter/studio_horizon_color = Color(0.11, 0.13, 0.17, 1)
-shader_parameter/studio_bottom_color = Color(0.05, 0.06, 0.08, 1)
-shader_parameter/key_box_dir = Vector3(0.36, 0.88, 0.31)
-shader_parameter/key_box_color = Color(1, 0.96, 0.89, 1)
-shader_parameter/key_box_energy = 2.9
-shader_parameter/strip_box_dir = Vector3(0.86, 0.3, -0.41)
-shader_parameter/strip_box_color = Color(1, 0.98, 0.95, 1)
-shader_parameter/strip_box_energy = 3.2
-shader_parameter/fill_box_dir = Vector3(-0.78, 0.26, 0.57)
-shader_parameter/fill_box_color = Color(0.74, 0.85, 1, 1)
-shader_parameter/fill_box_energy = 1.6
-shader_parameter/rim_box_dir = Vector3(-0.44, 0.58, -0.68)
-shader_parameter/rim_box_color = Color(0.88, 0.94, 1, 1)
-shader_parameter/rim_box_energy = 3.6
 
 [sub_resource type="Sky" id="Sky_bg"]
 sky_material = SubResource("ShaderMaterial_sky")
@@ -47,27 +29,20 @@ background_mode = 2
 background_color = Color(0.19, 0.22, 0.27, 1)
 sky = SubResource("Sky_bg")
 ambient_light_source = 3
-ambient_light_energy = 0.68
+ambient_light_energy = 0.55
 reflected_light_source = 2
 tonemap_mode = 4
 tonemap_exposure = 1.08
 ssao_enabled = true
-ssao_radius = 0.42
-ssao_intensity = 2.8
-ssao_power = 1.65
-ssao_detail = 1.4
-ssao_horizon = 0.08
-ssao_light_affect = 0.52
-ssil_enabled = true
-ssil_radius = 2.2
-ssil_intensity = 0.42
-glow_enabled = true
-glow_bloom = 0.05
-glow_hdr_threshold = 1.55
-glow_hdr_scale = 1.5
+ssao_radius = 0.82
+ssao_intensity = 4.7
+ssao_power = 2.35
+ssao_detail = 2.0
+ssao_horizon = 0.035
+ssao_light_affect = 0.91
 adjustment_enabled = true
 adjustment_contrast = 1.13
-adjustment_saturation = 1.15
+adjustment_saturation = 1.07
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_muem4"]
 size = Vector3(7.6, 7.6, 7.6)
@@ -104,33 +79,36 @@ script = ExtResource("2_rig")
 [node name="Camera3D" type="Camera3D" parent="World/OrbitCameraRig" unique_id=1084673054]
 fov = 42.0
 
-[node name="KeyLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=1106280491]
-transform = Transform3D(0.612997, -0.536909, 0.579623, 0, 0.733621, 0.679558, -0.790085, -0.416567, 0.449708, 6, 8, 10)
+[node name="KeyLight" type="SpotLight3D" parent="World/OrbitCameraRig" unique_id=1106280491]
+transform = Transform3D(0.520258, -0.546568, 0.656197, 0.493009, 0.819625, 0.291816, -0.697333, 0.171692, 0.69588, 6.15183, 2.735764, 6.523849)
 light_color = Color(1, 0.96, 0.89, 1)
-light_energy = 1.65
-light_specular = 0.75
+light_energy = 86.0
+light_size = 0.6
+light_specular = 0.48
 shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.35
-shadow_opacity = 0.68
-shadow_blur = 1.5
-sky_mode = 1
-directional_shadow_mode = 0
-directional_shadow_max_distance = 16.0
+shadow_bias = 0.03
+shadow_normal_bias = 0.42
+shadow_blur = 1.25
+spot_range = 18.0
+spot_attenuation = 2.0
+spot_angle = 32.0
+spot_angle_attenuation = 0.14
 
-[node name="FillLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=563642503]
-transform = Transform3D(0.616036, 0.110275, -0.779961, 0, 0.990152, 0.139993, 0.787718, -0.086241, 0.60997, -6, -4, 8)
-light_color = Color(0.76, 0.86, 1, 1)
-light_energy = 0.42
-light_specular = 0.25
-sky_mode = 1
+[node name="FillLight" type="OmniLight3D" parent="World/OrbitCameraRig" unique_id=563642503]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.071069, 2.449888, 5.195965)
+light_color = Color(0.93, 0.95, 1, 1)
+light_energy = 21.0
+light_specular = 0.18
+omni_range = 15.0
+omni_attenuation = 2.0
 
-[node name="RimLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=1451026182]
-transform = Transform3D(-0.865426, 0.240305, -0.439648, 0, 0.877478, 0.479616, 0.501036, 0.415073, -0.759393, 4, 6, -10)
-light_color = Color(0.9, 0.95, 1, 1)
-light_energy = 0.8
-light_specular = 0.65
-sky_mode = 1
+[node name="RimLight" type="OmniLight3D" parent="World/OrbitCameraRig" unique_id=1451026182]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.848528, 6.858625, 0.692295)
+light_color = Color(0.78, 0.89, 1, 1)
+light_energy = 36.0
+light_specular = 0.05
+omni_range = 16.0
+omni_attenuation = 2.0
 
 [node name="BoardView3D" type="Node3D" parent="World" unique_id=1321514117]
 script = ExtResource("3_view")

@@ -5,24 +5,6 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky_thumb"]
 shader = ExtResource("2_studio_sky")
-shader_parameter/bg_top_color = Color(0.215, 0.245, 0.295, 1)
-shader_parameter/bg_horizon_color = Color(0.245, 0.275, 0.335, 1)
-shader_parameter/bg_bottom_color = Color(0.155, 0.18, 0.22, 1)
-shader_parameter/studio_top_color = Color(0.18, 0.21, 0.27, 1)
-shader_parameter/studio_horizon_color = Color(0.11, 0.13, 0.17, 1)
-shader_parameter/studio_bottom_color = Color(0.05, 0.06, 0.08, 1)
-shader_parameter/key_box_dir = Vector3(0.36, 0.88, 0.31)
-shader_parameter/key_box_color = Color(1, 0.96, 0.89, 1)
-shader_parameter/key_box_energy = 2.9
-shader_parameter/strip_box_dir = Vector3(0.86, 0.3, -0.41)
-shader_parameter/strip_box_color = Color(1, 0.98, 0.95, 1)
-shader_parameter/strip_box_energy = 3.2
-shader_parameter/fill_box_dir = Vector3(-0.78, 0.26, 0.57)
-shader_parameter/fill_box_color = Color(0.74, 0.85, 1, 1)
-shader_parameter/fill_box_energy = 1.6
-shader_parameter/rim_box_dir = Vector3(-0.44, 0.58, -0.68)
-shader_parameter/rim_box_color = Color(0.88, 0.94, 1, 1)
-shader_parameter/rim_box_energy = 3.6
 
 [sub_resource type="Sky" id="Sky_thumb"]
 sky_material = SubResource("ShaderMaterial_sky_thumb")
@@ -64,7 +46,7 @@ fov = 42.0
 transform = Transform3D(0.612997, -0.536909, 0.579623, 0, 0.733621, 0.679558, -0.790085, -0.416567, 0.449708, 6, 8, 10)
 light_color = Color(1, 0.96, 0.89, 1)
 light_energy = 1.65
-light_specular = 0.75
+light_specular = 0.35
 sky_mode = 1
 
 [node name="FillLight" type="DirectionalLight3D" parent="Viewport/CameraRig" unique_id=175955760]
@@ -78,7 +60,7 @@ sky_mode = 1
 transform = Transform3D(-0.865426, 0.240305, -0.439648, 0, 0.877478, 0.479616, 0.501036, 0.415073, -0.759393, 4, 6, -10)
 light_color = Color(0.9, 0.95, 1, 1)
 light_energy = 0.8
-light_specular = 0.65
+light_specular = 0.1
 sky_mode = 1
 
 [node name="BoardRoot" type="Node3D" parent="Viewport" unique_id=873151465]

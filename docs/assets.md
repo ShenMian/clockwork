@@ -4,22 +4,28 @@
 
 Uniform `1.0 m` voxel grid, Godot Y-Up (`Blender (X, +Y, +Z) → Godot (X, +Z, -Y)`).
 
+Open [`clockwork_assets.blend`](../assets/blend/clockwork_assets.blend) and render the active camera for the [Cycles preview](imgs/clockwork_assets.png). `00_Studio` holds the lights, camera and floor. `02_Puzzle_Showcase` uses linked copies of the eight meshes in `01_Assets`. Hide the showcase and unhide `01_Assets` to edit the originals. Vertex groups identify individual assemblies.
+
 | File                       | Key Dimensions / Orientation                                      | Material Slots (Order)                                                                                         |
 | :------------------------- | :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
 | `core_cell.glb`            | `1.0³ m`, centered                                                | `Mat_Core_Body`, `Mat_Core_Recess`, `Mat_Core_Brass`                                                           |
-| `crate.glb`                | `0.92³ m`, centered                                               | `Mat_Wood_Frame`, `Mat_Wood_Plank`, `Mat_Wood_Plank_Alt`, `Mat_Dark_Iron`, `Mat_Core_Brass`                    |
-| `obstacle_block.glb`       | `0.96³ m`, centered                                               | `Mat_Stone_Body`, `Mat_Stone_Inset`, `Mat_Dark_Iron`, `Mat_Steel_Dark`                                         |
-| `target_zone.glb`          | Outer `1.008 m`, inner clearance `0.924 m`                        | `Mat_Hazard_Yellow`, `Mat_Hazard_Black`, `Mat_Dark_Iron`, `Mat_Glow_Amber`                                     |
-| `piston_base.glb`          | Base body centered, face `y=-0.5` (`-Y`), nozzle front `z=-0.522` | `Mat_Steel_Brushed`, `Mat_Steel_Dark`, `Mat_Steel_Chrome`, `Mat_Dark_Iron`, `Mat_Core_Brass`, `Mat_Glow_Amber` |
-| `piston_pipe_straight.glb` | Along `Z` `[-0.5, +0.5]`, radius `0.175 m`                        | `Mat_Steel_Brushed`, `Mat_Steel_Chrome`                                                                        |
-| `piston_pipe_elbow.glb`    | `R=0.50 m` 1/4 torus connecting `+Z` and `-Y`                     | `Mat_Steel_Brushed`, `Mat_Steel_Chrome`                                                                        |
-| `piston_head.glb`          | `z` `[-0.066, +0.15]`, radius `0.293 m`                           | `Mat_Steel_Brushed`, `Mat_Steel_Dark`, `Mat_Steel_Chrome`, `Mat_Core_Brass`, `Mat_Rubber_Bumper`               |
+| `crate.glb`                | `0.920 m` per side, centered                                      | `Mat_Wood_Frame`, `Mat_Wood_Plank`, `Mat_Wood_Plank_Alt`, `Mat_Dark_Iron`, `Mat_Core_Brass`                    |
+| `obstacle_block.glb`       | `0.981 m` per side, centered                                      | `Mat_Stone_Body`, `Mat_Stone_Inset`, `Mat_Core_Brass`                                                          |
+| `target_zone.glb`          | Outer `0.999 m`; all six faces open at least `0.926 m`             | `Mat_Hazard_Yellow`, `Mat_Hazard_Black`, `Mat_Dark_Iron`, `Mat_Steel_Brushed`                                  |
+| `piston_base.glb`          | Mounting plane `y=-0.5`, nozzle front `z=-0.5`                   | `Mat_Steel_Brushed`, `Mat_Steel_Dark`, `Mat_Steel_Chrome`, `Mat_Dark_Iron`, `Mat_Core_Brass`, `Mat_Glow_Amber` |
+| `piston_pipe_straight.glb` | Along `Z` `[-0.5, +0.5]`, coupling radius `0.187 m`               | `Mat_Steel_Brushed`, `Mat_Steel_Chrome`, `Mat_Steel_Dark`, `Mat_Sight_Glass`                                   |
+| `piston_pipe_elbow.glb`    | `R=0.50 m` quarter arc connecting `+Z` and `-Y`                   | `Mat_Steel_Brushed`, `Mat_Steel_Chrome`, `Mat_Steel_Dark`, `Mat_Sight_Glass`                                   |
+| `piston_head.glb`          | `z` `[-0.066, +0.1505]`, pivot `0.46 m` forward of cell center    | `Mat_Steel_Brushed`, `Mat_Steel_Dark`, `Mat_Steel_Chrome`, `Mat_Core_Brass`, `Mat_Rubber_Bumper`               |
 
 ## Materials & Textures
 
-All 16 shared Physically Based Rendering (PBR) materials live in `assets/materials/mat_*.tres` and reference seamless Portable Network Graphics (PNG) files in `assets/textures/*.png` (source `1024×1024`, imported with `process/size_limit=512`).
+The 17 board materials live in `assets/materials/mat_*.tres`. Blender links to `//../textures/`. Keep this directory next to `blend/`. Godot imports the `1024×1024` PNGs at `512×512` with mipmaps.
 
-- **Blender export**: Origin at `(0,0,0)`, binary glTF (GLB), `use_selection=True`, `export_yup=True`, `export_materials="PLACEHOLDER"`, `export_apply=True`, external textures.
+- **[Jade window](imgs/clockwork_jade.png)**: `jade_window.gdshader` and the Blender `Mat_Core_Recess` nodes use the same two parallax depths. `jade_inlay.png` stores the fixed metallic border (R), near gear (G), rear gears (B) and shadow (A). Import as linear channel data. Enable mipmaps and disable alpha border correction. The window stays opaque.
+- **[Wall and crate](imgs/clockwork_wall_crate.png)**: Matte graphite walls have shallow recessed borders and flush brass fasteners. The crate uses pale, unstained maple with lighter cross braces and a satin finish. Keep the three wood material tints white so the albedo maps retain their natural color.
+- **[Target frame](imgs/clockwork_frame.png)**: Twelve striped rails leave room for a crate, piston head or pipe along any axis. A parked crate switches the corner studs (slot 3) to `Mat_Glow_Amber`.
+- **Pipes**: `sight_glass.gdshader` uses the same `progress` parameter as `elbow_reveal.gdshader` to expose the glass and metal together.
+- **Blender export**: Select one original mesh, temporarily move it to `(0,0,0)` and export to its `source_file` under `assets/models/` as binary glTF (GLB) with `use_selection=True`, `export_yup=True`, `export_materials="PLACEHOLDER"`, `export_apply=True`. Restore its position afterwards.
 - **Godot `.glb.import`**: `gltf/embedded_image_handling=0`, binding each slot under `_subresources.materials` to `res://assets/materials/mat_*.tres`.
 
 ## Audio

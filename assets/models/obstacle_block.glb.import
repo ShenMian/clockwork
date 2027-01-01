@@ -54,13 +54,8 @@ _subresources={
 },
 "ObstacleBlock_3": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/materials/mat_dark_iron.tres",
-"use_external/path": "res://assets/materials/mat_dark_iron.tres"
-},
-"ObstacleBlock_4": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/materials/mat_steel_dark.tres",
-"use_external/path": "res://assets/materials/mat_steel_dark.tres"
+"use_external/fallback_path": "res://assets/materials/mat_core_brass.tres",
+"use_external/path": "res://assets/materials/mat_core_brass.tres"
 }
 }
 }

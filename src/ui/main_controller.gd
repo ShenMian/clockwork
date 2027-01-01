@@ -38,12 +38,6 @@ const WINDOW_MODE_DISPLAY: Dictionary = {
 	"fullscreen": DisplayServer.WINDOW_MODE_FULLSCREEN,
 	"exclusive_fullscreen": DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
 }
-const MSAA_DISPLAY: Dictionary = {
-	"off": Viewport.MSAA_DISABLED,
-	"2x": Viewport.MSAA_2X,
-	"4x": Viewport.MSAA_4X,
-	"8x": Viewport.MSAA_8X,
-}
 
 var _save_timer: Timer = null
 var _save_dirty: bool = false
@@ -264,16 +258,12 @@ func _apply_audio_settings() -> void:
 
 func _apply_video_settings() -> void:
 	var env_node: WorldEnvironment = get_node_or_null("World/WorldEnvironment") as WorldEnvironment
-	var key_light: DirectionalLight3D = get_node_or_null("World/OrbitCameraRig/KeyLight") as DirectionalLight3D
+	var key_light: SpotLight3D = get_node_or_null("World/OrbitCameraRig/KeyLight") as SpotLight3D
 	var env_res: Environment = env_node.environment if env_node != null else null
 	var vp: Viewport = get_viewport()
 	QualityManager.apply_to_scene(_save, env_res, key_light, vp)
 	if _thumb_renderer != null:
 		_thumb_renderer.apply_quality_tier(QualityManager.get_effective_tier(_save))
-	if vp != null:
-		var msaa_mode: int = int(MSAA_DISPLAY.get(_save.get_msaa(), Viewport.MSAA_DISABLED))
-		if vp.msaa_3d != msaa_mode:
-			vp.msaa_3d = msaa_mode
 	if DisplayServer.get_name() != "headless":
 		var vsync_mode: int = (
 			DisplayServer.VSYNC_ENABLED if _save.get_vsync_enabled() else DisplayServer.VSYNC_DISABLED

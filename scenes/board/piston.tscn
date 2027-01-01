@@ -12,7 +12,7 @@ radius = 0.38
 [node name="BaseModel" parent="." unique_id=46702462 instance=ExtResource("1_base")]
 
 [node name="HeadPivot" type="Node3D" parent="." unique_id=1636903102]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.36)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.46)
 
 [node name="HeadModel" parent="HeadPivot" unique_id=138257699 instance=ExtResource("2_head")]
 

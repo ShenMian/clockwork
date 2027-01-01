@@ -1,0 +1,7 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" uid="uid://ux6i4qd2qxyj" path="res://assets/shaders/sight_glass.gdshader" id="1_glass"]
+
+[resource]
+resource_name = "Mat_Sight_Glass"
+shader = ExtResource("1_glass")

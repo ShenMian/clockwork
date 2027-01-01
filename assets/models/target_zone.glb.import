@@ -59,8 +59,8 @@ _subresources={
 },
 "TargetZone_4": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/materials/mat_glow_amber.tres",
-"use_external/path": "res://assets/materials/mat_glow_amber.tres"
+"use_external/fallback_path": "res://assets/materials/mat_steel_brushed.tres",
+"use_external/path": "res://assets/materials/mat_steel_brushed.tres"
 }
 }
 }

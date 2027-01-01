@@ -313,14 +313,17 @@ func _build_static_core_and_back_walls() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = core_mesh
-		mm.instance_count = CubeTopology.FACE_COUNT * BOARD_SIZE * BOARD_SIZE
-		var i: int = 0
+		var tiles: Dictionary[Vector3, Transform3D] = {}
 		for f in CubeTopology.FACE_COUNT:
-			var b: Basis = CubeTransform.face_basis(f)
 			for r in BOARD_SIZE:
 				for c in BOARD_SIZE:
-					mm.set_instance_transform(i, Transform3D(b, CubeTransform.core_cell_position(f, r, c, BOARD_SIZE)))
-					i += 1
+					var tile := CubeTransform.core_cell_transform(f, r, c, BOARD_SIZE)
+					tiles[tile.origin] = tile
+		mm.instance_count = tiles.size()
+		var i: int = 0
+		for tile in tiles.values():
+			mm.set_instance_transform(i, tile)
+			i += 1
 		_core_mmi.multimesh = mm
 
 	var wall_mesh: Mesh = _extract_first_mesh(OBSTACLE_MODEL)

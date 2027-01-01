@@ -43,9 +43,6 @@ func _ensure_nodes() -> void:
 	for child in _labels_root.get_children():
 		if child is Label3D:
 			_label_nodes.append(child as Label3D)
-	var head_pivot: Node3D = _ghost_pusher_node.get_node_or_null("HeadPivot") as Node3D
-	if head_pivot != null:
-		head_pivot.transform = Transform3D.IDENTITY
 	_apply_ghost_recursive(_ghost_wall_node, GHOST_ALPHA_WALL)
 	_apply_ghost_recursive(_ghost_crate_node, GHOST_ALPHA_CRATE)
 	_apply_ghost_recursive(_ghost_target_node, GHOST_ALPHA_TARGET)

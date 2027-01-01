@@ -10,6 +10,7 @@ var _failures: int = 0
 
 func _init() -> void:
 	_test_face_bases()
+	_test_tile_transforms()
 	_test_step_position_continuity()
 	_test_raycast_cube()
 	_test_elbow_transform()
@@ -40,6 +41,19 @@ func _test_face_bases() -> void:
 			_assert(is_equal_approx(db.determinant(), 1.0), "dir_basis(%d,%d) det != 1" % [f, d])
 			_assert(db.y.is_equal_approx(CubeTransform.face_normal(f)), "dir_basis(%d,%d) +Y != normal" % [f, d])
 			_assert((-db.z).is_equal_approx(CubeTransform.dir_world_vec(f, d)), "dir_basis(%d,%d) -Z != fwd" % [f, d])
+
+
+func _test_tile_transforms() -> void:
+	for n in [3, 4]:
+		var tiles: Dictionary = {}
+		for f in CubeTopology.FACE_COUNT:
+			for r in n:
+				for c in n:
+					var core := CubeTransform.core_cell_transform(f, r, c, n)
+					if tiles.has(core.origin):
+						_assert(core.basis.is_equal_approx(tiles[core.origin]), "shared inlays must align")
+					tiles[core.origin] = core.basis
+		_assert(tiles.size() == n * n * n - (n - 2) * (n - 2) * (n - 2), "core should cover the outer shell")
 
 
 func _test_step_position_continuity() -> void:

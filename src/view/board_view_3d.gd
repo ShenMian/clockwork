@@ -41,6 +41,7 @@ const WAYPOINT_MUTATING_COLOR: Color = Color(1.0, 0.56, 0.18)
 
 const CORE_FACE_CULL_MARGIN: float = 0.05
 const CORE_OCCLUDER_INSET: float = 0.12
+const PISTON_TIP_OFFSET: float = 0.46
 # Side-view fade: walls stay solid when viewed front-on (ndot >= 0.52) or far
 # behind the cube (ndot <= -0.38), and fade smoothly to translucent when viewed
 # from the side / grazing angle so crates, targets, and pistons remain readable.
@@ -89,6 +90,7 @@ var _vfx_root: Node3D
 
 var _core_mesh_cache: Mesh = null
 var _wall_mesh_cache: Mesh = null
+var _core_multimesh_size: int = -1
 var _crate_pool: Array[Node3D] = []
 var _piston_pool: Array[Node3D] = []
 var _target_pool: Array[Node3D] = []
@@ -165,6 +167,8 @@ func bind_board(board: BoardState) -> void:
 
 	_build_core_multimesh()
 	_build_wall_multimesh()
+	if _last_cam_pos.is_finite():
+		update_face_culling(_last_cam_pos)
 	_rebuild_targets()
 	rebuild_dynamic()
 
@@ -342,7 +346,7 @@ func rebuild_dynamic() -> void:
 					piston.transform = CubeTransform.dir_cell_transform(f, r, c, d, n)
 					var head_pivot: Node3D = piston.get_node_or_null("HeadPivot") as Node3D
 					if head_pivot != null:
-						head_pivot.transform = Transform3D.IDENTITY
+						head_pivot.transform = Transform3D(Basis.IDENTITY, Vector3.FORWARD * PISTON_TIP_OFFSET)
 					_set_click_meta(piston, Vector3i(f, r, c))
 					_entity_nodes[idx] = piston
 
@@ -435,7 +439,7 @@ func play_move_event(event: Dictionary) -> void:
 			step_nodes.append(seg_group)
 
 			var tip_xf: Transform3D = CubeTransform.dir_cell_transform(p.x, p.y, p.z, p.w, n)
-			tip_xf.origin += CubeTransform.dir_world_vec(p.x, p.w) * 0.46
+			tip_xf.origin += CubeTransform.dir_world_vec(p.x, p.w) * PISTON_TIP_OFFSET
 			step_tips.append(tip_xf)
 
 			prev_f = p.x
@@ -652,11 +656,13 @@ func _collect_elbow_reveal_mats(node: Node, out: Array[ShaderMaterial]) -> void:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null:
 			for s in mi.mesh.get_surface_count():
-				var sm: ShaderMaterial = ShaderMaterial.new()
-				sm.shader = ELBOW_REVEAL_SHADER
-				sm.set_shader_parameter("progress", 0.0)
 				var orig: Material = mi.get_active_material(s)
-				if orig is StandardMaterial3D:
+				var sm: ShaderMaterial
+				if orig is ShaderMaterial:
+					sm = orig.duplicate() as ShaderMaterial
+				elif orig is StandardMaterial3D:
+					sm = ShaderMaterial.new()
+					sm.shader = ELBOW_REVEAL_SHADER
 					var std: StandardMaterial3D = orig as StandardMaterial3D
 					sm.set_shader_parameter("albedo_col", std.albedo_color)
 					sm.set_shader_parameter("metallic_val", std.metallic)
@@ -671,6 +677,9 @@ func _collect_elbow_reveal_mats(node: Node, out: Array[ShaderMaterial]) -> void:
 						sm.set_shader_parameter("normal_tex", std.normal_texture)
 						sm.set_shader_parameter("has_normal_tex", true)
 						sm.set_shader_parameter("normal_scale_val", std.normal_scale)
+				else:
+					continue
+				sm.set_shader_parameter("progress", 0.0)
 				mi.set_surface_override_material(s, sm)
 				out.append(sm)
 	for c in node.get_children():
@@ -1017,26 +1026,34 @@ func _build_core_multimesh() -> void:
 	if _core_mesh_cache == null:
 		return
 	var n: int = _board.size
+	var can_reuse: bool = (_core_multimesh_size == n)
+	if can_reuse:
+		for f in CubeTopology.FACE_COUNT:
+			if _core_face_mmis[f].multimesh == null:
+				can_reuse = false
+				break
+	if can_reuse:
+		return
 	for f in CubeTopology.FACE_COUNT:
-		var mm: MultiMesh = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _core_mesh_cache
-		mm.instance_count = n * n
-		var b: Basis = CubeTransform.face_basis(f)
+		var mm: MultiMesh = _core_face_mmis[f].multimesh
+		if mm == null:
+			mm = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = _core_mesh_cache
+			_core_face_mmis[f].multimesh = mm
+		if mm.instance_count != n * n:
+			mm.instance_count = n * n
 		var i: int = 0
 		for r in n:
 			for c in n:
-				var pos: Vector3 = CubeTransform.core_cell_position(f, r, c, n)
-				mm.set_instance_transform(i, Transform3D(b, pos))
+				mm.set_instance_transform(i, CubeTransform.core_cell_transform(f, r, c, n))
 				i += 1
-		_core_face_mmis[f].multimesh = mm
+	_core_multimesh_size = n
 
 	var cs: CollisionShape3D = _core_occluder.get_node_or_null("CoreOccluderShape") as CollisionShape3D
 	var box: BoxShape3D = cs.shape as BoxShape3D
 	var s: float = maxf(0.1, float(n) * CubeTransform.CELL_SIZE - CORE_OCCLUDER_INSET * 2.0)
 	box.size = Vector3(s, s, s)
-	if _last_cam_pos.is_finite():
-		update_face_culling(_last_cam_pos)
 
 
 func _build_wall_multimesh() -> void:
@@ -1052,26 +1069,30 @@ func _build_wall_multimesh() -> void:
 				if _board.get_cell(f, r, c) == BoardState.CELL_WALL:
 					var xf: Transform3D = CubeTransform.cell_transform(f, r, c, n)
 					face_transforms.append(xf)
-		var mm: MultiMesh = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
+		var count: int = face_transforms.size()
+		var mm: MultiMesh = _wall_face_mmis[f].multimesh
+		if mm == null:
+			mm = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			_wall_face_mmis[f].multimesh = mm
 		mm.mesh = _wall_mesh_cache
-		mm.instance_count = face_transforms.size()
-		for i in face_transforms.size():
+		if mm.instance_count != count:
+			mm.instance_count = count
+		for i in count:
 			mm.set_instance_transform(i, face_transforms[i])
-		_wall_face_mmis[f].multimesh = mm
 		_wall_face_mmis[f].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var smm: MultiMesh = MultiMesh.new()
-		smm.transform_format = MultiMesh.TRANSFORM_3D
+		var smm: MultiMesh = _wall_shadow_mmis[f].multimesh
+		if smm == null:
+			smm = MultiMesh.new()
+			smm.transform_format = MultiMesh.TRANSFORM_3D
+			_wall_shadow_mmis[f].multimesh = smm
 		smm.mesh = _wall_mesh_cache
-		smm.instance_count = face_transforms.size()
-		for i in face_transforms.size():
+		if smm.instance_count != count:
+			smm.instance_count = count
+		for i in count:
 			smm.set_instance_transform(i, face_transforms[i])
-		_wall_shadow_mmis[f].multimesh = smm
 		_wall_shadow_mmis[f].visible = false
 		_wall_face_alpha[f] = 1.0
-
-	if _last_cam_pos.is_finite():
-		update_face_culling(_last_cam_pos)
 
 
 func _rebuild_targets() -> void:
@@ -1103,7 +1124,7 @@ func _set_node_emissive_boost(node: Node, active: bool) -> void:
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null:
-			# TargetZone material slot 3 is Mat_Glow_Amber (per docs/assets.md)
+			# TargetZone slot 3 switches the corner studs to amber when occupied.
 			if mi.get_surface_override_material_count() >= 4:
 				mi.set_surface_override_material(3, GLOW_AMBER_MAT if active else null)
 	for c in node.get_children():
@@ -1176,5 +1197,5 @@ func _rebuild_all_pipes(skip_pusher_idx: int = -1) -> void:
 							last_seg.x, last_seg.y, last_seg.z, last_seg.w, n
 						)
 						# Mount at front face of last pipe cell (local -0.5)
-						tip_xform.origin += CubeTransform.dir_world_vec(last_seg.x, last_seg.w) * 0.46
+						tip_xform.origin += CubeTransform.dir_world_vec(last_seg.x, last_seg.w) * PISTON_TIP_OFFSET
 						head_pivot.global_transform = tip_xform

@@ -5,7 +5,13 @@ extends Node
 
 enum Tier { LOW = 0, MEDIUM = 1, HIGH = 2 }
 
-const AMBIENT_FALLBACK_COLOR: Color = Color(0.36, 0.39, 0.44, 1.0)
+const AMBIENT_FALLBACK_COLOR: Color = Color(0.65, 0.68, 0.73, 1.0)
+const MSAA_MODES: Dictionary = {
+	"off": Viewport.MSAA_DISABLED,
+	"2x": Viewport.MSAA_2X,
+	"4x": Viewport.MSAA_4X,
+	"8x": Viewport.MSAA_8X,
+}
 
 
 static func is_forward_plus() -> bool:
@@ -78,7 +84,7 @@ static func get_scaling_3d(tier: int) -> float:
 func apply_to_scene(
 	save: SaveManager,
 	env: Environment,
-	key_light: DirectionalLight3D,
+	key_light: SpotLight3D,
 	viewport: Viewport
 ) -> void:
 	var tier: int = get_effective_tier(save)
@@ -97,18 +103,25 @@ func apply_to_scene(
 			env.ambient_light_color = AMBIENT_FALLBACK_COLOR
 			env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 
-		if is_forward_plus():
-			var ao_on: bool = save.get_ssao_enabled() if save != null else (tier == Tier.HIGH)
-			env.ssao_enabled = ao_on
-			env.ssil_enabled = ao_on and (tier == Tier.HIGH)
+		var ao_on: bool = save.get_ssao_enabled() if save != null else (tier == Tier.HIGH)
+		env.ssao_enabled = is_forward_plus() and ao_on
 
 	if key_light != null:
 		key_light.shadow_enabled = use_shadows
 
-	if DisplayServer.get_name() != "headless":
-		RenderingServer.directional_shadow_atlas_set_size(get_shadow_atlas_size(tier), true)
-
 	if viewport != null:
+		viewport.positional_shadow_atlas_size = get_shadow_atlas_size(tier) if use_shadows else 0
+		viewport.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+		var msaa: Viewport.MSAA = MSAA_MODES[save.get_msaa()] if save != null else Viewport.MSAA_DISABLED
+		var use_smaa: bool = tier == Tier.HIGH and is_forward_plus() and msaa == Viewport.MSAA_DISABLED
+		viewport.use_taa = false
+		viewport.msaa_3d = msaa
+		if use_smaa:
+			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+		elif msaa == Viewport.MSAA_DISABLED:
+			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		else:
+			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 		viewport.mesh_lod_threshold = get_lod_threshold(tier)
 		var target_scale: float = get_scaling_3d(tier)
 		if not is_equal_approx(viewport.scaling_3d_scale, target_scale):

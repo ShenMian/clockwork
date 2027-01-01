@@ -6,11 +6,10 @@
 
 [resource]
 resource_name = "Mat_Core_Brass"
-albedo_color = Color(1, 0.92, 0.76, 1)
 albedo_texture = ExtResource("1_alb")
-metallic = 0.96
-roughness = 0.8
+metallic = 0.84
+roughness = 0.97
 roughness_texture = ExtResource("2_rgh")
 normal_enabled = true
-normal_scale = 0.32
+normal_scale = 0.16
 normal_texture = ExtResource("3_nrm")
