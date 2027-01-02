@@ -27,6 +27,13 @@ const OutlineLayer = preload("res://src/view/outline_layer.gd")
 	set(value):
 		pulse_speed = value
 		_apply_shader_parameters()
+@export_range(0.5, 1.0, 0.25) var resolution_scale: float = 0.5:
+	set(value):
+		resolution_scale = value
+		_apply_shader_parameters()
+		_sync_viewport_size()
+		if _active:
+			request_redraw()
 
 var _main_camera: Camera3D = null
 var _camera_rig: Node = null
@@ -164,7 +171,7 @@ func _apply_shader_parameters() -> void:
 	if _material == null:
 		return
 	_material.set_shader_parameter("outline_color", outline_color)
-	_material.set_shader_parameter("outline_width", outline_width)
+	_material.set_shader_parameter("outline_width", maxf(1.0, outline_width * resolution_scale))
 	_material.set_shader_parameter("fill_tint", fill_tint)
 	_material.set_shader_parameter("pulse_speed", pulse_speed)
 
@@ -191,14 +198,19 @@ func _on_camera_moved(_cam_pos: Vector3) -> void:
 
 
 func _target_viewport_size() -> Vector2i:
+	var base := Vector2i(1, 1)
 	if _source_viewport != null:
 		var source_size: Vector2i = _source_viewport.size
 		if source_size.x > 0 and source_size.y > 0:
-			return source_size
-		var visible_size: Vector2 = _source_viewport.get_visible_rect().size
-		if visible_size.x > 0.0 and visible_size.y > 0.0:
-			return Vector2i(maxi(1, roundi(visible_size.x)), maxi(1, roundi(visible_size.y)))
-	return Vector2i(1, 1)
+			base = source_size
+		else:
+			var visible_size: Vector2 = _source_viewport.get_visible_rect().size
+			if visible_size.x > 0.0 and visible_size.y > 0.0:
+				base = Vector2i(maxi(1, roundi(visible_size.x)), maxi(1, roundi(visible_size.y)))
+	return Vector2i(
+		maxi(1, roundi(float(base.x) * resolution_scale)),
+		maxi(1, roundi(float(base.y) * resolution_scale))
+	)
 
 
 func _sync_viewport_size() -> bool:

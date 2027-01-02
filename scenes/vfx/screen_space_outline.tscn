@@ -26,7 +26,7 @@ layer = 0
 visible = false
 
 [node name="OutlineOverlay" type="TextureRect" parent="OutlineLayer" unique_id=1328067358]
-texture_filter = 1
+texture_filter = 2
 material = ExtResource("3_p7dyk")
 anchors_preset = 15
 anchor_right = 1.0
