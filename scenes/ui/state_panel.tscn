@@ -163,7 +163,7 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[node name="StatePanel" type="PanelContainer" unique_id=19206140]
+[node name="StatePanel" type="PanelContainer" unique_id=19206140 node_paths=PackedStringArray("handle")]
 visible = false
 anchors_preset = 1
 anchor_left = 1.0
@@ -175,6 +175,8 @@ grow_horizontal = 0
 theme = ExtResource("1_theme")
 theme_override_styles/panel = SubResource("StyleBoxEmpty_panel")
 script = ExtResource("2_script")
+handle = NodePath("Content/VBox/Header")
+resize_axis = 3
 
 [node name="Glass" type="Control" parent="." unique_id=954523970]
 material = SubResource("ShaderMaterial_glass")
@@ -196,6 +198,7 @@ theme_override_constants/separation = 6
 
 [node name="Header" type="HBoxContainer" parent="Content/VBox" unique_id=966554417]
 layout_mode = 2
+mouse_filter = 0
 theme_override_constants/separation = 6
 
 [node name="TitleLabel" type="Label" parent="Content/VBox/Header" unique_id=263284838]
@@ -226,6 +229,7 @@ expand_icon = true
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
+size_flags_vertical = 3
 horizontal_scroll_mode = 0
 vertical_scroll_mode = 1
 

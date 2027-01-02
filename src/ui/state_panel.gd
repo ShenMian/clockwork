@@ -1,5 +1,5 @@
 class_name StatePanel
-extends PanelContainer
+extends DraggablePanel
 ## Compact glass panel listing saved level states (solved answers and drafts).
 ## Emits user actions to MainController, which owns SaveManager persistence.
 
@@ -12,6 +12,7 @@ signal rename_requested(entry_id: int, new_name: String)
 signal save_requested
 signal import_requested
 
+const MIN_LIST_HEIGHT: float = 36.0
 const COL_DRAFT := Color(0.68, 0.72, 0.78, 1.0)
 const COL_SOLVED := Color(0.55, 0.9, 0.6, 0.92)
 const COL_SAVE_NORMAL := Color(0.95, 0.8, 0.42, 0.95)
@@ -42,6 +43,7 @@ var _entries: Array[Dictionary] = []
 var _can_save_current: bool = false
 var _active_play_id: int = -1
 var _max_list_height: float = 148.0
+var _user_resized_y: bool = false
 var _editing_id: int = -1
 var _edit_input: LineEdit = null
 var _edit_finishing: bool = false
@@ -56,7 +58,7 @@ var _edit_focus_style: StyleBoxFlat = null
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	super()
 	_build_styles()
 	_close_button.pressed.connect(_on_close_pressed)
 	_save_button.pressed.connect(_on_save_pressed)
@@ -65,6 +67,7 @@ func _ready() -> void:
 	_save_button.button_down.connect(_sync_save_button_tint)
 	_save_button.button_up.connect(_sync_save_button_tint)
 	_import_button.pressed.connect(_on_import_pressed)
+	_scroll.resized.connect(_on_scroll_resized)
 	_sync_save_button_tint()
 	refresh_translations()
 	_rebuild_list()
@@ -72,29 +75,35 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _editing_id < 0 or _edit_input == null or not is_instance_valid(_edit_input):
-		return
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.pressed and (mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT):
-			var local_pos: Vector2 = _edit_input.get_global_transform_with_canvas().affine_inverse() * mb.position
-			if not Rect2(Vector2.ZERO, _edit_input.size).has_point(local_pos):
-				_commit_edit()
+	if _editing_id >= 0 and _edit_input != null and is_instance_valid(_edit_input):
+		if event is InputEventMouseButton:
+			var mb: InputEventMouseButton = event as InputEventMouseButton
+			if mb.pressed and (mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT):
+				var local_pos: Vector2 = _edit_input.get_global_transform_with_canvas().affine_inverse() * mb.position
+				if not Rect2(Vector2.ZERO, _edit_input.size).has_point(local_pos):
+					_commit_edit()
+	super._input(event)
 
 
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index in [
-			MOUSE_BUTTON_WHEEL_UP,
-			MOUSE_BUTTON_WHEEL_DOWN,
-			MOUSE_BUTTON_WHEEL_LEFT,
-			MOUSE_BUTTON_WHEEL_RIGHT,
-			MOUSE_BUTTON_LEFT,
-			MOUSE_BUTTON_RIGHT,
-			MOUSE_BUTTON_MIDDLE,
-		]:
-			accept_event()
+func _get_resize_min_size() -> Vector2:
+	var min_size: Vector2 = get_combined_minimum_size()
+	if _scroll != null and _has_axis(ResizeAxis.VERTICAL):
+		var list_floor: float = 32.0 if _entries.is_empty() else MIN_LIST_HEIGHT
+		var extra_h: float = maxf(0.0, _scroll.custom_minimum_size.y - list_floor)
+		min_size.y = maxf(0.0, min_size.y - extra_h)
+	return min_size
+
+
+func _on_user_resized(new_size: Vector2) -> void:
+	if _scroll != null and absf(new_size.y - _resize_start_size.y) > 0.5:
+		_user_resized_y = true
+		var min_h: float = 32.0 if _entries.is_empty() else MIN_LIST_HEIGHT
+		_scroll.custom_minimum_size.y = min_h
+	_sync_scroll_gutter()
+
+
+func _on_scroll_resized() -> void:
+	_sync_scroll_gutter()
 
 
 func _build_styles() -> void:
@@ -264,6 +273,10 @@ func refresh_translations() -> void:
 func update_layout(vp_size: Vector2) -> void:
 	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
 		return
+	if is_floating():
+		clamp_to_viewport(vp_size)
+		_sync_scroll_height()
+		return
 	var is_portrait: bool = vp_size.y > vp_size.x
 	if is_portrait:
 		var margin: float = 14.0
@@ -281,7 +294,7 @@ func update_layout(vp_size: Vector2) -> void:
 	else:
 		var margin: float = right_margin
 		var width: float = minf(296.0, maxf(220.0, vp_size.x - margin * 2.0))
-		custom_minimum_size.x = width
+		custom_minimum_size.x = minf(220.0, width)
 		anchor_left = 1.0
 		anchor_right = 1.0
 		anchor_top = 0.0
@@ -297,17 +310,35 @@ func update_layout(vp_size: Vector2) -> void:
 func _sync_scroll_height() -> void:
 	if _scroll == null or _list_box == null:
 		return
+	if _user_resized_y:
+		_sync_scroll_gutter()
+		return
 	var content_h: float = _list_box.get_combined_minimum_size().y
-	var min_h: float = 32.0 if _entries.is_empty() else 36.0
-	var needs_scroll: bool = content_h > _max_list_height + 0.5
-	if _list_pad != null:
-		var target_pad: int = 6 if needs_scroll else 0
-		if _list_pad.get_theme_constant("margin_right") != target_pad:
-			_list_pad.add_theme_constant_override("margin_right", target_pad)
+	var min_h: float = 32.0 if _entries.is_empty() else MIN_LIST_HEIGHT
 	var target_h: float = clampf(content_h, min_h, _max_list_height)
+	_sync_scroll_gutter(target_h)
 	if not is_equal_approx(_scroll.custom_minimum_size.y, target_h):
+		var prev_width: float = size.x
 		_scroll.custom_minimum_size.y = target_h
-		reset_size()
+		var min_size: Vector2 = get_combined_minimum_size()
+		size = Vector2(maxf(prev_width, min_size.x), min_size.y)
+		if not is_floating() and anchor_left >= 1.0 and anchor_right >= 1.0:
+			var target_w: float = size.x
+			offset_right = -right_margin
+			offset_left = -right_margin - target_w
+
+
+func _sync_scroll_gutter(visible_h: float = -1.0) -> void:
+	if _scroll == null or _list_box == null or _list_pad == null:
+		return
+	var content_h: float = _list_box.get_combined_minimum_size().y
+	var check_h: float = _scroll.size.y if visible_h < 0.0 else visible_h
+	if check_h <= 0.0:
+		check_h = _max_list_height
+	var needs_scroll: bool = content_h > check_h + 0.5
+	var target_pad: int = 6 if needs_scroll else 0
+	if _list_pad.get_theme_constant("margin_right") != target_pad:
+		_list_pad.add_theme_constant_override("margin_right", target_pad)
 
 
 func _rebuild_list() -> void:

@@ -65,7 +65,7 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[node name="SolverPanel" type="PanelContainer" unique_id=1407198856]
+[node name="SolverPanel" type="PanelContainer" unique_id=1407198856 node_paths=PackedStringArray("handle")]
 visible = false
 anchors_preset = 1
 anchor_left = 1.0
@@ -77,6 +77,8 @@ grow_horizontal = 0
 theme = ExtResource("1_theme")
 theme_override_styles/panel = SubResource("StyleBoxEmpty_panel")
 script = ExtResource("2_script")
+handle = NodePath("Content/VBox/Header")
+resize_axis = 3
 
 [node name="Glass" type="Control" parent="." unique_id=1833647686]
 material = SubResource("ShaderMaterial_glass")
@@ -98,6 +100,7 @@ theme_override_constants/separation = 6
 
 [node name="Header" type="HBoxContainer" parent="Content/VBox" unique_id=565247822]
 layout_mode = 2
+mouse_filter = 0
 theme_override_constants/separation = 6
 
 [node name="TitleLabel" type="Label" parent="Content/VBox/Header" unique_id=893257437]
@@ -188,12 +191,14 @@ horizontal_alignment = 2
 
 [node name="StatsTop" type="HBoxContainer" parent="Content/VBox" unique_id=2107212220]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/separation = 6
 
 [node name="SpeedBox" type="VBoxContainer" parent="Content/VBox/StatsTop" unique_id=1449860889]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
+alignment = 1
 
 [node name="SpeedCaption" type="Label" parent="Content/VBox/StatsTop/SpeedBox" unique_id=1329367279]
 unique_name_in_owner = true
@@ -214,6 +219,7 @@ horizontal_alignment = 1
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
+alignment = 1
 
 [node name="TimeCaption" type="Label" parent="Content/VBox/StatsTop/TimeBox" unique_id=954276743]
 unique_name_in_owner = true
@@ -232,12 +238,14 @@ horizontal_alignment = 1
 
 [node name="StatsBottom" type="HBoxContainer" parent="Content/VBox" unique_id=2060905536]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/separation = 6
 
 [node name="ExpandedBox" type="VBoxContainer" parent="Content/VBox/StatsBottom" unique_id=974181297]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
+alignment = 1
 
 [node name="ExpandedCaption" type="Label" parent="Content/VBox/StatsBottom/ExpandedBox" unique_id=362394973]
 unique_name_in_owner = true
@@ -258,6 +266,7 @@ horizontal_alignment = 1
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
+alignment = 1
 
 [node name="GeneratedCaption" type="Label" parent="Content/VBox/StatsBottom/GeneratedBox" unique_id=38350577]
 unique_name_in_owner = true

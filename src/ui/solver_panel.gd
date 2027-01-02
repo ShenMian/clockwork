@@ -1,5 +1,5 @@
 class_name SolverPanel
-extends PanelContainer
+extends DraggablePanel
 ## Read-only display of the running solver. Shown when a solve starts and kept
 ## on screen afterwards so the result stays readable; closing it only hides the
 ## panel and does not stop the solver.
@@ -51,6 +51,7 @@ var _open: bool = false
 
 
 func _ready() -> void:
+	super()
 	_close_button.pressed.connect(_on_close_pressed)
 	refresh_translations()
 	_set_status("IDLE")
@@ -133,19 +134,25 @@ func finish(new_status: String) -> void:
 	_set_status(new_status)
 
 
-## Clamps the panel width and keeps it pinned to the top-right corner.
+## Clamps the panel width and keeps it pinned to the top-right corner until
+## the user drags or resizes it.
 func update_layout(vp_size: Vector2) -> void:
 	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
 		return
+	if is_floating():
+		clamp_to_viewport(vp_size)
+		return
 	var margin: float = right_margin
 	var width: float = minf(212.0, maxf(176.0, vp_size.x - margin * 2.0))
-	custom_minimum_size.x = width
+	custom_minimum_size.x = minf(176.0, width)
 	anchor_left = 1.0
 	anchor_right = 1.0
 	anchor_top = 0.0
+	anchor_bottom = 0.0
 	offset_right = -margin
 	offset_left = -margin - width
 	offset_top = top_margin
+	offset_bottom = top_margin
 
 
 func _process(_delta: float) -> void:

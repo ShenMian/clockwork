@@ -142,6 +142,52 @@ func _test_panel() -> void:
 	_assert(not panel.visible, "suspend should hide open panel")
 	panel.resume()
 	_assert(panel.visible, "resume should restore open panel")
+	panel.update_layout(Vector2(1152, 648))
+	await process_frame
+	var start_pos: Vector2 = panel.global_position
+	var close_btn: Button = panel.get_node("%CloseButton") as Button
+	var close_pt: Vector2 = close_btn.global_position + close_btn.size * 0.5
+	var mb_down := InputEventMouseButton.new()
+	mb_down.button_index = MOUSE_BUTTON_LEFT
+	mb_down.pressed = true
+	mb_down.position = close_pt
+	panel.call("_input", mb_down)
+	_assert(not panel._dragging, "pressing CloseButton inside header must not start drag")
+	var mb_up := InputEventMouseButton.new()
+	mb_up.button_index = MOUSE_BUTTON_LEFT
+	mb_up.pressed = false
+	mb_up.position = close_pt
+	panel.call("_input", mb_up)
+	var title_lbl: Label = panel.get_node("%TitleLabel") as Label
+	var drag_pt: Vector2 = title_lbl.global_position + Vector2(12, 8)
+	mb_down.position = drag_pt
+	panel.call("_input", mb_down)
+	var mm := InputEventMouseMotion.new()
+	mm.position = drag_pt + Vector2(-80, 40)
+	panel.call("_input", mm)
+	mb_up.position = mm.position
+	panel.call("_input", mb_up)
+	await process_frame
+	_assert(panel.is_floating() and panel.global_position.is_equal_approx(start_pos + Vector2(-80, 40)),
+		"dragging SolverPanel header should detach anchors and move panel")
+	var resize_pos: Vector2 = panel.global_position
+	var resize_sz: Vector2 = panel.size
+	var grip_pt: Vector2 = panel.global_position + panel.size - Vector2(4, 4)
+	mb_down.position = grip_pt
+	panel.call("_input", mb_down)
+	mm.position = grip_pt + Vector2(60, 40)
+	panel.call("_input", mm)
+	mb_up.position = mm.position
+	panel.call("_input", mb_up)
+	await process_frame
+	_assert(panel.global_position.is_equal_approx(resize_pos),
+		"resizing SolverPanel from bottom-right must keep top-left pinned")
+	_assert(is_equal_approx(panel.size.x, resize_sz.x + 60.0) and is_equal_approx(panel.size.y, resize_sz.y + 40.0),
+		"resizing SolverPanel from bottom-right should update width and height")
+	panel.update_layout(Vector2(1152, 648))
+	await process_frame
+	_assert(panel.global_position.is_equal_approx(resize_pos),
+		"update_layout should preserve floating SolverPanel position")
 	panel.close()
 	_assert(not panel.visible, "close should hide panel")
 	get_root().remove_child(panel)
@@ -462,6 +508,42 @@ func _test_state_panel_and_playback(main: Node, sm: SaveManager) -> void:
 		"importing existing draft sequence should deduplicate")
 	var copy_btn_present: bool = state_panel.get_node_or_null("%ImportButton") != null
 	_assert(copy_btn_present, "StatePanel should include ImportButton")
+
+	# Dragging and bottom-right resizing on StatePanel
+	var sp_scroll: ScrollContainer = state_panel.get_node("%ListScroll") as ScrollContainer
+	var sp_scroll_h0: float = sp_scroll.size.y
+	var sp_pos0: Vector2 = state_panel.global_position
+	var sp_title: Label = state_panel.get_node("%TitleLabel") as Label
+	var sp_drag_pt: Vector2 = sp_title.global_position + Vector2(12, 8)
+	var sp_down := InputEventMouseButton.new()
+	sp_down.button_index = MOUSE_BUTTON_LEFT
+	sp_down.pressed = true
+	sp_down.position = sp_drag_pt
+	state_panel.call("_input", sp_down)
+	var sp_mm := InputEventMouseMotion.new()
+	sp_mm.position = sp_drag_pt + Vector2(-90, 60)
+	state_panel.call("_input", sp_mm)
+	var sp_up := InputEventMouseButton.new()
+	sp_up.button_index = MOUSE_BUTTON_LEFT
+	sp_up.pressed = false
+	sp_up.position = sp_mm.position
+	state_panel.call("_input", sp_up)
+	await process_frame
+	_assert(state_panel.is_floating() and state_panel.global_position.is_equal_approx(sp_pos0 + Vector2(-90, 60)),
+		"dragging StatePanel header should move panel")
+	var sp_pos_before_resize: Vector2 = state_panel.global_position
+	var sp_grip_pt: Vector2 = state_panel.global_position + state_panel.size - Vector2(4, 4)
+	sp_down.position = sp_grip_pt
+	state_panel.call("_input", sp_down)
+	sp_mm.position = sp_grip_pt + Vector2(50, 80)
+	state_panel.call("_input", sp_mm)
+	sp_up.position = sp_mm.position
+	state_panel.call("_input", sp_up)
+	await process_frame
+	_assert(state_panel.global_position.is_equal_approx(sp_pos_before_resize),
+		"resizing StatePanel from bottom-right must keep top-left pinned")
+	_assert(sp_scroll.size.y > sp_scroll_h0 + 70.0,
+		"resizing StatePanel taller should expand ListScroll vertically")
 
 	state_panel.close()
 	sm.clear_saved_states(board.level_id)
