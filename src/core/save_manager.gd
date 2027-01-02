@@ -13,6 +13,10 @@ const ANIMATION_SPEEDS: Array[String] = ["slow", "normal", "fast", "instant"]
 const SOLVER_ALGORITHMS: Array[String] = ["bfs", "astar", "idastar"]
 const SOLVER_STRATEGIES: Array[String] = ["optimal", "quick"]
 const WINDOW_MODES: Array[String] = ["windowed", "maximized", "fullscreen", "exclusive_fullscreen"]
+const QUALITY_PRESETS: Array[String] = ["auto", "low", "medium", "high", "custom"]
+const SSAO_QUALITIES: Array[String] = ["very_low", "low", "medium", "high", "ultra"]
+const DEFAULT_SSAO_QUALITY: String = "very_low"
+const AA_MODES: Array[String] = ["off", "fxaa", "smaa", "taa", "msaa_2x", "msaa_4x", "msaa_8x"]
 const MSAA_MODES: Array[String] = ["off", "2x", "4x", "8x"]
 const COLORBLIND_MODES: Array[String] = ["off", "protanopia", "deuteranopia", "tritanopia"]
 const DEFAULT_COLORBLIND_INTENSITY: float = 1.0
@@ -52,6 +56,29 @@ func _migrate_device_defaults() -> bool:
 	if ambient not in ["sky", "color"]:
 		_cfg.set_value("settings", "ambient_mode", _default_ambient_mode())
 		changed = true
+	var ssao_quality: String = str(_cfg.get_value("settings", "ssao_quality", ""))
+	if ssao_quality not in SSAO_QUALITIES:
+		_cfg.set_value("settings", "ssao_quality", DEFAULT_SSAO_QUALITY)
+		changed = true
+	var aa_mode: String = str(_cfg.get_value("settings", "aa_mode", ""))
+	if aa_mode not in AA_MODES:
+		var legacy_msaa: String = str(_cfg.get_value("settings", "msaa", "off"))
+		if legacy_msaa in ["2x", "4x", "8x"]:
+			_cfg.set_value("settings", "aa_mode", "msaa_" + legacy_msaa)
+		else:
+			_cfg.set_value("settings", "aa_mode", _default_aa_mode())
+		changed = true
+	var preset: String = str(_cfg.get_value("settings", "quality_preset", ""))
+	if preset not in QUALITY_PRESETS:
+		var matches_auto: bool = (
+			get_shadows_mode() == _default_shadows_mode()
+			and get_ambient_mode() == _default_ambient_mode()
+			and get_ssao_enabled() == _default_ssao_enabled()
+			and get_ssao_quality() == DEFAULT_SSAO_QUALITY
+			and get_aa_mode() == _default_aa_mode()
+		)
+		_cfg.set_value("settings", "quality_preset", "auto" if matches_auto else "custom")
+		changed = true
 	if _cfg.has_section_key("settings", "sound_enabled"):
 		if not bool(_cfg.get_value("settings", "sound_enabled", true)):
 			_cfg.set_value("settings", "sfx_volume", 0.0)
@@ -70,6 +97,18 @@ func _default_shadows_mode() -> String:
 
 func _default_ambient_mode() -> String:
 	return "color" if _is_low_end_device() else "sky"
+
+
+func _default_ssao_enabled() -> bool:
+	return (
+		not _is_low_end_device()
+		and not OS.has_feature("web")
+		and not OS.has_feature("android")
+	)
+
+
+func _default_aa_mode() -> String:
+	return "off" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else "fxaa"
 
 
 func _migrate_legacy_session() -> void:
@@ -206,12 +245,36 @@ func set_orbit_sensitivity(value: float) -> void:
 	_cfg.set_value("settings", "orbit_sensitivity", clampf(value, 0.25, 3.0))
 
 
+func get_quality_preset() -> String:
+	var preset: String = str(_cfg.get_value("settings", "quality_preset", "auto"))
+	if preset in QUALITY_PRESETS:
+		return preset
+	return "auto"
+
+
+func set_quality_preset(preset: String) -> void:
+	if preset in QUALITY_PRESETS:
+		_cfg.set_value("settings", "quality_preset", preset)
+
+
 func get_ssao_enabled() -> bool:
-	return bool(_cfg.get_value("settings", "ssao_enabled", true))
+	return bool(_cfg.get_value("settings", "ssao_enabled", _default_ssao_enabled()))
 
 
 func set_ssao_enabled(enabled: bool) -> void:
 	_cfg.set_value("settings", "ssao_enabled", enabled)
+
+
+func get_ssao_quality() -> String:
+	var quality: String = str(_cfg.get_value("settings", "ssao_quality", DEFAULT_SSAO_QUALITY))
+	if quality in SSAO_QUALITIES:
+		return quality
+	return DEFAULT_SSAO_QUALITY
+
+
+func set_ssao_quality(quality: String) -> void:
+	if quality in SSAO_QUALITIES:
+		_cfg.set_value("settings", "ssao_quality", quality)
 
 
 func get_shadows_mode() -> String:
@@ -238,16 +301,34 @@ func set_ambient_mode(mode: String) -> void:
 		_cfg.set_value("settings", "ambient_mode", mode)
 
 
-func get_msaa() -> String:
-	var mode: String = str(_cfg.get_value("settings", "msaa", "off"))
-	if mode in MSAA_MODES:
+func get_aa_mode() -> String:
+	var mode: String = str(_cfg.get_value("settings", "aa_mode", _default_aa_mode()))
+	if mode in AA_MODES:
 		return mode
+	return _default_aa_mode()
+
+
+func set_aa_mode(mode: String) -> void:
+	if mode in AA_MODES:
+		_cfg.set_value("settings", "aa_mode", mode)
+		if mode.begins_with("msaa_"):
+			_cfg.set_value("settings", "msaa", mode.trim_prefix("msaa_"))
+		else:
+			_cfg.set_value("settings", "msaa", "off")
+
+
+func get_msaa() -> String:
+	var aa: String = get_aa_mode()
+	if aa.begins_with("msaa_"):
+		return aa.trim_prefix("msaa_")
 	return "off"
 
 
 func set_msaa(mode: String) -> void:
-	if mode in MSAA_MODES:
-		_cfg.set_value("settings", "msaa", mode)
+	if mode in ["2x", "4x", "8x"]:
+		set_aa_mode("msaa_" + mode)
+	elif mode == "off" and get_aa_mode().begins_with("msaa_"):
+		set_aa_mode("off")
 
 
 func get_colorblind_mode() -> String:
@@ -337,10 +418,12 @@ func reset_settings_section(section: String) -> void:
 			set_solver_algorithm("astar")
 			set_solver_strategy("optimal")
 		"video":
+			set_quality_preset("auto")
 			set_shadows_mode(_default_shadows_mode())
 			set_ambient_mode(_default_ambient_mode())
-			set_ssao_enabled(true)
-			set_msaa("off")
+			set_ssao_enabled(_default_ssao_enabled())
+			set_ssao_quality(DEFAULT_SSAO_QUALITY)
+			set_aa_mode(_default_aa_mode())
 			set_colorblind_mode("off")
 			set_colorblind_intensity(DEFAULT_COLORBLIND_INTENSITY)
 			set_vsync_enabled(true)

@@ -46,6 +46,8 @@ UI_SETTINGS_QUALITY,Quality,画质
 UI_SETTINGS_SHADOWS,Shadows,阴影
 UI_SETTINGS_AMBIENT,Ambient Lighting,环境光
 UI_SETTINGS_SSAO,Ambient Occlusion (SSAO),环境光遮蔽 (SSAO)
+UI_SETTINGS_SSAO_QUALITY,SSAO Quality,SSAO 质量
+UI_SETTINGS_AA,Anti-Aliasing,抗锯齿
 UI_SETTINGS_MSAA,MSAA,MSAA 抗锯齿
 UI_SETTINGS_WINDOW_MODE,Window Mode,窗口模式
 UI_SETTINGS_VSYNC,VSync,垂直同步
@@ -74,6 +76,8 @@ UI_SETTINGS_QUALITY_DESC,Select a quality preset. Auto adapts to your device.,�
 UI_SETTINGS_SHADOWS_DESC,Enable or disable dynamic shadows.,开启或关闭动态阴影。
 UI_SETTINGS_AMBIENT_DESC,Standard uses sky lighting; Simplified uses flat color.,标准使用天空光，简化使用纯色光。
 UI_SETTINGS_SSAO_DESC,Add contact shadows in corners and crevices.,在角落和缝隙中添加接触阴影。
+UI_SETTINGS_SSAO_QUALITY_DESC,Adjust contact shadow sampling quality and blur.,调整接触阴影采样质量与模糊程度。
+UI_SETTINGS_AA_DESC,Smooth jagged edges. Options depend on the active renderer.,平滑几何体边缘锯齿。可用选项取决于当前渲染器。
 UI_SETTINGS_MSAA_DESC,Reduce jagged edges on 3D geometry.,减少 3D 几何体边缘的锯齿。
 UI_SETTINGS_MASTER_VOLUME_DESC,Overall volume of all game audio.,所有游戏音频的总音量。
 UI_SETTINGS_SFX_VOLUME_DESC,Volume of sound effects.,音效的播放音量。
@@ -102,6 +106,18 @@ UI_QUALITY_AUTO,Auto,自动
 UI_QUALITY_LOW,Low,低
 UI_QUALITY_MEDIUM,Medium,中
 UI_QUALITY_HIGH,High,高
+UI_QUALITY_CUSTOM,Custom,自定义
+UI_SSAO_VERY_LOW,Very Low,极低
+UI_SSAO_LOW,Low,低
+UI_SSAO_MEDIUM,Medium,中
+UI_SSAO_HIGH,High,高
+UI_SSAO_ULTRA,Ultra,极高
+UI_AA_FXAA,FXAA,FXAA
+UI_AA_SMAA,SMAA,SMAA
+UI_AA_TAA,TAA,TAA
+UI_AA_MSAA_2X,MSAA 2x,MSAA 2x
+UI_AA_MSAA_4X,MSAA 4x,MSAA 4x
+UI_AA_MSAA_8X,MSAA 8x,MSAA 8x
 UI_FOLLOW_QUALITY,Follow Quality,跟随画质
 UI_ON,On,开启
 UI_OFF,Off,关闭

@@ -1036,6 +1036,31 @@ theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 0.9)
 theme_override_font_sizes/font_size = 12
 text = "UI_SETTINGS_SEC_GRAPHICS"
 
+[node name="QualityRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows" unique_id=1900000001]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_rvft4")
+
+[node name="RowBox" type="HBoxContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows/QualityRow" unique_id=1900000002]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RowLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/QualityRow/RowBox" unique_id=1900000003]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "UI_SETTINGS_QUALITY"
+vertical_alignment = 1
+clip_text = true
+
+[node name="QualityOption" type="OptionButton" parent="Center/Card/VBox/Body/Tabs/Video/Rows/QualityRow/RowBox" unique_id=1900000004]
+custom_minimum_size = Vector2(164, 0)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 14
+clip_text = true
+fit_to_longest_item = false
+
 [node name="ShadowsRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows" unique_id=1996956400]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
@@ -1107,24 +1132,49 @@ clip_text = true
 layout_mode = 2
 size_flags_vertical = 4
 
-[node name="MsaaRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows" unique_id=485402713]
+[node name="SsaoQualityRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows" unique_id=1900000011]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_i203s")
+
+[node name="RowBox" type="HBoxContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows/SsaoQualityRow" unique_id=1900000012]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RowLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/SsaoQualityRow/RowBox" unique_id=1900000013]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "UI_SETTINGS_SSAO_QUALITY"
+vertical_alignment = 1
+clip_text = true
+
+[node name="SsaoQualityOption" type="OptionButton" parent="Center/Card/VBox/Body/Tabs/Video/Rows/SsaoQualityRow/RowBox" unique_id=1900000014]
+custom_minimum_size = Vector2(164, 0)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 14
+clip_text = true
+fit_to_longest_item = false
+
+[node name="AaModeRow" type="PanelContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows" unique_id=485402713]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_nq20m")
 
-[node name="RowBox" type="HBoxContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows/MsaaRow" unique_id=1131768847]
+[node name="RowBox" type="HBoxContainer" parent="Center/Card/VBox/Body/Tabs/Video/Rows/AaModeRow" unique_id=1131768847]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="RowLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/MsaaRow/RowBox" unique_id=1964522151]
+[node name="RowLabel" type="Label" parent="Center/Card/VBox/Body/Tabs/Video/Rows/AaModeRow/RowBox" unique_id=1964522151]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "UI_SETTINGS_MSAA"
+text = "UI_SETTINGS_AA"
 vertical_alignment = 1
 clip_text = true
 
-[node name="MsaaOption" type="OptionButton" parent="Center/Card/VBox/Body/Tabs/Video/Rows/MsaaRow/RowBox" unique_id=724992275]
+[node name="AaModeOption" type="OptionButton" parent="Center/Card/VBox/Body/Tabs/Video/Rows/AaModeRow/RowBox" unique_id=724992275]
 custom_minimum_size = Vector2(164, 0)
 layout_mode = 2
 size_flags_vertical = 4
