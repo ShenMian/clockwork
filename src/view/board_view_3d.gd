@@ -129,10 +129,25 @@ var _algorithm_bridge: AlgorithmBridge = null
 var _is_deadlocked: bool = false
 var _is_animating: bool = false
 var _active_tween: Tween = null
+var _shaders_prewarmed: bool = false
+var _prewarm_root: Node3D = null
+var _prewarm_frames_left: int = 0
+var _prewarm_vfx_nodes: Array[Node3D] = []
 
 
 func _ready() -> void:
 	_ensure_containers()
+	set_process(false)
+
+
+func _process(_delta: float) -> void:
+	if _prewarm_frames_left <= 0:
+		set_process(false)
+		return
+	_prewarm_frames_left -= 1
+	if _prewarm_frames_left <= 0:
+		_cleanup_shader_prewarm()
+		set_process(false)
 
 
 func _ensure_containers() -> void:
@@ -177,6 +192,118 @@ func bind_board(board: BoardState) -> void:
 		update_face_culling(_last_cam_pos)
 	_rebuild_targets()
 	rebuild_dynamic()
+	prewarm_shaders()
+
+
+## Proactively builds lazy fade/reveal resources and renders a tiny occluded
+## batch for 2 frames so D3D12/Vulkan PSOs compile during main menu startup
+## instead of causing first-orbit or first-move hitches.
+func prewarm_shaders() -> void:
+	if _shaders_prewarmed:
+		return
+	_shaders_prewarmed = true
+	_ensure_wall_fade_resources()
+	if _wall_fade_meshes.is_empty():
+		return
+	if _prewarm_root != null and is_instance_valid(_prewarm_root):
+		return
+	var root := Node3D.new()
+	root.name = "ShaderPrewarm"
+	root.position = Vector3.ZERO
+	root.scale = Vector3.ONE * 0.005
+	add_child(root)
+	_prewarm_root = root
+
+	# 1. wall_dither shader (uses MultiMeshInstance3D to match live wall USE_INSTANCING PSO)
+	var wall_mmi := MultiMeshInstance3D.new()
+	var wall_mm := MultiMesh.new()
+	wall_mm.transform_format = MultiMesh.TRANSFORM_3D
+	wall_mm.mesh = _wall_fade_meshes[0]
+	wall_mm.instance_count = 1
+	wall_mm.set_instance_transform(0, Transform3D.IDENTITY)
+	wall_mmi.multimesh = wall_mm
+	wall_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(wall_mmi)
+	if not _wall_fade_mats.is_empty():
+		for m in _wall_fade_mats[0]:
+			var sm: ShaderMaterial = m as ShaderMaterial
+			if sm != null:
+				sm.set_shader_parameter("alpha_val", 0.5)
+
+	# 2. pipe_straight + sight_glass shader
+	var straight := PIPE_STRAIGHT_SCENE.instantiate() as Node3D
+	if straight != null:
+		root.add_child(straight)
+
+	# 3. pipe_elbow + elbow_reveal + sight_glass shaders
+	var elbow := PIPE_ELBOW_SCENE.instantiate() as Node3D
+	if elbow != null:
+		root.add_child(elbow)
+		var emats: Array[ShaderMaterial] = _prepare_elbow_reveal_materials(elbow)
+		for em in emats:
+			em.set_shader_parameter("progress", 0.5)
+
+	# 4. hazard_overlay shader
+	var haz_mi := MeshInstance3D.new()
+	haz_mi.mesh = BoxMesh.new()
+	haz_mi.material_overlay = _get_hazard_material()
+	haz_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(haz_mi)
+
+	# 5. waypoint_marker shader
+	var wp := WAYPOINT_MARKER_SCENE.instantiate() as Node3D
+	if wp != null:
+		root.add_child(wp)
+		_apply_waypoint_material(wp, false, false)
+
+	# 6. waypoint_path shader
+	var path_mi := MeshInstance3D.new()
+	path_mi.mesh = QuadMesh.new()
+	path_mi.material_override = WaypointPathPreview.RESTORABLE_MATERIAL
+	path_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(path_mi)
+
+	# 7. crate_dust & piston_exhaust particle PSOs (also seeds pool slot 0)
+	_prewarm_vfx_nodes.clear()
+	for pair in [
+		[_crate_dust_pool, CRATE_DUST_SCENE],
+		[_piston_exhaust_pool, PISTON_EXHAUST_SCENE],
+	]:
+		var pool: Array[Dictionary] = pair[0]
+		var scene: PackedScene = pair[1]
+		if pool.is_empty():
+			var fx: Node3D = scene.instantiate() as Node3D
+			if fx != null:
+				_vfx_root.add_child(fx)
+				var pt: CPUParticles3D = fx.get_node_or_null("Particles") as CPUParticles3D
+				if pt != null:
+					pt.one_shot = true
+					fx.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.005), Vector3.ZERO)
+					pt.restart()
+					pt.emitting = true
+					pool.append({"node": fx, "particles": pt})
+					_prewarm_vfx_nodes.append(fx)
+
+	_prewarm_frames_left = 2
+	set_process(true)
+
+
+func _cleanup_shader_prewarm() -> void:
+	if not _wall_fade_mats.is_empty():
+		for m in _wall_fade_mats[0]:
+			var sm: ShaderMaterial = m as ShaderMaterial
+			if sm != null:
+				sm.set_shader_parameter("alpha_val", 1.0)
+	for fx in _prewarm_vfx_nodes:
+		if is_instance_valid(fx):
+			fx.transform = Transform3D.IDENTITY
+			var pt: CPUParticles3D = fx.get_node_or_null("Particles") as CPUParticles3D
+			if pt != null:
+				pt.emitting = false
+	_prewarm_vfx_nodes.clear()
+	if _prewarm_root != null and is_instance_valid(_prewarm_root):
+		_prewarm_root.queue_free()
+	_prewarm_root = null
 
 
 func update_face_culling(cam_pos: Vector3) -> void:
