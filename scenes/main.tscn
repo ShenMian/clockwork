@@ -250,7 +250,7 @@ bus = &"SFX"
 
 [node name="UI" type="CanvasLayer" parent="." unique_id=218931206]
 
-[node name="DeadlockBorder" type="ColorRect" parent="UI" unique_id=702982838]
+[node name="DeadlockBorder" type="Control" parent="UI" unique_id=702982838]
 visible = false
 material = SubResource("ShaderMaterial_deadlock_border")
 anchors_preset = 15

@@ -1,6 +1,8 @@
 shader_type canvas_item;
 
 uniform vec2 rect_size = vec2(1152.0, 648.0);
+uniform vec2 strip_offset = vec2(0.0, 0.0);
+uniform vec2 strip_size = vec2(1152.0, 648.0);
 uniform vec3 stripe_color : source_color = vec3(0.88, 0.24, 0.18);
 uniform vec3 rim_color : source_color = vec3(1.0, 0.38, 0.26);
 uniform vec3 gap_color : source_color = vec3(0.11, 0.06, 0.06);
@@ -17,14 +19,14 @@ uniform float glow_alpha : hint_range(0.0, 0.5) = 0.10;
 uniform float pulse_speed : hint_range(0.0, 6.0) = 2.0;
 
 void fragment() {
-	vec2 px = UV * rect_size;
+	vec2 px = strip_offset + UV * strip_size;
 	// Distance in logical pixels from the nearest screen edge.
 	float dist = min(min(px.x, rect_size.x - px.x), min(px.y, rect_size.y - px.y));
 	// Band slides inward from outside the viewport as progress goes 0 -> 1.
 	float inner_edge = band_thickness * progress;
 	float shift = inner_edge - band_thickness;
 
-	if (progress <= 0.001) {
+	if (progress <= 0.001 || dist > inner_edge + glow_size + 1.0) {
 		discard;
 	}
 

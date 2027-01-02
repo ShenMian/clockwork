@@ -67,6 +67,8 @@ var _deadlock_fx_amount: float = 0.0
 var _deadlock_fx_target: bool = false
 var _deadlock_fx_tween: Tween = null
 var _deadlock_border_mat: ShaderMaterial = null
+var _deadlock_strips: Array[ColorRect] = []
+var _deadlock_strip_mats: Array[ShaderMaterial] = []
 
 var _editor_return_screen: Screen = Screen.MAIN_MENU
 var _playing_custom: bool = false
@@ -81,7 +83,7 @@ var _custom_cards: Array[LevelPreviewCard] = []
 @onready var _camera_rig: OrbitCameraRig = $World/OrbitCameraRig
 @onready var _board_view: BoardView3D = $World/BoardView3D
 @onready var _sfx: SfxPlayer = $SfxPlayer
-@onready var _deadlock_border: ColorRect = $UI/DeadlockBorder
+@onready var _deadlock_border: Control = $UI/DeadlockBorder
 
 @onready var _main_menu: Control = $UI/MainMenu
 @onready var _level_select: Control = $UI/LevelSelect
@@ -1398,7 +1400,18 @@ func _setup_deadlock_fx() -> void:
 		var mat: ShaderMaterial = _deadlock_border.material as ShaderMaterial
 		if mat != null:
 			_deadlock_border_mat = mat.duplicate() as ShaderMaterial
-			_deadlock_border.material = _deadlock_border_mat
+			_deadlock_border.material = null
+			_deadlock_strips.clear()
+			_deadlock_strip_mats.clear()
+			for nm in ["Top", "Bottom", "Left", "Right"]:
+				var strip := ColorRect.new()
+				strip.name = nm
+				strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var smat: ShaderMaterial = _deadlock_border_mat.duplicate() as ShaderMaterial
+				strip.material = smat
+				_deadlock_border.add_child(strip)
+				_deadlock_strips.append(strip)
+				_deadlock_strip_mats.append(smat)
 		if not _deadlock_border.resized.is_connected(_sync_deadlock_border_size):
 			_deadlock_border.resized.connect(_sync_deadlock_border_size)
 		_sync_deadlock_border_size()
@@ -1409,8 +1422,28 @@ func _sync_deadlock_border_size() -> void:
 	if _deadlock_border == null or _deadlock_border_mat == null:
 		return
 	var sz: Vector2 = _deadlock_border.size
-	if sz.x > 0.0 and sz.y > 0.0:
-		_deadlock_border_mat.set_shader_parameter("rect_size", sz)
+	if sz.x <= 0.0 or sz.y <= 0.0:
+		return
+	var band: float = float(_deadlock_border_mat.get_shader_parameter("band_thickness"))
+	var glow: float = float(_deadlock_border_mat.get_shader_parameter("glow_size"))
+	var sw: float = maxf(4.0, band + glow + 2.0)
+	var mid_h: float = maxf(0.0, sz.y - sw * 2.0)
+	var rects: Array[Rect2] = [
+		Rect2(0.0, 0.0, sz.x, minf(sw, sz.y)),
+		Rect2(0.0, maxf(0.0, sz.y - sw), sz.x, minf(sw, sz.y)),
+		Rect2(0.0, minf(sw, sz.y), minf(sw, sz.x), mid_h),
+		Rect2(maxf(0.0, sz.x - sw), minf(sw, sz.y), minf(sw, sz.x), mid_h),
+	]
+	for i in mini(_deadlock_strips.size(), 4):
+		var r: Rect2 = rects[i]
+		var strip: ColorRect = _deadlock_strips[i]
+		strip.position = r.position
+		strip.size = r.size
+		strip.visible = r.size.x > 0.0 and r.size.y > 0.0
+		var smat: ShaderMaterial = _deadlock_strip_mats[i]
+		smat.set_shader_parameter("rect_size", sz)
+		smat.set_shader_parameter("strip_offset", r.position)
+		smat.set_shader_parameter("strip_size", r.size)
 
 
 func _on_deadlock_state_changed(deadlocked: bool) -> void:
@@ -1458,6 +1491,8 @@ func _apply_deadlock_fx_amount(t: float) -> void:
 	if _deadlock_border_mat != null:
 		_sync_deadlock_border_size()
 		_deadlock_border_mat.set_shader_parameter("progress", clamped)
+		for smat in _deadlock_strip_mats:
+			smat.set_shader_parameter("progress", clamped)
 
 
 func _count_satisfied_targets() -> int:
