@@ -10,7 +10,7 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_glass"]
 shader = ExtResource("4_glass_shader")
-shader_parameter/rect_size = Vector2(212, 180)
+shader_parameter/rect_size = Vector2(1, 1)
 shader_parameter/corner_radius = 4.0
 shader_parameter/blur_lod = 2.0
 shader_parameter/blur_radius = 6.0
@@ -282,3 +282,20 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "0"
 horizontal_alignment = 1
+
+[node name="ResizeOverlay" type="Control" parent="." unique_id=81024164]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ResizeGrip" type="Control" parent="ResizeOverlay" unique_id=177211496]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -12.0
+offset_top = -12.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_default_cursor_shape = 12

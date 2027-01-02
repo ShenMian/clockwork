@@ -45,8 +45,6 @@ func _ready() -> void:
 	_setup_grip()
 	if handle != null:
 		handle.mouse_default_cursor_shape = Control.CURSOR_MOVE
-		if not handle.gui_input.is_connected(_on_handle_gui_input):
-			handle.gui_input.connect(_on_handle_gui_input)
 
 
 func _notification(what: int) -> void:
@@ -55,28 +53,34 @@ func _notification(what: int) -> void:
 		_end_resize()
 
 
-## Creates an overlay above glass and content so grip lines remain visible and
-## the bottom-right hit area overrides child cursors.
+## Uses editor-authored ResizeOverlay/ResizeGrip nodes when present, falling
+## back to creating them dynamically so standalone subclasses still work.
 func _setup_grip() -> void:
 	if _grip != null:
 		return
 
-	_grip_overlay = Control.new()
-	_grip_overlay.name = "ResizeOverlay"
-	_grip_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_grip_overlay.draw.connect(_on_grip_overlay_draw)
-	_grip_overlay.resized.connect(_grip_overlay.queue_redraw)
-	add_child(_grip_overlay)
+	_grip_overlay = get_node_or_null("ResizeOverlay") as Control
+	if _grip_overlay == null:
+		_grip_overlay = Control.new()
+		_grip_overlay.name = "ResizeOverlay"
+		_grip_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_grip_overlay)
+	if not _grip_overlay.draw.is_connected(_on_grip_overlay_draw):
+		_grip_overlay.draw.connect(_on_grip_overlay_draw)
+	if not _grip_overlay.resized.is_connected(_grip_overlay.queue_redraw):
+		_grip_overlay.resized.connect(_grip_overlay.queue_redraw)
 
-	_grip = Control.new()
-	_grip.name = "ResizeGrip"
-	_grip.mouse_filter = Control.MOUSE_FILTER_STOP
-	_grip_overlay.add_child(_grip)
-	_grip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_grip.offset_left = -RESIZE_GRIP_SIZE
-	_grip.offset_top = -RESIZE_GRIP_SIZE
-	_grip.offset_right = 0.0
-	_grip.offset_bottom = 0.0
+	_grip = _grip_overlay.get_node_or_null("ResizeGrip") as Control
+	if _grip == null:
+		_grip = Control.new()
+		_grip.name = "ResizeGrip"
+		_grip.mouse_filter = Control.MOUSE_FILTER_STOP
+		_grip_overlay.add_child(_grip)
+		_grip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		_grip.offset_left = -RESIZE_GRIP_SIZE
+		_grip.offset_top = -RESIZE_GRIP_SIZE
+		_grip.offset_right = 0.0
+		_grip.offset_bottom = 0.0
 	_update_grip()
 
 
@@ -132,34 +136,18 @@ func _input(event: InputEvent) -> void:
 			return
 		if mb.pressed:
 			_on_press(mb.position)
-		elif _dragging or _resizing:
-			_end_drag()
-			_end_resize()
-			_mark_input_handled()
+		else:
+			_on_release()
 	elif event is InputEventMouseMotion:
-		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		if _dragging:
-			_set_clamped_position(mm.position - _drag_offset)
-			_mark_input_handled()
-		elif _resizing:
-			_set_clamped_size(_resize_start_size + mm.position - _resize_origin)
-			_mark_input_handled()
+		_on_pointer_motion((event as InputEventMouseMotion).position)
 	elif event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event as InputEventScreenTouch
 		if st.pressed:
 			_on_press(st.position)
-		elif _dragging or _resizing:
-			_end_drag()
-			_end_resize()
-			_mark_input_handled()
+		else:
+			_on_release()
 	elif event is InputEventScreenDrag:
-		var sd: InputEventScreenDrag = event as InputEventScreenDrag
-		if _dragging:
-			_set_clamped_position(sd.position - _drag_offset)
-			_mark_input_handled()
-		elif _resizing:
-			_set_clamped_size(_resize_start_size + sd.position - _resize_origin)
-			_mark_input_handled()
+		_on_pointer_motion((event as InputEventScreenDrag).position)
 
 
 func _on_press(pos: Vector2) -> void:
@@ -175,23 +163,20 @@ func _on_press(pos: Vector2) -> void:
 		_begin_drag(pos)
 
 
-func _on_handle_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index != MOUSE_BUTTON_LEFT:
-			return
-		var canvas_pos: Vector2 = handle.get_global_transform_with_canvas() * mb.position
-		if mb.pressed:
-			if not _is_over_interactive_child(handle, canvas_pos):
-				_begin_drag(canvas_pos)
-		else:
-			_end_drag()
-		handle.accept_event()
-	elif event is InputEventMouseMotion and _dragging:
-		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		var canvas_pos: Vector2 = handle.get_global_transform_with_canvas() * mm.position
-		_set_clamped_position(canvas_pos - _drag_offset)
-		handle.accept_event()
+func _on_release() -> void:
+	if _dragging or _resizing:
+		_end_drag()
+		_end_resize()
+		_mark_input_handled()
+
+
+func _on_pointer_motion(pos: Vector2) -> void:
+	if _dragging:
+		_set_clamped_position(pos - _drag_offset)
+		_mark_input_handled()
+	elif _resizing:
+		_set_clamped_size(_resize_start_size + pos - _resize_origin)
+		_mark_input_handled()
 
 
 func _begin_drag(from: Vector2) -> void:
@@ -243,13 +228,7 @@ func _grip_cursor_shape() -> Control.CursorShape:
 
 
 func _resize_input_cursor() -> Input.CursorShape:
-	match resize_axis:
-		ResizeAxis.HORIZONTAL:
-			return Input.CURSOR_HSIZE
-		ResizeAxis.VERTICAL:
-			return Input.CURSOR_VSIZE
-		_:
-			return Input.CURSOR_FDIAGSIZE
+	return int(_grip_cursor_shape()) as Input.CursorShape
 
 
 ## Whether the user has dragged or resized the panel out of its anchored slot.
@@ -317,7 +296,7 @@ func _set_clamped_size(new_size: Vector2) -> void:
 	if _has_axis(ResizeAxis.VERTICAL):
 		target.y = clampf(new_size.y, min_size.y, max_size.y)
 	size = target
-	_on_user_resized(target)
+	_on_user_resized(target, _resize_start_size)
 	if _grip_overlay != null:
 		_grip_overlay.queue_redraw()
 
@@ -332,7 +311,7 @@ func _on_user_resize_started() -> void:
 	pass
 
 
-func _on_user_resized(_new_size: Vector2) -> void:
+func _on_user_resized(_new_size: Vector2, _start_size: Vector2) -> void:
 	pass
 
 

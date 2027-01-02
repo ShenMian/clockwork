@@ -13,16 +13,12 @@ signal save_requested
 signal import_requested
 
 const MIN_LIST_HEIGHT: float = 36.0
-const COL_DRAFT := Color(0.68, 0.72, 0.78, 1.0)
-const COL_SOLVED := Color(0.55, 0.9, 0.6, 0.92)
+const EMPTY_LIST_HEIGHT: float = 32.0
 const COL_SAVE_NORMAL := Color(0.95, 0.8, 0.42, 0.95)
 const COL_SAVE_HOVER := Color(1.0, 0.88, 0.56, 1.0)
 const COL_SAVE_DISABLED := Color(0.62, 0.66, 0.72, 0.45)
 
-const TEX_PLAY: Texture2D = preload("res://assets/ui/icons/playtest.svg")
-const TEX_LOAD: Texture2D = preload("res://assets/ui/icons/export.svg")
-const TEX_COPY: Texture2D = preload("res://assets/ui/icons/copy.svg")
-const TEX_TRASH: Texture2D = preload("res://assets/ui/icons/trash.svg")
+const STATE_ROW_SCENE: PackedScene = preload("res://scenes/ui/state_row.tscn")
 
 @onready var _title_label: Label = %TitleLabel
 @onready var _close_button: Button = %CloseButton
@@ -48,18 +44,9 @@ var _editing_id: int = -1
 var _edit_input: LineEdit = null
 var _edit_finishing: bool = false
 
-var _row_style: StyleBoxFlat = null
-var _row_active_style: StyleBoxFlat = null
-var _icon_btn_normal: StyleBoxEmpty = null
-var _icon_btn_hover: StyleBoxFlat = null
-var _icon_btn_pressed: StyleBoxFlat = null
-var _edit_style: StyleBoxFlat = null
-var _edit_focus_style: StyleBoxFlat = null
-
 
 func _ready() -> void:
 	super()
-	_build_styles()
 	_close_button.pressed.connect(_on_close_pressed)
 	_save_button.pressed.connect(_on_save_pressed)
 	_save_button.mouse_entered.connect(_sync_save_button_tint)
@@ -75,87 +62,42 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _editing_id >= 0 and _edit_input != null and is_instance_valid(_edit_input):
-		if event is InputEventMouseButton:
-			var mb: InputEventMouseButton = event as InputEventMouseButton
-			if mb.pressed and (mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT):
-				var local_pos: Vector2 = _edit_input.get_global_transform_with_canvas().affine_inverse() * mb.position
-				if not Rect2(Vector2.ZERO, _edit_input.size).has_point(local_pos):
-					_commit_edit()
+	if (
+		is_visible_in_tree()
+		and _editing_id >= 0
+		and _edit_input != null
+		and is_instance_valid(_edit_input)
+		and event is InputEventMouseButton
+	):
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and (mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT):
+			var local_pos: Vector2 = _edit_input.get_global_transform_with_canvas().affine_inverse() * mb.position
+			if not Rect2(Vector2.ZERO, _edit_input.size).has_point(local_pos):
+				_commit_edit()
 	super._input(event)
+
+
+func _min_list_height() -> float:
+	return EMPTY_LIST_HEIGHT if _entries.is_empty() else MIN_LIST_HEIGHT
 
 
 func _get_resize_min_size() -> Vector2:
 	var min_size: Vector2 = get_combined_minimum_size()
 	if _scroll != null and _has_axis(ResizeAxis.VERTICAL):
-		var list_floor: float = 32.0 if _entries.is_empty() else MIN_LIST_HEIGHT
-		var extra_h: float = maxf(0.0, _scroll.custom_minimum_size.y - list_floor)
+		var extra_h: float = maxf(0.0, _scroll.custom_minimum_size.y - _min_list_height())
 		min_size.y = maxf(0.0, min_size.y - extra_h)
 	return min_size
 
 
-func _on_user_resized(new_size: Vector2) -> void:
-	if _scroll != null and absf(new_size.y - _resize_start_size.y) > 0.5:
+func _on_user_resized(new_size: Vector2, start_size: Vector2) -> void:
+	if _scroll != null and absf(new_size.y - start_size.y) > 0.5:
 		_user_resized_y = true
-		var min_h: float = 32.0 if _entries.is_empty() else MIN_LIST_HEIGHT
-		_scroll.custom_minimum_size.y = min_h
+		_scroll.custom_minimum_size.y = _min_list_height()
 	_sync_scroll_gutter()
 
 
 func _on_scroll_resized() -> void:
 	_sync_scroll_gutter()
-
-
-func _build_styles() -> void:
-	_row_style = StyleBoxFlat.new()
-	_row_style.content_margin_left = 7.0
-	_row_style.content_margin_top = 4.0
-	_row_style.content_margin_right = 5.0
-	_row_style.content_margin_bottom = 4.0
-	_row_style.bg_color = Color(1.0, 1.0, 1.0, 0.045)
-	_row_style.border_width_left = 1
-	_row_style.border_width_top = 1
-	_row_style.border_width_right = 1
-	_row_style.border_width_bottom = 1
-	_row_style.border_color = Color(0.85, 0.88, 0.94, 0.08)
-	_row_style.set_corner_radius_all(4)
-
-	_row_active_style = _row_style.duplicate() as StyleBoxFlat
-	_row_active_style.bg_color = Color(0.91, 0.72, 0.29, 0.1)
-	_row_active_style.border_color = Color(0.91, 0.72, 0.29, 0.5)
-
-	_icon_btn_normal = StyleBoxEmpty.new()
-	_icon_btn_normal.content_margin_left = 4.0
-	_icon_btn_normal.content_margin_top = 4.0
-	_icon_btn_normal.content_margin_right = 4.0
-	_icon_btn_normal.content_margin_bottom = 4.0
-
-	_icon_btn_hover = StyleBoxFlat.new()
-	_icon_btn_hover.content_margin_left = 4.0
-	_icon_btn_hover.content_margin_top = 4.0
-	_icon_btn_hover.content_margin_right = 4.0
-	_icon_btn_hover.content_margin_bottom = 4.0
-	_icon_btn_hover.bg_color = Color(1.0, 1.0, 1.0, 0.1)
-	_icon_btn_hover.set_corner_radius_all(4)
-
-	_icon_btn_pressed = _icon_btn_hover.duplicate() as StyleBoxFlat
-	_icon_btn_pressed.bg_color = Color(0.91, 0.72, 0.29, 0.18)
-
-	_edit_style = StyleBoxFlat.new()
-	_edit_style.content_margin_left = 4.0
-	_edit_style.content_margin_top = 1.0
-	_edit_style.content_margin_right = 4.0
-	_edit_style.content_margin_bottom = 1.0
-	_edit_style.bg_color = Color(0.06, 0.07, 0.09, 0.78)
-	_edit_style.border_width_left = 1
-	_edit_style.border_width_top = 1
-	_edit_style.border_width_right = 1
-	_edit_style.border_width_bottom = 1
-	_edit_style.border_color = Color(0.85, 0.88, 0.94, 0.24)
-	_edit_style.set_corner_radius_all(3)
-
-	_edit_focus_style = _edit_style.duplicate() as StyleBoxFlat
-	_edit_focus_style.border_color = Color(0.91, 0.72, 0.29, 0.82)
 
 
 func set_entries(entries: Array[Dictionary]) -> void:
@@ -241,7 +183,7 @@ func set_active_play_id(entry_id: int) -> void:
 	_rebuild_list()
 
 
-func format_entry_title(entry: Dictionary) -> String:
+static func format_entry_title(entry: Dictionary) -> String:
 	var custom_name: String = str(entry.get("name", "")).strip_edges()
 	if not custom_name.is_empty():
 		return custom_name
@@ -249,12 +191,12 @@ func format_entry_title(entry: Dictionary) -> String:
 	var solved: bool = bool(entry.get("solved", false))
 	var entry_id: int = int(entry.get("id", 0))
 	if source == "solver":
-		return tr("UI_STATE_SOURCE_SOLVER")
+		return TranslationServer.translate("UI_STATE_SOURCE_SOLVER")
 	if solved:
-		return tr("UI_STATE_SOURCE_SOLVED")
+		return TranslationServer.translate("UI_STATE_SOURCE_SOLVED")
 	if entry_id > 0:
-		return tr("UI_STATE_SOURCE_DRAFT") % entry_id
-	return tr("UI_STATE_UNSOLVED")
+		return TranslationServer.translate("UI_STATE_SOURCE_DRAFT") % entry_id
+	return TranslationServer.translate("UI_STATE_UNSOLVED")
 
 
 func refresh_translations() -> void:
@@ -314,8 +256,7 @@ func _sync_scroll_height() -> void:
 		_sync_scroll_gutter()
 		return
 	var content_h: float = _list_box.get_combined_minimum_size().y
-	var min_h: float = 32.0 if _entries.is_empty() else MIN_LIST_HEIGHT
-	var target_h: float = clampf(content_h, min_h, _max_list_height)
+	var target_h: float = clampf(content_h, _min_list_height(), _max_list_height)
 	_sync_scroll_gutter(target_h)
 	if not is_equal_approx(_scroll.custom_minimum_size.y, target_h):
 		var prev_width: float = size.x
@@ -351,7 +292,18 @@ func _rebuild_list() -> void:
 			child.queue_free()
 	_empty_label.visible = _entries.is_empty()
 	for entry in _entries:
-		_list_box.add_child(_create_row(entry))
+		var entry_id: int = int(entry.get("id", -1))
+		var row: StateRow = _create_row()
+		_list_box.add_child(row)
+		row.setup(
+			entry,
+			format_entry_title(entry),
+			entry_id == _active_play_id,
+			entry_id == _editing_id
+		)
+		var edit: LineEdit = row.get_edit_input()
+		if edit != null:
+			_edit_input = edit
 	if _edit_input != null:
 		call_deferred("_focus_edit_input")
 	call_deferred("_sync_scroll_height")
@@ -399,142 +351,18 @@ func _commit_edit() -> void:
 		rename_requested.emit(target_id, clean_name)
 
 
-func _on_edit_submitted(_text: String) -> void:
-	_commit_edit()
-
-
-func _on_edit_focus_exited() -> void:
-	_commit_edit()
-
-
-func _on_edit_gui_input(event: InputEvent) -> void:
-	if event is InputEventKey:
-		var ke: InputEventKey = event as InputEventKey
-		if ke.pressed and not ke.echo and (ke.keycode == KEY_ESCAPE or ke.is_action_pressed("ui_cancel")):
-			if _edit_input != null and is_instance_valid(_edit_input):
-				_edit_input.accept_event()
-			cancel_edit()
-
-
-func _create_row(entry: Dictionary) -> PanelContainer:
-	var entry_id: int = int(entry.get("id", -1))
-	var is_active: bool = entry_id == _active_play_id
-	var solved: bool = bool(entry.get("solved", false))
-	var steps: int = int(entry.get("steps", 0))
-
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _row_active_style if is_active else _row_style)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 3)
-	card.add_child(row)
-
-	var is_editing_row: bool = entry_id == _editing_id
-	if is_editing_row:
-		var edit := LineEdit.new()
-		edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		edit.custom_minimum_size = Vector2(0, 20)
-		edit.text = format_entry_title(entry)
-		edit.max_length = 48
-		edit.select_all_on_focus = true
-		edit.caret_blink = true
-		edit.add_theme_font_size_override("font_size", 12)
-		edit.add_theme_color_override("font_color", Color(0.92, 0.94, 0.97, 1.0))
-		edit.add_theme_color_override("caret_color", Color(0.91, 0.72, 0.29, 1.0))
-		edit.add_theme_color_override("selection_color", Color(0.91, 0.72, 0.29, 0.35))
-		edit.add_theme_stylebox_override("normal", _edit_style)
-		edit.add_theme_stylebox_override("focus", _edit_focus_style)
-		edit.text_submitted.connect(_on_edit_submitted)
-		edit.focus_exited.connect(_on_edit_focus_exited)
-		edit.gui_input.connect(_on_edit_gui_input)
-		_edit_input = edit
-		row.add_child(edit)
-	else:
-		var title := Label.new()
-		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		title.mouse_filter = Control.MOUSE_FILTER_PASS
-		title.tooltip_text = tr("UI_STATE_RENAME_TIP")
-		title.text = format_entry_title(entry)
-		title.clip_text = true
-		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		title.add_theme_font_size_override("font_size", 12)
-		title.add_theme_color_override("font_color", Color(0.92, 0.94, 0.97, 1.0))
-		title.gui_input.connect(func(ev: InputEvent) -> void:
-			if ev is InputEventMouseButton:
-				var mb: InputEventMouseButton = ev as InputEventMouseButton
-				if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and mb.double_click:
-					title.accept_event()
-					start_rename(entry_id)
-		)
-		row.add_child(title)
-
-	var meta_lbl := Label.new()
-	meta_lbl.text = tr("UI_STATE_STEPS") % steps
-	meta_lbl.visible = not is_editing_row
-	meta_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	meta_lbl.add_theme_font_size_override("font_size", 10)
-	meta_lbl.add_theme_color_override("font_color", COL_SOLVED if solved else COL_DRAFT)
-	row.add_child(meta_lbl)
-
-	var btn_play := _make_icon_button(TEX_PLAY, tr("UI_STATE_PLAY"), Color(0.91, 0.72, 0.29, 0.95), Color(1.0, 0.86, 0.5, 1.0))
-	btn_play.pressed.connect(func() -> void:
-		if sfx != null:
-			sfx.play_ui_click()
-		play_requested.emit(entry.duplicate())
-	)
-	row.add_child(btn_play)
-
-	if not solved:
-		var btn_load := _make_icon_button(TEX_LOAD, tr("UI_STATE_LOAD"), Color(0.84, 0.87, 0.92, 0.85), Color(0.96, 0.98, 1.0, 1.0))
-		btn_load.pressed.connect(func() -> void:
-			if sfx != null:
-				sfx.play_ui_click()
-			load_requested.emit(entry.duplicate())
-		)
-		row.add_child(btn_load)
-	else:
-		var load_spacer := Control.new()
-		load_spacer.custom_minimum_size = Vector2(22, 22)
-		load_spacer.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		load_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(load_spacer)
-
-	var btn_copy := _make_icon_button(TEX_COPY, tr("UI_STATE_COPY"), Color(0.76, 0.8, 0.86, 0.82), Color(0.96, 0.98, 1.0, 1.0))
-	btn_copy.pressed.connect(func() -> void:
-		if sfx != null:
-			sfx.play_ui_click()
-		copy_requested.emit(entry.duplicate())
-	)
-	row.add_child(btn_copy)
-
-	var btn_del := _make_icon_button(TEX_TRASH, tr("UI_STATE_DELETE"), Color(0.68, 0.72, 0.78, 0.7), Color(0.95, 0.55, 0.5, 1.0))
-	btn_del.pressed.connect(func() -> void:
-		if sfx != null:
-			sfx.play_ui_back()
-		delete_requested.emit(entry_id)
-	)
-	row.add_child(btn_del)
-
-	return card
-
-
-func _make_icon_button(tex: Texture2D, tip: String, normal_col: Color, hover_col: Color) -> Button:
-	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(22, 22)
-	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.tooltip_text = tip
-	btn.icon = tex
-	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	btn.expand_icon = true
-	btn.add_theme_stylebox_override("normal", _icon_btn_normal)
-	btn.add_theme_stylebox_override("hover", _icon_btn_hover)
-	btn.add_theme_stylebox_override("pressed", _icon_btn_pressed)
-	btn.add_theme_stylebox_override("disabled", _icon_btn_normal)
-	btn.add_theme_color_override("icon_normal_color", normal_col)
-	btn.add_theme_color_override("icon_hover_color", hover_col)
-	btn.add_theme_color_override("icon_pressed_color", hover_col)
-	return btn
+func _create_row() -> StateRow:
+	var row: StateRow = STATE_ROW_SCENE.instantiate() as StateRow
+	row.sfx = sfx
+	row.play_pressed.connect(func(e: Dictionary) -> void: play_requested.emit(e))
+	row.load_pressed.connect(func(e: Dictionary) -> void: load_requested.emit(e))
+	row.copy_pressed.connect(func(e: Dictionary) -> void: copy_requested.emit(e))
+	row.delete_pressed.connect(func(id: int) -> void: delete_requested.emit(id))
+	row.rename_started.connect(start_rename)
+	row.edit_submitted.connect(func(_text: String) -> void: _commit_edit())
+	row.edit_focus_exited.connect(_commit_edit)
+	row.edit_cancelled.connect(cancel_edit)
+	return row
 
 
 func _on_save_pressed() -> void:

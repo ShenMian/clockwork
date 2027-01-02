@@ -416,8 +416,7 @@ func _test_state_panel_and_playback(main: Node, sm: SaveManager) -> void:
 	# Double-click state name to rename inline (no-op, commit, Esc cancel, playback sync, clear)
 	var list_box: VBoxContainer = state_panel.get_node("%ListBox") as VBoxContainer
 	var first_card: PanelContainer = list_box.get_child(1) as PanelContainer
-	var first_row: HBoxContainer = first_card.get_child(0) as HBoxContainer
-	var first_title: Label = first_row.get_child(0) as Label
+	var first_title: Label = first_card.get_node("%TitleLabel") as Label
 	var draft_id: int = int(saved[0]["id"])
 	var dbl := InputEventMouseButton.new()
 	dbl.button_index = MOUSE_BUTTON_LEFT
@@ -427,10 +426,9 @@ func _test_state_panel_and_playback(main: Node, sm: SaveManager) -> void:
 	await process_frame
 	_assert(state_panel.is_editing(), "double-clicking state title should enter inline edit mode")
 	var edit_card: PanelContainer = list_box.get_child(1) as PanelContainer
-	var edit_row: HBoxContainer = edit_card.get_child(0) as HBoxContainer
-	var edit_box: LineEdit = edit_row.get_child(0) as LineEdit
-	var edit_meta: Label = edit_row.get_child(1) as Label
-	_assert(edit_box != null and not edit_meta.visible, "inline edit should replace title with LineEdit and hide step count")
+	var edit_box: LineEdit = edit_card.get_node("%TitleEdit") as LineEdit
+	var edit_meta: Label = edit_card.get_node("%MetaLabel") as Label
+	_assert(edit_box != null and edit_box.visible and not edit_meta.visible, "inline edit should replace title with LineEdit and hide step count")
 
 	# Submitting unchanged default label must NOT freeze it as a custom name
 	edit_box.text_submitted.emit(edit_box.text)
@@ -439,10 +437,10 @@ func _test_state_panel_and_playback(main: Node, sm: SaveManager) -> void:
 	_assert(str(sm.get_saved_states(board.level_id)[0]["name"]) == "", "unchanged default label should remain unnamed")
 
 	# Start editing via double-click again, type new name, press Esc -> cancelled
-	var title_retry: Label = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as Label
+	var title_retry: Label = list_box.get_child(1).get_node("%TitleLabel") as Label
 	title_retry.gui_input.emit(dbl)
 	await process_frame
-	var edit_esc: LineEdit = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as LineEdit
+	var edit_esc: LineEdit = list_box.get_child(1).get_node("%TitleEdit") as LineEdit
 	edit_esc.text = "Should Cancel"
 	var esc_rename := InputEventAction.new()
 	esc_rename.action = &"open_menu"
@@ -455,10 +453,10 @@ func _test_state_panel_and_playback(main: Node, sm: SaveManager) -> void:
 	# Rename while playing should update both SaveManager and playback status bar
 	main.call("_on_state_play_requested", sm.get_saved_states(board.level_id)[0])
 	await process_frame
-	var title_play: Label = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as Label
+	var title_play: Label = list_box.get_child(1).get_node("%TitleLabel") as Label
 	title_play.gui_input.emit(dbl)
 	await process_frame
-	var edit_ok: LineEdit = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as LineEdit
+	var edit_ok: LineEdit = list_box.get_child(1).get_node("%TitleEdit") as LineEdit
 	edit_ok.text = "  Best Opening  "
 	edit_ok.text_submitted.emit(edit_ok.text)
 	await process_frame
@@ -468,7 +466,7 @@ func _test_state_panel_and_playback(main: Node, sm: SaveManager) -> void:
 	var pb_status_lbl: Label = hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/StatusLabel") as Label
 	_assert(pb_status_lbl.text.contains("Best Opening"), "renaming actively playing state should update playback status")
 	# Esc during rename while in playback must cancel rename without exiting playback
-	var title_in_pb: Label = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as Label
+	var title_in_pb: Label = list_box.get_child(1).get_node("%TitleLabel") as Label
 	title_in_pb.gui_input.emit(dbl)
 	await process_frame
 	main.call("_input", esc_rename)
@@ -476,10 +474,10 @@ func _test_state_panel_and_playback(main: Node, sm: SaveManager) -> void:
 	_assert(not state_panel.is_editing() and bool(main.get("_playback_active")),
 		"Esc during rename in playback should cancel rename without exiting playback")
 	# Clearing name restores default label
-	var title_clear: Label = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as Label
+	var title_clear: Label = list_box.get_child(1).get_node("%TitleLabel") as Label
 	title_clear.gui_input.emit(dbl)
 	await process_frame
-	var edit_clear: LineEdit = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as LineEdit
+	var edit_clear: LineEdit = list_box.get_child(1).get_node("%TitleEdit") as LineEdit
 	edit_clear.text = "   "
 	edit_clear.text_submitted.emit(edit_clear.text)
 	await process_frame

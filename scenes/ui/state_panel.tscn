@@ -12,7 +12,7 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_glass"]
 shader = ExtResource("5_glass_shader")
-shader_parameter/rect_size = Vector2(296, 200)
+shader_parameter/rect_size = Vector2(1, 1)
 shader_parameter/corner_radius = 4.0
 shader_parameter/blur_lod = 2.0
 shader_parameter/blur_radius = 6.0
@@ -231,9 +231,8 @@ custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
 
-[node name="ListPad" type="MarginContainer" parent="Content/VBox/ListScroll"]
+[node name="ListPad" type="MarginContainer" parent="Content/VBox/ListScroll" unique_id=1167873456]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -269,7 +268,7 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_save_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_save_hover")
 theme_override_styles/disabled = SubResource("StyleBoxFlat_save_disabled")
 
-[node name="CenterContent" type="HBoxContainer" parent="Content/VBox/FooterRow/SaveCurrentButton"]
+[node name="CenterContent" type="HBoxContainer" parent="Content/VBox/FooterRow/SaveCurrentButton" unique_id=1913670658]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -280,7 +279,7 @@ mouse_filter = 2
 theme_override_constants/separation = 5
 alignment = 1
 
-[node name="SaveIcon" type="TextureRect" parent="Content/VBox/FooterRow/SaveCurrentButton/CenterContent"]
+[node name="SaveIcon" type="TextureRect" parent="Content/VBox/FooterRow/SaveCurrentButton/CenterContent" unique_id=1649976524]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
@@ -290,10 +289,9 @@ texture = ExtResource("4_save")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="SaveLabel" type="Label" parent="Content/VBox/FooterRow/SaveCurrentButton/CenterContent"]
+[node name="SaveLabel" type="Label" parent="Content/VBox/FooterRow/SaveCurrentButton/CenterContent" unique_id=825138174]
 unique_name_in_owner = true
 layout_mode = 2
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.95, 0.8, 0.42, 1)
 theme_override_font_sizes/font_size = 12
 text = "Save Current"
@@ -314,3 +312,20 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_import_hover")
 theme_override_styles/disabled = SubResource("StyleBoxFlat_save_disabled")
 text = "Import"
 icon = ExtResource("7_import")
+
+[node name="ResizeOverlay" type="Control" parent="." unique_id=1890889384]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ResizeGrip" type="Control" parent="ResizeOverlay" unique_id=1765660032]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -12.0
+offset_top = -12.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_default_cursor_shape = 12

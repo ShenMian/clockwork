@@ -1508,12 +1508,7 @@ func _update_hud() -> void:
 		btn_redo.disabled = custom_solver_busy or not _board.can_redo()
 		btn_undo_all.disabled = custom_solver_busy or not _board.can_undo()
 		_update_hud_more_tools(custom_solver_busy)
-		if _state_panel != null:
-			_state_panel.set_can_save_current(not _playback_active and _board.moves_count > 0)
-		if _playback_active:
-			_update_playback_ui()
-		else:
-			_set_toolbar_mode(false)
+		_update_hud_state_controls()
 		return
 	lv_title.text = "%s #%d" % [GameCatalog.get_difficulty_label(_selected_diff), _current_level_index]
 	if _current_mode == SaveManager.MODE_RELAX:
@@ -1542,6 +1537,10 @@ func _update_hud() -> void:
 	btn_redo.disabled = solver_busy or not _board.can_redo()
 	btn_undo_all.disabled = solver_busy or not _board.can_undo()
 	_update_hud_more_tools(solver_busy)
+	_update_hud_state_controls()
+
+
+func _update_hud_state_controls() -> void:
 	if _state_panel != null:
 		_state_panel.set_can_save_current(not _playback_active and _board.moves_count > 0)
 	if _playback_active:
@@ -1986,7 +1985,6 @@ func _play_custom_entry(entry: Dictionary, show_screen: bool) -> void:
 	_camera_rig.set_board_size(_board.size)
 	_board_view.bind_board(_board)
 	_prev_satisfied_count = _count_satisfied_targets()
-	_prev_satisfied_count = _count_satisfied_targets()
 	_refresh_state_panel()
 	if show_screen:
 		_show_screen(Screen.GAMEPLAY)
@@ -2062,10 +2060,24 @@ func _refresh_state_panel() -> void:
 	_state_panel.set_entries(_save.get_saved_states(_board.level_id))
 
 
-func _validate_moves_sequence(moves_str: String) -> Array[Vector3i]:
-	var parsed: Array[Vector3i] = CubeTopology.parse_moves(moves_str, _board.size)
-	if parsed.is_empty() or _board.initial_cells.is_empty() or _board.dest.is_empty():
-		return []
+func _validate_moves_text(raw: String, strict_tokens: bool) -> Dictionary:
+	if raw.is_empty() or _board.initial_cells.is_empty() or _board.dest.is_empty():
+		return {}
+	var parsed: Array[Vector3i] = []
+	if strict_tokens:
+		var normalized: String = raw.replace("\r", " ").replace("\n", " ").replace("\t", " ")
+		var tokens: PackedStringArray = normalized.split(" ", false)
+		if tokens.is_empty():
+			return {}
+		for tok in tokens:
+			var mv: Vector3i = CubeTopology.parse_move(tok, _board.size)
+			if mv.x < 0:
+				return {}
+			parsed.append(mv)
+	else:
+		parsed = CubeTopology.parse_moves(raw, _board.size)
+		if parsed.is_empty():
+			return {}
 	var scratch := BoardState.new()
 	var loaded: bool = scratch.load_level({
 		"ok": true,
@@ -2076,12 +2088,22 @@ func _validate_moves_sequence(moves_str: String) -> Array[Vector3i]:
 		"dest": _board.dest,
 	})
 	if not loaded:
-		return []
+		return {}
 	for mv in parsed:
 		var ev: Dictionary = scratch.apply_move(mv.x, mv.y, mv.z, false)
 		if not bool(ev.get("ok", false)):
-			return []
-	return parsed
+			return {}
+	return {
+		"moves": parsed,
+		"solved": scratch.is_solved(),
+	}
+
+
+func _validate_moves_sequence(moves_str: String) -> Array[Vector3i]:
+	var result: Dictionary = _validate_moves_text(moves_str, false)
+	if result.is_empty():
+		return []
+	return result["moves"]
 
 
 func _apply_playback_speed_to_view() -> void:
@@ -2126,36 +2148,13 @@ func _on_state_import_requested() -> void:
 
 
 func _import_state_text(raw: String) -> Dictionary:
-	if raw.is_empty():
+	if _playing_custom or _board.level_id.is_empty():
 		return {}
-	if _playing_custom or _board.level_id.is_empty() or _board.initial_cells.is_empty() or _board.dest.is_empty():
+	var validated: Dictionary = _validate_moves_text(raw, true)
+	if validated.is_empty():
 		return {}
-	var normalized: String = raw.replace("\r", " ").replace("\n", " ").replace("\t", " ")
-	var tokens: PackedStringArray = normalized.split(" ", false)
-	if tokens.is_empty():
-		return {}
-	var parsed: Array[Vector3i] = []
-	for tok in tokens:
-		var mv: Vector3i = CubeTopology.parse_move(tok, _board.size)
-		if mv.x < 0:
-			return {}
-		parsed.append(mv)
-	var scratch := BoardState.new()
-	var loaded: bool = scratch.load_level({
-		"ok": true,
-		"id": _board.level_id,
-		"size": _board.size,
-		"par": _board.par,
-		"cells": _board.initial_cells,
-		"dest": _board.dest,
-	})
-	if not loaded:
-		return {}
-	for mv in parsed:
-		var ev: Dictionary = scratch.apply_move(mv.x, mv.y, mv.z, false)
-		if not bool(ev.get("ok", false)):
-			return {}
-	var solved: bool = scratch.is_solved()
+	var parsed: Array[Vector3i] = validated["moves"]
+	var solved: bool = bool(validated["solved"])
 	var canonical_moves: String = CubeTopology.format_moves(parsed, _board.size)
 	var existed: bool = _save.has_saved_state(_board.level_id, canonical_moves)
 	var entry: Dictionary = _save.add_saved_state(
@@ -2195,16 +2194,7 @@ func _on_state_load_requested(entry: Dictionary) -> void:
 	if validated.is_empty():
 		return
 	if _playback_active:
-		_playback_active = false
-		_pb_playing = false
-		_pb_generation += 1
-		_pb_step_pending = false
-		_pb_entry = {}
-		_pb_moves.clear()
-		_apply_gameplay_settings()
-		if _state_panel != null:
-			_state_panel.set_active_play_id(-1)
-		_set_toolbar_mode(false)
+		_exit_playback(false)
 	_clear_crate_selection()
 	_clear_click_queue()
 	if _solver_running or _solver_autoplay:
@@ -2255,7 +2245,7 @@ func _start_playback(entry: Dictionary) -> bool:
 	return true
 
 
-func _exit_playback() -> void:
+func _exit_playback(restore_board: bool = true) -> void:
 	if not _playback_active:
 		return
 	_playback_active = false
@@ -2267,16 +2257,18 @@ func _exit_playback() -> void:
 	_pb_moves.clear()
 	_pb_total = 0
 	_pb_step = 0
-	_apply_gameplay_settings()
-	if _pb_restore_moves.is_empty() or not _board.replay_moves(_pb_restore_moves):
-		_board.reset()
+	var saved_restore: String = _pb_restore_moves
 	_pb_restore_moves = ""
-	_board_view.rebuild_dynamic()
-	_prev_satisfied_count = _count_satisfied_targets()
+	_apply_gameplay_settings()
 	if _state_panel != null:
 		_state_panel.set_active_play_id(-1)
 	_set_toolbar_mode(false)
-	_update_hud()
+	if restore_board:
+		if saved_restore.is_empty() or not _board.replay_moves(saved_restore):
+			_board.reset()
+		_board_view.rebuild_dynamic()
+		_prev_satisfied_count = _count_satisfied_targets()
+		_update_hud()
 
 
 func _set_pb_playing(playing: bool) -> void:
@@ -2412,8 +2404,8 @@ func _update_playback_ui() -> void:
 		var spd_text: String = "%dx" % int(spd) if is_equal_approx(spd, floor(spd)) else "%.1fx" % spd
 		(hbox.get_node("BtnPbSpeed") as Button).text = spd_text
 	var status: Label = _hud.get_node_or_null("SafeMargin/OverlayRoot/TopLeft/Info/StatusLabel") as Label
-	if status != null and _state_panel != null:
-		var title: String = _state_panel.format_entry_title(_pb_entry)
+	if status != null:
+		var title: String = StatePanel.format_entry_title(_pb_entry)
 		var meta: String = str(_pb_entry.get("meta", ""))
 		var steps: int = int(_pb_entry.get("steps", _pb_total))
 		if not meta.is_empty():
