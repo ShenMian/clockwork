@@ -151,13 +151,10 @@ func apply_to_scene(
 		viewport.positional_shadow_atlas_16_bits = false
 		viewport.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
 		var msaa: Viewport.MSAA = MSAA_MODES[save.get_msaa()] if save != null else Viewport.MSAA_DISABLED
-		var use_smaa: bool = tier == Tier.HIGH and is_forward_plus() and msaa == Viewport.MSAA_DISABLED
 		viewport.use_taa = false
 		viewport.msaa_3d = msaa
 		if compat:
 			pass
-		elif use_smaa:
-			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 		elif msaa == Viewport.MSAA_DISABLED:
 			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 		else:
