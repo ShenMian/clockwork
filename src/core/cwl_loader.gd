@@ -16,6 +16,7 @@ const CELL_PUSHER_BASE: int = 10 # 10=U, 11=R, 12=D, 13=L
 const CELL_PIPE_BASE: int = 20   # 20=U, 21=R, 22=D, 23=L
 
 static var _preview_cache: Dictionary = {}
+static var _pack_offsets: Dictionary = {} # path -> {"mtime": int, "size": int, "offsets": PackedInt64Array, "is_pack": bool}
 
 
 ## Fast single-pass preview loader for a `.cwl` file (single level or pack).
@@ -37,6 +38,47 @@ static func load_pack_previews(path: String) -> Array[Dictionary]:
 
 static func clear_preview_cache() -> void:
 	_preview_cache.clear()
+	_pack_offsets.clear()
+
+
+static func clear_offset_cache() -> void:
+	_pack_offsets.clear()
+
+
+static func _get_or_build_pack_index(path: String) -> Dictionary:
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var file_size: int = int(f.get_length())
+	var mtime: int = int(FileAccess.get_modified_time(path))
+	if _pack_offsets.has(path):
+		var cached: Dictionary = _pack_offsets[path]
+		if int(cached["mtime"]) == mtime and int(cached["size"]) == file_size:
+			f.close()
+			return cached
+
+	var offsets := PackedInt64Array()
+	var is_pack: bool = false
+	var in_multiline: bool = false
+	while not f.eof_reached():
+		var pos: int = int(f.get_position())
+		var line: String = f.get_line()
+		if not in_multiline and line.strip_edges() == "[[levels]]":
+			is_pack = true
+			offsets.append(pos)
+		var triple_count: int = line.count("\"\"\"")
+		if triple_count % 2 == 1:
+			in_multiline = not in_multiline
+	f.close()
+
+	var entry := {
+		"mtime": mtime,
+		"size": file_size,
+		"offsets": offsets,
+		"is_pack": is_pack,
+	}
+	_pack_offsets[path] = entry
+	return entry
 
 
 static func _parse_preview_blocks(text: String) -> Array[Dictionary]:
@@ -205,56 +247,48 @@ static func load_pack_file(path: String) -> Array[Dictionary]:
 
 
 ## Streams a pack or single-level file and parses only the 1-based `level_index` entry.
+## Uses a cached byte-offset index per file so repeated lookups are O(1).
 static func load_level_from_pack(path: String, level_index: int) -> Dictionary:
 	if level_index < 1:
 		return _make_error("level_index must be >= 1, got %d" % level_index)
+	var idx_entry: Dictionary = _get_or_build_pack_index(path)
+	if idx_entry.is_empty():
+		return _make_error("Failed to open pack file: %s" % path)
+
+	var is_pack: bool = bool(idx_entry["is_pack"])
+	var file_size: int = int(idx_entry["size"])
+	var offsets: PackedInt64Array = idx_entry["offsets"]
+
 	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return _make_error("Failed to open pack file: %s" % path)
 
-	var current_idx: int = 0
-	var saw_marker: bool = false
-	var collecting: bool = false
-	var block_lines: PackedStringArray = PackedStringArray()
-	var single_lines: PackedStringArray = PackedStringArray()
-	var in_multiline: bool = false
+	if not is_pack:
+		if level_index != 1:
+			f.close()
+			return _make_error("Level #%d not found in %s" % [level_index, path])
+		var single_text: String = f.get_as_text()
+		f.close()
+		if single_text.is_empty():
+			return _make_error("Failed to parse level #%d in %s" % [level_index, path])
+		return parse_single(single_text)
 
-	while not f.eof_reached():
-		var line: String = f.get_line()
-		if not in_multiline and line.strip_edges() == "[[levels]]":
-			if not saw_marker:
-				saw_marker = true
-				current_idx = 1
-				if level_index == 1:
-					collecting = true
-					block_lines.append(line)
-			else:
-				if collecting:
-					break
-				current_idx += 1
-				if current_idx == level_index:
-					collecting = true
-					block_lines.append(line)
-		elif saw_marker:
-			if collecting:
-				block_lines.append(line)
-		else:
-			single_lines.append(line)
-		# Track triple-quoted strings so `[[levels]]` inside text is ignored
-		var triple_count: int = line.count("\"\"\"")
-		if triple_count % 2 == 1:
-			in_multiline = not in_multiline
+	if level_index > offsets.size():
+		f.close()
+		return _make_error("Level #%d not found in %s" % [level_index, path])
+
+	var start_pos: int = int(offsets[level_index - 1])
+	var end_pos: int = int(offsets[level_index]) if level_index < offsets.size() else file_size
+	var byte_len: int = end_pos - start_pos
+	if byte_len <= 0:
+		f.close()
+		return _make_error("Failed to parse level #%d in %s" % [level_index, path])
+
+	f.seek(start_pos)
+	var block_text: String = f.get_buffer(byte_len).get_string_from_utf8()
 	f.close()
 
-	if not saw_marker:
-		if level_index != 1:
-			return _make_error("Level #%d not found in %s" % [level_index, path])
-		if single_lines.is_empty():
-			return _make_error("Failed to parse level #%d in %s" % [level_index, path])
-		return parse_single("\n".join(single_lines))
-	if block_lines.is_empty():
-		return _make_error("Level #%d not found in %s" % [level_index, path])
-	var raw_blocks: Array[Dictionary] = _parse_toml_blocks("\n".join(block_lines), true)
+	var raw_blocks: Array[Dictionary] = _parse_toml_blocks(block_text, true)
 	if raw_blocks.is_empty():
 		return _make_error("Failed to parse level #%d in %s" % [level_index, path])
 	return _build_level_from_raw(raw_blocks[0])
