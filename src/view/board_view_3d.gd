@@ -108,6 +108,7 @@ var _piston_exhaust_pool: Array[Dictionary] = []
 var _crate_dust_cursor: int = 0
 var _piston_exhaust_cursor: int = 0
 const VFX_POOL_MAX: int = 8
+var _node_cache: Dictionary = {} # instance_id -> {"visuals": Array, "meshes": Array, "area": Area3D, "shapes": Array, "head_pivot": Node3D, "outlined": bool, "overlay": Material}
 
 var _board: BoardState = null
 var _target_nodes: Dictionary = {} # cell_idx -> Node3D
@@ -280,6 +281,70 @@ func _apply_wall_face_alpha(face: int, alpha: float) -> void:
 	_wall_face_alpha[face] = alpha
 
 
+func _get_cached_node_info(node: Node3D) -> Dictionary:
+	var nid: int = node.get_instance_id()
+	if _node_cache.has(nid):
+		return _node_cache[nid]
+	var visuals: Array[VisualInstance3D] = []
+	var meshes: Array[MeshInstance3D] = []
+	var stack: Array[Node] = [node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is VisualInstance3D:
+			visuals.append(cur as VisualInstance3D)
+		if cur is MeshInstance3D:
+			meshes.append(cur as MeshInstance3D)
+		for child in cur.get_children():
+			stack.append(child)
+	var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
+	var shapes: Array[CollisionShape3D] = []
+	if area != null:
+		for child in area.get_children():
+			if child is CollisionShape3D:
+				shapes.append(child as CollisionShape3D)
+	var info := {
+		"visuals": visuals,
+		"meshes": meshes,
+		"area": area,
+		"shapes": shapes,
+		"head_pivot": node.get_node_or_null("HeadPivot") as Node3D,
+		"outlined": false,
+		"overlay": null,
+	}
+	_node_cache[nid] = info
+	return info
+
+
+func _set_node_outlined(node: Node3D, enabled: bool) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var info: Dictionary = _get_cached_node_info(node)
+	if bool(info["outlined"]) == enabled:
+		return
+	info["outlined"] = enabled
+	var mask: int = OutlineLayer.LAYER_MASK
+	for v in info["visuals"]:
+		var vi: VisualInstance3D = v as VisualInstance3D
+		if is_instance_valid(vi):
+			if enabled:
+				vi.layers |= mask
+			else:
+				vi.layers &= ~mask
+
+
+func _set_node_overlay(node: Node3D, material: Material) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var info: Dictionary = _get_cached_node_info(node)
+	if info["overlay"] == material:
+		return
+	info["overlay"] = material
+	for m in info["meshes"]:
+		var mi: MeshInstance3D = m as MeshInstance3D
+		if is_instance_valid(mi):
+			mi.material_overlay = material
+
+
 func _acquire_pooled(pool: Array[Node3D], active_list: Array[Node3D], scene: PackedScene, parent: Node) -> Node3D:
 	var node: Node3D
 	if not pool.is_empty():
@@ -287,17 +352,18 @@ func _acquire_pooled(pool: Array[Node3D], active_list: Array[Node3D], scene: Pac
 	else:
 		node = scene.instantiate() as Node3D
 		parent.add_child(node)
+		_get_cached_node_info(node)
+	var info: Dictionary = _get_cached_node_info(node)
 	node.visible = true
 	node.scale = Vector3.ONE
-	OutlineLayer.set_recursive(node, false)
-	var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
+	_set_node_outlined(node, false)
+	var area: Area3D = info["area"] as Area3D
 	if area != null:
 		area.collision_layer = 1
 		area.monitorable = true
 		area.input_ray_pickable = true
-		for child in area.get_children():
-			if child is CollisionShape3D:
-				(child as CollisionShape3D).disabled = false
+		for sh in info["shapes"]:
+			(sh as CollisionShape3D).disabled = false
 	active_list.append(node)
 	return node
 
@@ -305,20 +371,20 @@ func _acquire_pooled(pool: Array[Node3D], active_list: Array[Node3D], scene: Pac
 func _recycle_all(active_list: Array[Node3D], pool: Array[Node3D]) -> void:
 	for node in active_list:
 		if is_instance_valid(node):
+			var info: Dictionary = _get_cached_node_info(node)
 			node.visible = false
 			node.scale = Vector3.ONE
-			OutlineLayer.set_recursive(node, false)
-			_set_overlay_recursive(node, null)
-			var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
+			_set_node_outlined(node, false)
+			_set_node_overlay(node, null)
+			var area: Area3D = info["area"] as Area3D
 			if area != null:
 				area.collision_layer = 0
 				area.monitorable = false
 				area.input_ray_pickable = false
 				if area.has_meta("cell"):
 					area.remove_meta("cell")
-				for child in area.get_children():
-					if child is CollisionShape3D:
-						(child as CollisionShape3D).disabled = true
+				for sh in info["shapes"]:
+					(sh as CollisionShape3D).disabled = true
 			pool.append(node)
 	active_list.clear()
 
@@ -633,7 +699,9 @@ func _spawn_crate_dust(crate_xf: Transform3D) -> void:
 
 
 func _is_piston_node(node: Node3D) -> bool:
-	return node != null and is_instance_valid(node) and node.get_node_or_null("HeadPivot") != null
+	if node == null or not is_instance_valid(node):
+		return false
+	return _get_cached_node_info(node)["head_pivot"] != null
 
 
 func _spawn_piston_exhaust(piston_xf: Transform3D) -> void:
@@ -928,6 +996,9 @@ func _get_hazard_material() -> ShaderMaterial:
 
 
 func _set_overlay_recursive(node: Node, material: Material) -> void:
+	if node is Node3D:
+		_set_node_overlay(node as Node3D, material)
+		return
 	if node is MeshInstance3D:
 		(node as MeshInstance3D).material_overlay = material
 	for child in node.get_children():
@@ -980,11 +1051,11 @@ func _apply_hover_outline(base_idx: int, enabled: bool) -> void:
 	var show: bool = enabled and allow_outline
 	var piston_node: Node3D = _entity_nodes.get(base_idx)
 	if piston_node != null and is_instance_valid(piston_node):
-		OutlineLayer.set_recursive(piston_node, show)
+		_set_node_outlined(piston_node, show)
 	if _pusher_pipes.has(base_idx):
 		for seg in _pusher_pipes[base_idx]:
 			if is_instance_valid(seg):
-				OutlineLayer.set_recursive(seg, show)
+				_set_node_outlined(seg as Node3D, show)
 
 
 func _apply_crate_outline(crate_idx: int, enabled: bool) -> void:
@@ -992,7 +1063,7 @@ func _apply_crate_outline(crate_idx: int, enabled: bool) -> void:
 		return
 	var crate_node: Node3D = _entity_nodes.get(crate_idx)
 	if crate_node != null and is_instance_valid(crate_node):
-		OutlineLayer.set_recursive(crate_node, enabled)
+		_set_node_outlined(crate_node, enabled)
 
 
 func _refresh_outline_pass_active() -> void:
@@ -1162,9 +1233,14 @@ func _set_node_emissive_boost(node: Node, active: bool) -> void:
 
 
 func _set_click_meta(node: Node, cell: Vector3i) -> void:
-	var area: Area3D = node.get_node_or_null("ClickArea") as Area3D
-	if area != null:
-		area.set_meta("cell", cell)
+	if node is Node3D:
+		var area: Area3D = _get_cached_node_info(node as Node3D)["area"] as Area3D
+		if area != null:
+			area.set_meta("cell", cell)
+		return
+	var fallback_area: Area3D = node.get_node_or_null("ClickArea") as Area3D
+	if fallback_area != null:
+		fallback_area.set_meta("cell", cell)
 
 
 func _rebuild_all_pipes(skip_pusher_idx: int = -1) -> void:
