@@ -261,3 +261,31 @@ UI_COLORBLIND_OFF,Off,关闭
 UI_COLORBLIND_PROTANOPIA,Protanopia,红色弱 / 盲矫正
 UI_COLORBLIND_DEUTERANOPIA,Deuteranopia,绿色弱 / 盲矫正
 UI_COLORBLIND_TRITANOPIA,Tritanopia,蓝黄色弱 / 盲矫正
+UI_HUD_STATES,States,状态
+UI_STATE_TITLE,STATES,状态
+UI_STATE_EMPTY,No saved states yet.,暂无保存的状态。
+UI_STATE_SAVE_CURRENT,Save Current,保存当前
+UI_STATE_PLAY,Play,播放
+UI_STATE_LOAD,Load,载入
+UI_STATE_DELETE,Delete,删除
+UI_STATE_CLOSE,Close,关闭
+UI_STATE_SOLVED,Solved,已通关
+UI_STATE_UNSOLVED,Draft,未通关
+UI_STATE_STEPS,%d steps,%d 步
+UI_STATE_SOURCE_SOLVER,Solver,求解器
+UI_STATE_SOURCE_SOLVED,Solved,已通关
+UI_STATE_SOURCE_DRAFT,Draft #%d,草稿 #%d
+UI_STATE_COPY,Copy to Clipboard,复制到剪切板
+UI_STATE_IMPORT,Import,导入
+UI_STATE_IMPORT_TIP,Import from Clipboard,从剪切板导入
+UI_STATE_RENAME_TIP,Double-click to rename,双击重命名
+UI_PB_START,Jump to Start,回到开头
+UI_PB_PREV,Previous Step,上一步
+UI_PB_PLAY,Play,播放
+UI_PB_PAUSE,Pause,暂停
+UI_PB_NEXT,Next Step,下一步
+UI_PB_END,Jump to End,跳到结尾
+UI_PB_SPEED,Playback Speed,播放速度
+UI_PB_EXIT,Exit Playback,退出回放
+UI_PB_STATUS,Playback: %s · %d steps,回放：%s · %d 步
+UI_PB_STATUS_TIME,Playback: %s · %d steps · %s,回放：%s · %d 步 · %s

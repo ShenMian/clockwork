@@ -39,7 +39,7 @@ const STATUS_KEYS := {
 
 var sfx: SfxPlayer = null
 var status: String = "IDLE"
-var right_margin: float = 14.0
+var right_margin: float = 18.0
 var top_margin: float = 14.0
 var _algorithm_key: String = "UI_ALGO_ASTAR"
 var _strategy_key: String = "UI_STRATEGY_OPTIMAL"
@@ -138,7 +138,7 @@ func update_layout(vp_size: Vector2) -> void:
 	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
 		return
 	var margin: float = right_margin
-	var width: float = minf(264.0, maxf(180.0, vp_size.x - margin * 2.0))
+	var width: float = minf(212.0, maxf(176.0, vp_size.x - margin * 2.0))
 	custom_minimum_size.x = width
 	anchor_left = 1.0
 	anchor_right = 1.0

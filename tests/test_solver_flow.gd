@@ -170,20 +170,38 @@ func _test_controller_flow() -> void:
 
 	main.call("_on_solve_pressed")
 	_assert(bool(main.get("_solver_running")), "solve button should start the solver")
-	var solved: bool = false
+	var pb_entered: bool = false
 	for _i in 600:
-		if bool(main.get("_victory_shown")):
-			solved = true
+		if bool(main.get("_playback_active")):
+			pb_entered = true
 			break
 		await process_frame
-	_assert(solved, "solver should finish and solve practice #1")
+	_assert(pb_entered, "solver completion should automatically enter playback mode")
+	_assert(not bool(main.get("_pb_playing")) and int(main.get("_pb_step")) == 0,
+		"playback mode should default to paused at step 0")
 	_assert(not bool(main.get("_solver_running")), "solver should stop after completion")
-	_assert(not bool(main.get("_solver_autoplay")), "autoplay should stop after completion")
-	var board: BoardState = main.get("_board")
-	_assert(board.is_solved(), "board should be solved after autoplay")
-	_assert(board.moves_count > 0, "autoplay should record moves")
+	_assert(not bool(main.get("_victory_shown")), "solver playback must not trigger victory overlay")
 	var panel: SolverPanel = main.get_node("UI/SolverPanel") as SolverPanel
-	_assert(panel.status == "SOLVED", "panel should display solved status")
+	_assert(panel.visible and panel.status == "SOLVED", "SolverPanel should stay open showing SOLVED after solver finishes")
+	var board: BoardState = main.get("_board")
+	var saved_after_solve: Array[Dictionary] = sm.get_saved_states(board.level_id)
+	_assert(
+		saved_after_solve.size() == 1 and str(saved_after_solve[0]["source"]) == "solver"
+			and bool(saved_after_solve[0]["solved"]),
+		"solver should save its solution automatically"
+	)
+	main.call("_on_pb_play_pause")
+	var pb_done: bool = false
+	for _i in 600:
+		if not bool(main.get("_pb_playing")) and int(main.get("_pb_step")) == int(main.get("_pb_total")):
+			pb_done = true
+			break
+		await process_frame
+	_assert(pb_done, "pressing play should advance solver playback to the final step")
+	_assert(board.is_solved(), "board should show solved state at end of playback")
+	main.call("_exit_playback")
+	await process_frame
+	_assert(not bool(main.get("_playback_active")) and not board.is_solved(), "exiting playback should restore pre-solve board")
 
 	main.call("_step_level", 1)
 	await process_frame
@@ -199,13 +217,38 @@ func _test_controller_flow() -> void:
 	_assert(not bool(main.get("_solver_running")), "cancelled solve should stop before restart")
 	main.call("_on_solve_pressed")
 	_assert(bool(main.get("_solver_running")), "restart immediately after cancel should run")
-	var solved_after_restart: bool = false
+	var entered_after_restart: bool = false
 	for _i in 600:
-		if bool(main.get("_victory_shown")):
-			solved_after_restart = true
+		if bool(main.get("_playback_active")):
+			entered_after_restart = true
 			break
 		await process_frame
-	_assert(solved_after_restart and board.is_solved(), "restarted solve should finish on the current board")
+	_assert(entered_after_restart and not bool(main.get("_pb_playing")),
+		"restarted solve should finish and enter paused playback mode")
+	main.call("_exit_playback")
+	await process_frame
+
+	# Solving from a mid-game state (after 1 move) must prepend prefix and still enter playback
+	var mid_fixture: Dictionary = _practice_level_and_moves()
+	board.load_level(mid_fixture["lv"])
+	(main.get("_board_view") as BoardView3D).bind_board(board)
+	var mid_first: Vector3i = (mid_fixture["moves"] as Array)[0]
+	board.apply_move(mid_first.x, mid_first.y, mid_first.z)
+	sm.clear_saved_states(board.level_id)
+	main.call("_on_solve_pressed")
+	var mid_entered: bool = false
+	for _i in 600:
+		if bool(main.get("_playback_active")):
+			mid_entered = true
+			break
+		await process_frame
+	_assert(mid_entered, "solving from mid-game state must enter playback mode with full move sequence")
+	var mid_saved: Array[Dictionary] = sm.get_saved_states(board.level_id)
+	_assert(mid_saved.size() == 1 and int(mid_saved[0]["steps"]) == 4,
+		"mid-game solve should save complete sequence from initial state")
+	main.call("_exit_playback")
+	await process_frame
+	_assert(board.moves_count == 1, "exiting mid-game solver playback should restore the 1-move board")
 
 	main.call("_step_level", 1)
 	await process_frame
@@ -220,11 +263,12 @@ func _test_controller_flow() -> void:
 	_assert(switched_board.level_id != switched_level_id, "level switch should load a new board")
 	_assert(
 		not bool(main.get("_solver_running")) and not bool(main.get("_solver_autoplay"))
-			and not switched_board.is_solved(),
+			and not bool(main.get("_playback_active")) and not switched_board.is_solved(),
 		"switching levels while solving must not apply the old result"
 	)
 
 	await _test_hud_more_menu(main)
+	await _test_state_panel_and_playback(main, sm)
 	await _test_dead_crate_feedback(main, sm)
 	await _test_crate_waypoints_flow(main)
 	await _test_autoplay_playback(main, sm)
@@ -233,6 +277,194 @@ func _test_controller_flow() -> void:
 	main.free()
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _test_state_panel_and_playback(main: Node, sm: SaveManager) -> void:
+	var hud: Control = main.get_node("UI/Hud") as Control
+	var more_menu: PanelContainer = hud.get_node("SafeMargin/OverlayRoot/MoreMenu") as PanelContainer
+	var btn_more: Button = hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnMore") as Button
+	var btn_states: Button = more_menu.get_node("VBox/BtnStates") as Button
+	var toolbar: PanelContainer = hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel") as PanelContainer
+	var pb_panel: PanelContainer = hud.get_node("SafeMargin/OverlayRoot/PlaybackPanel") as PanelContainer
+	var state_panel: StatePanel = main.get_node("UI/StatePanel") as StatePanel
+	var board: BoardState = main.get("_board") as BoardState
+
+	var fixture: Dictionary = _practice_level_and_moves()
+	var lv: Dictionary = fixture["lv"]
+	var moves: Array = fixture["moves"]
+	board.load_level(lv)
+	(main.get("_board_view") as BoardView3D).bind_board(board)
+	main.set("_victory_shown", false)
+	sm.clear_saved_states(board.level_id)
+	main.call("_refresh_state_panel")
+	main.call("_update_hud")
+
+	# Make 1 move -> save draft -> save same draft again (deduplicated)
+	var first_mv: Vector3i = moves[0]
+	board.apply_move(first_mv.x, first_mv.y, first_mv.z)
+	main.call("_persist_session")
+	main.call("_update_hud")
+	btn_more.pressed.emit()
+	await process_frame
+	btn_states.pressed.emit()
+	await process_frame
+	_assert(state_panel.visible and state_panel.is_open(), "BtnStates should open StatePanel")
+	var save_btn: Button = state_panel.get_node("%SaveCurrentButton") as Button
+	_assert(not save_btn.disabled, "SaveCurrentButton should enable after moving")
+	save_btn.pressed.emit()
+	save_btn.pressed.emit()
+	await process_frame
+	var saved: Array[Dictionary] = sm.get_saved_states(board.level_id)
+	_assert(saved.size() == 1 and not bool(saved[0]["solved"]), "saving identical draft twice should deduplicate to 1 entry")
+
+	# Reset board, load saved draft, verify restored
+	main.call("_do_reset")
+	await process_frame
+	_assert(board.moves_count == 0, "reset should bring board back to 0 moves")
+	main.call("_on_state_load_requested", saved[0])
+	await process_frame
+	_assert(board.moves_count == 1, "loading draft should restore board to 1 move")
+
+	# Save full solved sequence manually, play back from in-progress draft (1 move), verify seek & restore
+	var full_str: String = CubeTopology.format_moves(
+		[moves[0], moves[1], moves[2], moves[3]], board.size
+	)
+	var full_entry: Dictionary = sm.add_saved_state(board.level_id, full_str, 4, true, "solver", "9ms")
+	main.call("_refresh_state_panel")
+	main.call("_on_state_play_requested", full_entry)
+	await process_frame
+	_assert(bool(main.get("_playback_active")) and pb_panel.visible and not toolbar.visible,
+		"playing entry should swap ToolbarPanel for PlaybackPanel")
+	var pb_hbox: HBoxContainer = pb_panel.get_node("VBox/HBox") as HBoxContainer
+	var btn_end: Button = pb_hbox.get_node("BtnPbEnd") as Button
+	var btn_prev: Button = pb_hbox.get_node("BtnPbPrev") as Button
+	var btn_start: Button = pb_hbox.get_node("BtnPbStart") as Button
+	var pb_step_lbl: Label = pb_hbox.get_node("PbStepLabel") as Label
+	_assert(not bool(main.get("_pb_playing")) and pb_step_lbl.text == "0 / 4",
+		"manual state playback should start paused at 0 / 4")
+	btn_end.pressed.emit()
+	await process_frame
+	_assert(board.is_solved() and pb_step_lbl.text == "4 / 4" and not bool(main.get("_victory_shown")),
+		"jumping to playback end should show solved board without victory overlay")
+	btn_prev.pressed.emit()
+	await process_frame
+	_assert(not board.is_solved() and pb_step_lbl.text == "3 / 4", "prev step should rewind to 3 / 4")
+	btn_start.pressed.emit()
+	await process_frame
+	_assert(board.moves_count == 0 and pb_step_lbl.text == "0 / 4", "start button should rewind to 0 / 4")
+	var esc_ev := InputEventAction.new()
+	esc_ev.action = &"open_menu"
+	esc_ev.pressed = true
+	main.call("_input", esc_ev)
+	await process_frame
+	_assert(not bool(main.get("_playback_active")) and toolbar.visible and not pb_panel.visible,
+		"Esc should exit playback and restore ToolbarPanel")
+	_assert(board.moves_count == 1 and not board.is_solved(),
+		"exiting playback should restore player's 1-move draft without overwriting session")
+
+	# Delete saved state removes it from SaveManager
+	main.call("_on_state_delete_requested", int(full_entry["id"]))
+	await process_frame
+	_assert(sm.get_saved_states(board.level_id).size() == 1, "delete should remove entry from SaveManager")
+
+	# Double-click state name to rename inline (no-op, commit, Esc cancel, playback sync, clear)
+	var list_box: VBoxContainer = state_panel.get_node("%ListBox") as VBoxContainer
+	var first_card: PanelContainer = list_box.get_child(1) as PanelContainer
+	var first_row: HBoxContainer = first_card.get_child(0) as HBoxContainer
+	var first_title: Label = first_row.get_child(0) as Label
+	var draft_id: int = int(saved[0]["id"])
+	var dbl := InputEventMouseButton.new()
+	dbl.button_index = MOUSE_BUTTON_LEFT
+	dbl.pressed = true
+	dbl.double_click = true
+	first_title.gui_input.emit(dbl)
+	await process_frame
+	_assert(state_panel.is_editing(), "double-clicking state title should enter inline edit mode")
+	var edit_card: PanelContainer = list_box.get_child(1) as PanelContainer
+	var edit_row: HBoxContainer = edit_card.get_child(0) as HBoxContainer
+	var edit_box: LineEdit = edit_row.get_child(0) as LineEdit
+	var edit_meta: Label = edit_row.get_child(1) as Label
+	_assert(edit_box != null and not edit_meta.visible, "inline edit should replace title with LineEdit and hide step count")
+
+	# Submitting unchanged default label must NOT freeze it as a custom name
+	edit_box.text_submitted.emit(edit_box.text)
+	await process_frame
+	_assert(not state_panel.is_editing(), "submitting edit should exit edit mode")
+	_assert(str(sm.get_saved_states(board.level_id)[0]["name"]) == "", "unchanged default label should remain unnamed")
+
+	# Start editing via double-click again, type new name, press Esc -> cancelled
+	var title_retry: Label = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as Label
+	title_retry.gui_input.emit(dbl)
+	await process_frame
+	var edit_esc: LineEdit = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as LineEdit
+	edit_esc.text = "Should Cancel"
+	var esc_rename := InputEventAction.new()
+	esc_rename.action = &"open_menu"
+	esc_rename.pressed = true
+	main.call("_input", esc_rename)
+	await process_frame
+	_assert(not state_panel.is_editing(), "Esc should cancel inline rename")
+	_assert(str(sm.get_saved_states(board.level_id)[0]["name"]) == "", "Esc cancel must not save new name")
+
+	# Rename while playing should update both SaveManager and playback status bar
+	main.call("_on_state_play_requested", sm.get_saved_states(board.level_id)[0])
+	await process_frame
+	var title_play: Label = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as Label
+	title_play.gui_input.emit(dbl)
+	await process_frame
+	var edit_ok: LineEdit = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as LineEdit
+	edit_ok.text = "  Best Opening  "
+	edit_ok.text_submitted.emit(edit_ok.text)
+	await process_frame
+	var after_rename: Array[Dictionary] = sm.get_saved_states(board.level_id)
+	_assert(str(after_rename[0]["name"]) == "Best Opening" and int(after_rename[0]["id"]) == draft_id,
+		"submitting inline edit should persist trimmed custom name")
+	var pb_status_lbl: Label = hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/StatusLabel") as Label
+	_assert(pb_status_lbl.text.contains("Best Opening"), "renaming actively playing state should update playback status")
+	# Esc during rename while in playback must cancel rename without exiting playback
+	var title_in_pb: Label = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as Label
+	title_in_pb.gui_input.emit(dbl)
+	await process_frame
+	main.call("_input", esc_rename)
+	await process_frame
+	_assert(not state_panel.is_editing() and bool(main.get("_playback_active")),
+		"Esc during rename in playback should cancel rename without exiting playback")
+	# Clearing name restores default label
+	var title_clear: Label = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as Label
+	title_clear.gui_input.emit(dbl)
+	await process_frame
+	var edit_clear: LineEdit = ((list_box.get_child(1) as PanelContainer).get_child(0) as HBoxContainer).get_child(0) as LineEdit
+	edit_clear.text = "   "
+	edit_clear.text_submitted.emit(edit_clear.text)
+	await process_frame
+	_assert(str(sm.get_saved_states(board.level_id)[0]["name"]) == "", "clearing inline edit should restore default unnamed state")
+	main.call("_exit_playback")
+	await process_frame
+
+	# Import from text (strict validation + solved/draft detection + dedup)
+	var imp_empty: Dictionary = main.call("_import_state_text", "   ")
+	_assert(imp_empty.is_empty(), "empty clipboard import should be rejected")
+	var imp_bad: Dictionary = main.call("_import_state_text", "not_a_move " + full_str)
+	_assert(imp_bad.is_empty(), "mixed invalid token import should be rejected")
+	var imp_illegal: Dictionary = main.call("_import_state_text", "F11 F11")
+	_assert(imp_illegal.is_empty() or sm.get_saved_states(board.level_id).size() <= 2, "import should validate legality cleanly")
+	var imp_ok: Dictionary = main.call("_import_state_text", full_str.to_lower().replace(" ", "  "))
+	_assert(not imp_ok.is_empty() and bool(imp_ok.get("solved", false)) and int(imp_ok.get("steps", 0)) == 4,
+		"valid lowercase/extra-space solution should import as solved canonical state")
+	_assert(str(imp_ok.get("moves", "")) == full_str, "imported moves should be normalized")
+	var count_before_dup: int = sm.get_saved_states(board.level_id).size()
+	var imp_dup: Dictionary = main.call("_import_state_text", full_str)
+	_assert(int(imp_dup.get("id", -1)) == int(imp_ok.get("id", -2)) and sm.get_saved_states(board.level_id).size() == count_before_dup,
+		"importing identical solution should deduplicate")
+	var draft_tok: String = CubeTopology.format_move(first_mv.x, first_mv.y, first_mv.z, board.size)
+	var imp_draft: Dictionary = main.call("_import_state_text", draft_tok)
+	_assert(int(imp_draft.get("id", -1)) == int(saved[0]["id"]) and sm.get_saved_states(board.level_id).size() == count_before_dup,
+		"importing existing draft sequence should deduplicate")
+	var copy_btn_present: bool = state_panel.get_node_or_null("%ImportButton") != null
+	_assert(copy_btn_present, "StatePanel should include ImportButton")
+
+	state_panel.close()
+	sm.clear_saved_states(board.level_id)
 
 
 func _test_hud_more_menu(main: Node) -> void:

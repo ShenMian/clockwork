@@ -3,103 +3,115 @@
 [ext_resource type="Theme" uid="uid://1ifwh60txka1" path="res://assets/ui/clockwork_theme.tres" id="1_theme"]
 [ext_resource type="Script" uid="uid://ckvwo8i2n22oe" path="res://src/ui/solver_panel.gd" id="2_script"]
 [ext_resource type="Texture2D" uid="uid://bfwsguagsfojw" path="res://assets/ui/icons/close.svg" id="3_close"]
+[ext_resource type="Shader" uid="uid://jk8ta44tsn2h" path="res://assets/shaders/glass_surface.gdshader" id="4_glass_shader"]
+[ext_resource type="Script" uid="uid://dna11j5b0emfn" path="res://src/ui/glass_surface.gd" id="5_glass"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-content_margin_left = 12.0
-content_margin_top = 10.0
-content_margin_right = 12.0
-content_margin_bottom = 12.0
-bg_color = Color(0.085, 0.1, 0.128, 0.94)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.85, 0.88, 0.94, 0.18)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0, 0, 0, 0.4)
-shadow_size = 8
-shadow_offset = Vector2(0, 3)
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_panel"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_glass"]
+shader = ExtResource("4_glass_shader")
+shader_parameter/rect_size = Vector2(212, 180)
+shader_parameter/corner_radius = 4.0
+shader_parameter/blur_lod = 2.0
+shader_parameter/blur_radius = 6.0
+shader_parameter/pixel_ratio = 1.6563192904656319
+shader_parameter/tint_color = Color(0.09, 0.105, 0.135, 1)
+shader_parameter/tint_amount = 0.62
+shader_parameter/border_color = Color(0.85, 0.88, 0.94, 0.12)
+shader_parameter/border_width = 1.0
+shader_parameter/saturation = 1.0
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_close"]
-content_margin_left = 5.0
-content_margin_top = 5.0
-content_margin_right = 5.0
-content_margin_bottom = 5.0
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_close_pressed"]
-content_margin_left = 5.0
-content_margin_top = 5.0
-content_margin_right = 5.0
-content_margin_bottom = 5.0
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
 bg_color = Color(0.91, 0.72, 0.29, 0.18)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_close_hover"]
-content_margin_left = 5.0
-content_margin_top = 5.0
-content_margin_right = 5.0
-content_margin_bottom = 5.0
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
 bg_color = Color(1, 1, 1, 0.1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_section"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.135, 0.155, 0.19, 0.72)
+content_margin_left = 8.0
+content_margin_top = 5.0
+content_margin_right = 8.0
+content_margin_bottom = 5.0
+bg_color = Color(1, 1, 1, 0.045)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.85, 0.88, 0.94, 0.07)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
+border_color = Color(0.85, 0.88, 0.94, 0.08)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [node name="SolverPanel" type="PanelContainer" unique_id=1407198856]
 visible = false
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -278.0
+offset_left = -230.0
 offset_top = 14.0
-offset_right = -14.0
+offset_right = -18.0
 grow_horizontal = 0
 theme = ExtResource("1_theme")
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme_override_styles/panel = SubResource("StyleBoxEmpty_panel")
 script = ExtResource("2_script")
 
-[node name="VBox" type="VBoxContainer" parent="." unique_id=1857800952]
+[node name="Glass" type="Control" parent="." unique_id=1833647686]
+material = SubResource("ShaderMaterial_glass")
 layout_mode = 2
-theme_override_constants/separation = 8
+mouse_filter = 2
+script = ExtResource("5_glass")
+corner_radius = 4.0
 
-[node name="Header" type="HBoxContainer" parent="VBox" unique_id=565247822]
+[node name="Content" type="MarginContainer" parent="." unique_id=2107538619]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
 
-[node name="TitleLabel" type="Label" parent="VBox/Header" unique_id=893257437]
+[node name="VBox" type="VBoxContainer" parent="Content" unique_id=1857800952]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Header" type="HBoxContainer" parent="Content/VBox" unique_id=565247822]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TitleLabel" type="Label" parent="Content/VBox/Header" unique_id=893257437]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.91, 0.72, 0.29, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 14
 text = "SOLVER"
 vertical_alignment = 1
 
-[node name="CloseButton" type="Button" parent="VBox/Header" unique_id=276979393]
+[node name="CloseButton" type="Button" parent="Content/VBox/Header" unique_id=276979393]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 size_flags_vertical = 4
 tooltip_text = "Close"
@@ -112,152 +124,152 @@ icon = ExtResource("3_close")
 icon_alignment = 1
 expand_icon = true
 
-[node name="Section" type="PanelContainer" parent="VBox" unique_id=2029091502]
+[node name="Section" type="PanelContainer" parent="Content/VBox" unique_id=2029091502]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_section")
 
-[node name="Rows" type="VBoxContainer" parent="VBox/Section" unique_id=930986513]
+[node name="Rows" type="VBoxContainer" parent="Content/VBox/Section" unique_id=930986513]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 2
 
-[node name="StatusRow" type="HBoxContainer" parent="VBox/Section/Rows" unique_id=2077827761]
+[node name="StatusRow" type="HBoxContainer" parent="Content/VBox/Section/Rows" unique_id=2077827761]
 layout_mode = 2
 
-[node name="StatusCaption" type="Label" parent="VBox/Section/Rows/StatusRow" unique_id=1662838699]
+[node name="StatusCaption" type="Label" parent="Content/VBox/Section/Rows/StatusRow" unique_id=1662838699]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+theme_override_font_sizes/font_size = 12
 text = "STATUS"
 
-[node name="StatusLabel" type="Label" parent="VBox/Section/Rows/StatusRow" unique_id=876672778]
+[node name="StatusLabel" type="Label" parent="Content/VBox/Section/Rows/StatusRow" unique_id=876672778]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "IDLE"
 horizontal_alignment = 2
 
-[node name="AlgorithmRow" type="HBoxContainer" parent="VBox/Section/Rows" unique_id=621956492]
+[node name="AlgorithmRow" type="HBoxContainer" parent="Content/VBox/Section/Rows" unique_id=621956492]
 layout_mode = 2
 
-[node name="AlgorithmCaption" type="Label" parent="VBox/Section/Rows/AlgorithmRow" unique_id=1061248353]
+[node name="AlgorithmCaption" type="Label" parent="Content/VBox/Section/Rows/AlgorithmRow" unique_id=1061248353]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+theme_override_font_sizes/font_size = 12
 text = "ALGORITHM"
 
-[node name="AlgorithmValue" type="Label" parent="VBox/Section/Rows/AlgorithmRow" unique_id=1853323543]
+[node name="AlgorithmValue" type="Label" parent="Content/VBox/Section/Rows/AlgorithmRow" unique_id=1853323543]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "A*"
 horizontal_alignment = 2
 
-[node name="StrategyRow" type="HBoxContainer" parent="VBox/Section/Rows" unique_id=1410614478]
+[node name="StrategyRow" type="HBoxContainer" parent="Content/VBox/Section/Rows" unique_id=1410614478]
 layout_mode = 2
 
-[node name="StrategyCaption" type="Label" parent="VBox/Section/Rows/StrategyRow" unique_id=460349542]
+[node name="StrategyCaption" type="Label" parent="Content/VBox/Section/Rows/StrategyRow" unique_id=460349542]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+theme_override_font_sizes/font_size = 12
 text = "STRATEGY"
 
-[node name="StrategyValue" type="Label" parent="VBox/Section/Rows/StrategyRow" unique_id=1005926934]
+[node name="StrategyValue" type="Label" parent="Content/VBox/Section/Rows/StrategyRow" unique_id=1005926934]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "Optimal"
 horizontal_alignment = 2
 
-[node name="StatsTop" type="HBoxContainer" parent="VBox" unique_id=2107212220]
+[node name="StatsTop" type="HBoxContainer" parent="Content/VBox" unique_id=2107212220]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 6
 
-[node name="SpeedBox" type="VBoxContainer" parent="VBox/StatsTop" unique_id=1449860889]
+[node name="SpeedBox" type="VBoxContainer" parent="Content/VBox/StatsTop" unique_id=1449860889]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="SpeedCaption" type="Label" parent="VBox/StatsTop/SpeedBox" unique_id=1329367279]
+[node name="SpeedCaption" type="Label" parent="Content/VBox/StatsTop/SpeedBox" unique_id=1329367279]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+theme_override_font_sizes/font_size = 10
 text = "SPEED"
 horizontal_alignment = 1
 
-[node name="SpeedValue" type="Label" parent="VBox/StatsTop/SpeedBox" unique_id=2007587675]
+[node name="SpeedValue" type="Label" parent="Content/VBox/StatsTop/SpeedBox" unique_id=2007587675]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 14
 text = "—"
 horizontal_alignment = 1
 
-[node name="TimeBox" type="VBoxContainer" parent="VBox/StatsTop" unique_id=688241835]
+[node name="TimeBox" type="VBoxContainer" parent="Content/VBox/StatsTop" unique_id=688241835]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="TimeCaption" type="Label" parent="VBox/StatsTop/TimeBox" unique_id=954276743]
+[node name="TimeCaption" type="Label" parent="Content/VBox/StatsTop/TimeBox" unique_id=954276743]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+theme_override_font_sizes/font_size = 10
 text = "TIME"
 horizontal_alignment = 1
 
-[node name="TimeValue" type="Label" parent="VBox/StatsTop/TimeBox" unique_id=1731746337]
+[node name="TimeValue" type="Label" parent="Content/VBox/StatsTop/TimeBox" unique_id=1731746337]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 14
 text = "0ms"
 horizontal_alignment = 1
 
-[node name="StatsBottom" type="HBoxContainer" parent="VBox" unique_id=2060905536]
+[node name="StatsBottom" type="HBoxContainer" parent="Content/VBox" unique_id=2060905536]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 6
 
-[node name="ExpandedBox" type="VBoxContainer" parent="VBox/StatsBottom" unique_id=974181297]
+[node name="ExpandedBox" type="VBoxContainer" parent="Content/VBox/StatsBottom" unique_id=974181297]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="ExpandedCaption" type="Label" parent="VBox/StatsBottom/ExpandedBox" unique_id=362394973]
+[node name="ExpandedCaption" type="Label" parent="Content/VBox/StatsBottom/ExpandedBox" unique_id=362394973]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+theme_override_font_sizes/font_size = 10
 text = "EXPANDED"
 horizontal_alignment = 1
 
-[node name="ExpandedValue" type="Label" parent="VBox/StatsBottom/ExpandedBox" unique_id=2064665290]
+[node name="ExpandedValue" type="Label" parent="Content/VBox/StatsBottom/ExpandedBox" unique_id=2064665290]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 14
 text = "0"
 horizontal_alignment = 1
 
-[node name="GeneratedBox" type="VBoxContainer" parent="VBox/StatsBottom" unique_id=1337180218]
+[node name="GeneratedBox" type="VBoxContainer" parent="Content/VBox/StatsBottom" unique_id=1337180218]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="GeneratedCaption" type="Label" parent="VBox/StatsBottom/GeneratedBox" unique_id=38350577]
+[node name="GeneratedCaption" type="Label" parent="Content/VBox/StatsBottom/GeneratedBox" unique_id=38350577]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.64, 0.68, 0.75, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+theme_override_font_sizes/font_size = 10
 text = "GENERATED"
 horizontal_alignment = 1
 
-[node name="GeneratedValue" type="Label" parent="VBox/StatsBottom/GeneratedBox" unique_id=2072438070]
+[node name="GeneratedValue" type="Label" parent="Content/VBox/StatsBottom/GeneratedBox" unique_id=2072438070]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 14
 text = "0"
 horizontal_alignment = 1

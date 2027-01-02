@@ -26,6 +26,9 @@ var _diff_active_style: StyleBoxFlat = null
 const CUSTOM_LEVEL_CARD_SCENE: PackedScene = preload("res://scenes/ui/custom_level_card.tscn")
 const TEX_STAR_FILLED: Texture2D = preload("res://assets/ui/icons/star_filled.svg")
 const TEX_STAR_EMPTY: Texture2D = preload("res://assets/ui/icons/star_empty.svg")
+const TEX_PB_PLAY: Texture2D = preload("res://assets/ui/icons/playtest.svg")
+const TEX_PB_PAUSE: Texture2D = preload("res://assets/ui/icons/pause.svg")
+const PB_SPEEDS: Array[float] = [0.5, 1.0, 2.0]
 const COL_STAR_GOLD: Color = Color(0.91, 0.72, 0.29, 1.0)
 const COL_STAR_EMPTY: Color = Color(0.55, 0.59, 0.66, 0.75)
 const DIFF_NORMAL_STYLE: StyleBoxFlat = preload("res://assets/ui/style_diff_normal.tres")
@@ -61,6 +64,18 @@ var _solve_tween: Tween = null
 var _more_menu_open: bool = false
 var _more_menu_tween: Tween = null
 var _victory_chime_tween: Tween = null
+var _solver_started_at_ms: int = 0
+var _playback_active: bool = false
+var _pb_playing: bool = false
+var _pb_step: int = 0
+var _pb_total: int = 0
+var _pb_speed_idx: int = 1
+var _pb_entry: Dictionary = {}
+var _pb_moves: Array[Vector3i] = []
+var _pb_restore_moves: String = ""
+var _pb_step_pending: bool = false
+var _pb_stepping: bool = false
+var _pb_generation: int = 0
 var _selected_crate: Vector3i = Vector3i(-1, -1, -1)
 var _waypoint_moves: Dictionary = {} # Vector3i -> Array[Vector3i]
 var _waypoint_trajectories: Dictionary = {} # Vector3i -> Array[Vector3i]
@@ -101,6 +116,7 @@ var _custom_cards: Array[LevelPreviewCard] = []
 @onready var _victory_overlay: Control = $UI/VictoryOverlay
 @onready var _settings_overlay: SettingsOverlay = $UI/SettingsOverlay
 @onready var _solver_panel: SolverPanel = $UI/SolverPanel
+@onready var _state_panel: StatePanel = $UI/StatePanel
 @onready var _level_editor: LevelEditorController = $UI/LevelEditor
 
 
@@ -111,6 +127,15 @@ func _ready() -> void:
 	_setup_deadlock_fx()
 	if _solver_panel != null:
 		_solver_panel.sfx = _sfx
+	if _state_panel != null:
+		_state_panel.sfx = _sfx
+		_state_panel.play_requested.connect(_on_state_play_requested)
+		_state_panel.load_requested.connect(_on_state_load_requested)
+		_state_panel.copy_requested.connect(_on_state_copy_requested)
+		_state_panel.delete_requested.connect(_on_state_delete_requested)
+		_state_panel.rename_requested.connect(_on_state_rename_requested)
+		_state_panel.save_requested.connect(_on_state_save_requested)
+		_state_panel.import_requested.connect(_on_state_import_requested)
 	_settings_overlay.setup(_save, _sfx)
 	_settings_overlay.settings_changed.connect(_on_settings_changed)
 	_settings_overlay.close_requested.connect(_close_settings)
@@ -231,6 +256,10 @@ func _refresh_localized_ui() -> void:
 
 	if _solver_panel != null:
 		_solver_panel.refresh_translations()
+	if _state_panel != null:
+		_state_panel.refresh_translations()
+	if _playback_active:
+		_update_playback_ui()
 
 	if _level_editor != null:
 		_level_editor.refresh_translations()
@@ -521,6 +550,30 @@ func _layout_hud(is_portrait: bool, inset_top: int, inset_bottom: int, inset_lef
 					(child as Button).custom_minimum_size = Vector2(40, 40)
 					(child as Button).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
+	var pb_panel: PanelContainer = _get_playback_panel()
+	if pb_panel != null:
+		if is_portrait:
+			pb_panel.anchor_left = 0.0
+			pb_panel.anchor_right = 1.0
+			pb_panel.anchor_top = 1.0
+			pb_panel.anchor_bottom = 1.0
+			pb_panel.offset_left = 0.0
+			pb_panel.offset_right = 0.0
+			pb_panel.offset_top = -66.0
+			pb_panel.offset_bottom = 0.0
+		else:
+			pb_panel.anchor_left = 1.0
+			pb_panel.anchor_right = 1.0
+			pb_panel.anchor_top = 1.0
+			pb_panel.anchor_bottom = 1.0
+			pb_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			pb_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+			pb_panel.offset_left = 0.0
+			pb_panel.offset_right = 0.0
+			pb_panel.offset_top = 0.0
+			pb_panel.offset_bottom = 0.0
+			pb_panel.reset_size()
+
 
 func _layout_level_select(is_portrait: bool, inset_top: int, inset_bottom: int, inset_left: int, inset_right: int) -> void:
 	var lvl_margin: MarginContainer = _level_select.get_node_or_null("Margin") as MarginContainer
@@ -548,6 +601,8 @@ func _layout_overlays(vp_size: Vector2) -> void:
 		_settings_overlay.update_layout()
 	if _solver_panel != null:
 		_solver_panel.update_layout(vp_size)
+	if _state_panel != null:
+		_state_panel.update_layout(vp_size)
 
 
 func _connect_world() -> void:
@@ -568,7 +623,7 @@ func _connect_world() -> void:
 func _on_cell_hovered(face: int, row: int, col: int) -> void:
 	if (
 		_screen != Screen.GAMEPLAY or _victory_overlay.visible or _settings_overlay.visible
-		or _solver_running or _solver_autoplay
+		or _solver_running or _solver_autoplay or _playback_active
 	):
 		_board_view.set_hovered_waypoint(Vector3i(-1, -1, -1))
 		_board_view.set_hovered_crate(Vector3i(-1, -1, -1))
@@ -643,8 +698,10 @@ func _connect_ui() -> void:
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndoAll").pressed.connect(_do_undo_all)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnMore").pressed.connect(_on_more_pressed)
 	_hud.get_node("SafeMargin/OverlayRoot/MoreMenu/VBox/BtnRedoAll").pressed.connect(_do_redo_all)
+	_hud.get_node("SafeMargin/OverlayRoot/MoreMenu/VBox/BtnStates").pressed.connect(_on_more_states_pressed)
 	_hud.get_node("SafeMargin/OverlayRoot/MoreMenu/VBox/BtnSolve").pressed.connect(_on_more_solve_pressed)
 	_hud.get_node("MoreBackdrop").gui_input.connect(_on_more_backdrop_gui_input)
+	_connect_playback_ui()
 
 	# Victory Overlay
 	_victory_overlay.get_node("Center/Card/VBox/BtnNext").pressed.connect(func() -> void:
@@ -714,6 +771,9 @@ func _show_screen(scr: Screen) -> void:
 		_clear_crate_selection()
 		_stop_solver()
 		_solver_panel.close()
+		_exit_playback()
+		if _state_panel != null:
+			_state_panel.close()
 	if leaving_editor and _level_editor != null:
 		_level_editor.deactivate()
 		_restore_world_from_editor()
@@ -861,6 +921,9 @@ func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
 	_clear_crate_selection()
 	_stop_solver()
 	_solver_panel.close()
+	_exit_playback()
+	if _state_panel != null:
+		_state_panel.close()
 	_playing_custom = false
 	_custom_current_entry = {}
 	if diff.is_empty():
@@ -900,6 +963,7 @@ func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
 	if save_meta:
 		_save.set_last_played(_current_mode, pack_name, _board.level_id)
 		_persist_session()
+	_refresh_state_panel()
 	_update_hud()
 
 
@@ -953,8 +1017,40 @@ func _process(_delta: float) -> void:
 	_solver_panel.update_stats(int(outcome["expanded"]), int(outcome["generated"]))
 	_solver_panel.finish(status)
 	if status == "SOLVED":
+		var elapsed_sec: float = maxf(0.0, float(Time.get_ticks_msec() - _solver_started_at_ms) / 1000.0)
+		var meta: String = SolverPanel.format_duration(elapsed_sec)
+		var sol_moves: Array = outcome.get("moves", [])
+		var sol_str: String = str(outcome.get("solution", "")).strip_edges()
+		if sol_str.is_empty() and not sol_moves.is_empty():
+			var typed_sol: Array[Vector3i] = []
+			for mv in sol_moves:
+				if mv is Vector3i:
+					typed_sol.append(mv as Vector3i)
+			sol_str = CubeTopology.format_moves(typed_sol, _board.size)
+		var prefix_str: String = _board.get_moves_notation().strip_edges()
+		var full_str: String = sol_str if prefix_str.is_empty() else (
+			prefix_str if sol_str.is_empty() else (prefix_str + " " + sol_str)
+		)
+		var total_steps: int = _board.moves_count + sol_moves.size()
+		var saved_entry: Dictionary = {}
+		if not _playing_custom and not _board.level_id.is_empty() and not full_str.is_empty():
+			saved_entry = _save.add_saved_state(
+				_board.level_id, full_str, maxi(1, total_steps), true, "solver", meta
+			)
+			_mark_save_dirty()
+			_refresh_state_panel()
+		elif not full_str.is_empty():
+			saved_entry = {
+				"id": -1,
+				"moves": full_str,
+				"steps": maxi(1, total_steps),
+				"solved": true,
+				"source": "solver",
+				"meta": meta,
+			}
 		_sfx.play_solver_solved()
-		_start_autoplay(outcome["moves"])
+		if not saved_entry.is_empty():
+			_start_playback(saved_entry)
 	elif status == "NO_SOLUTION":
 		_sfx.play_solver_fail()
 		_flash_solve_button_error()
@@ -975,6 +1071,10 @@ func _on_solve_pressed() -> void:
 		return
 	_clear_crate_selection()
 	_clear_click_queue()
+	if _playback_active:
+		_exit_playback()
+	if _state_panel != null:
+		_state_panel.close()
 	var options: Dictionary = AlgorithmBridge.solve_options(_save)
 	var started: Dictionary = _solver.start_solve(_board.size, _board.cells, _board.dest, options)
 	_solver_panel.open(
@@ -982,6 +1082,7 @@ func _on_solve_pressed() -> void:
 	)
 	if bool(started.get("ok", false)):
 		_sfx.play_solver_start()
+		_solver_started_at_ms = Time.get_ticks_msec()
 		_solver_running = true
 		set_process(true)
 		_start_solve_pulse()
@@ -1103,7 +1204,7 @@ func _clear_crate_selection() -> void:
 func _on_cell_clicked(face: int, row: int, col: int) -> void:
 	if (
 		_screen != Screen.GAMEPLAY or _victory_overlay.visible or _settings_overlay.visible
-		or _solver_running or _solver_autoplay
+		or _solver_running or _solver_autoplay or _playback_active
 	):
 		return
 	if _board_view.is_animating():
@@ -1133,7 +1234,13 @@ func _on_cell_clicked(face: int, row: int, col: int) -> void:
 
 
 func _on_animation_finished() -> void:
-	if _autoplay_stepping:
+	if _autoplay_stepping or _pb_stepping:
+		return
+	if _playback_active:
+		if _pb_step >= _pb_total:
+			_set_pb_playing(false)
+		elif _pb_playing:
+			_schedule_pb_step()
 		return
 	if _board.is_solved() and not _victory_shown and _screen == Screen.GAMEPLAY:
 		if _solver_autoplay:
@@ -1171,6 +1278,13 @@ func _try_activate(face: int, row: int, col: int) -> void:
 		_sfx.play_blocked()
 		return
 
+	_play_move_sfx(ev)
+	_persist_session()
+	_update_hud()
+	_board_view.play_move_event(ev)
+
+
+func _play_move_sfx(ev: Dictionary) -> void:
 	var ev_type: String = str(ev.get("type", ""))
 	var length: int = int(ev.get("length", 1))
 	if ev_type == "expand":
@@ -1186,12 +1300,10 @@ func _try_activate(face: int, row: int, col: int) -> void:
 		_sfx.play_target_leave()
 	_prev_satisfied_count = new_sat
 
-	_persist_session()
-	_update_hud()
-	_board_view.play_move_event(ev)
-
 
 func _on_level_solved() -> void:
+	if _playback_active:
+		return
 	_set_more_menu_open(false)
 	_clear_crate_selection()
 	_victory_shown = true
@@ -1250,6 +1362,11 @@ func _on_level_solved() -> void:
 		detail.text = tr("UI_VICTORY_DETAIL") % [_board.moves_count, _board.par, best]
 
 	if not _playing_custom:
+		if not _board.level_id.is_empty() and _board.moves_count > 0:
+			_save.add_saved_state(
+				_board.level_id, _board.get_moves_notation(), _board.moves_count, true, "player", ""
+			)
+			_refresh_state_panel()
 		_save.clear_level_session(_board.level_id)
 		_save.clear_active_session()
 		_save.save_to_disk()
@@ -1260,7 +1377,7 @@ func _on_level_solved() -> void:
 
 
 func _do_undo() -> void:
-	if _screen != Screen.GAMEPLAY or _victory_overlay.visible:
+	if _screen != Screen.GAMEPLAY or _victory_overlay.visible or _playback_active:
 		return
 	_clear_crate_selection()
 	if _solver_running or _solver_autoplay:
@@ -1275,7 +1392,7 @@ func _do_undo() -> void:
 
 
 func _do_redo() -> void:
-	if _screen != Screen.GAMEPLAY or _victory_overlay.visible:
+	if _screen != Screen.GAMEPLAY or _victory_overlay.visible or _playback_active:
 		return
 	_clear_crate_selection()
 	if _solver_running or _solver_autoplay:
@@ -1290,7 +1407,7 @@ func _do_redo() -> void:
 
 
 func _do_undo_all() -> void:
-	if _screen != Screen.GAMEPLAY or _victory_overlay.visible:
+	if _screen != Screen.GAMEPLAY or _victory_overlay.visible or _playback_active:
 		return
 	_stop_victory_chime_tween()
 	_set_more_menu_open(false)
@@ -1307,7 +1424,7 @@ func _do_undo_all() -> void:
 
 
 func _do_redo_all() -> void:
-	if _screen != Screen.GAMEPLAY or _victory_overlay.visible:
+	if _screen != Screen.GAMEPLAY or _victory_overlay.visible or _playback_active:
 		return
 	_set_more_menu_open(false)
 	_clear_crate_selection()
@@ -1323,7 +1440,7 @@ func _do_redo_all() -> void:
 
 
 func _do_reset() -> void:
-	if _screen != Screen.GAMEPLAY:
+	if _screen != Screen.GAMEPLAY or _playback_active:
 		return
 	_stop_victory_chime_tween()
 	_set_more_menu_open(false)
@@ -1391,6 +1508,12 @@ func _update_hud() -> void:
 		btn_redo.disabled = custom_solver_busy or not _board.can_redo()
 		btn_undo_all.disabled = custom_solver_busy or not _board.can_undo()
 		_update_hud_more_tools(custom_solver_busy)
+		if _state_panel != null:
+			_state_panel.set_can_save_current(not _playback_active and _board.moves_count > 0)
+		if _playback_active:
+			_update_playback_ui()
+		else:
+			_set_toolbar_mode(false)
 		return
 	lv_title.text = "%s #%d" % [GameCatalog.get_difficulty_label(_selected_diff), _current_level_index]
 	if _current_mode == SaveManager.MODE_RELAX:
@@ -1419,6 +1542,12 @@ func _update_hud() -> void:
 	btn_redo.disabled = solver_busy or not _board.can_redo()
 	btn_undo_all.disabled = solver_busy or not _board.can_undo()
 	_update_hud_more_tools(solver_busy)
+	if _state_panel != null:
+		_state_panel.set_can_save_current(not _playback_active and _board.moves_count > 0)
+	if _playback_active:
+		_update_playback_ui()
+	else:
+		_set_toolbar_mode(false)
 
 
 func _update_hud_more_tools(solver_busy: bool) -> void:
@@ -1475,6 +1604,21 @@ func _on_more_pressed() -> void:
 func _on_more_solve_pressed() -> void:
 	_set_more_menu_open(false)
 	_on_solve_pressed()
+
+
+func _on_more_states_pressed() -> void:
+	_set_more_menu_open(false)
+	if _state_panel == null:
+		return
+	if _state_panel.is_open():
+		_sfx.play_ui_back()
+		_state_panel.close()
+	else:
+		if _solver_panel != null:
+			_solver_panel.close()
+		_refresh_state_panel()
+		_state_panel.set_can_save_current(not _playback_active and _board.moves_count > 0)
+		_state_panel.open()
 
 
 func _on_more_backdrop_gui_input(event: InputEvent) -> void:
@@ -1683,9 +1827,20 @@ func _toggle_fullscreen() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _screen == Screen.GAMEPLAY and _more_menu_open and event.is_action_pressed("open_menu"):
+	if (
+		_screen == Screen.GAMEPLAY and _state_panel != null and _state_panel.is_editing()
+		and event.is_action_pressed("open_menu")
+	):
+		_sfx.play_ui_back()
+		_state_panel.cancel_edit()
+		get_viewport().set_input_as_handled()
+	elif _screen == Screen.GAMEPLAY and _more_menu_open and event.is_action_pressed("open_menu"):
 		_sfx.play_ui_back()
 		_set_more_menu_open(false)
+		get_viewport().set_input_as_handled()
+	elif _screen == Screen.GAMEPLAY and _playback_active and event.is_action_pressed("open_menu"):
+		_sfx.play_ui_back()
+		_exit_playback()
 		get_viewport().set_input_as_handled()
 
 
@@ -1831,7 +1986,437 @@ func _play_custom_entry(entry: Dictionary, show_screen: bool) -> void:
 	_camera_rig.set_board_size(_board.size)
 	_board_view.bind_board(_board)
 	_prev_satisfied_count = _count_satisfied_targets()
+	_prev_satisfied_count = _count_satisfied_targets()
+	_refresh_state_panel()
 	if show_screen:
 		_show_screen(Screen.GAMEPLAY)
 	else:
 		_update_hud()
+
+
+# --- Saved States & Read-Only Playback Engine ---
+
+func _get_toolbar_panel() -> PanelContainer:
+	return _hud.get_node_or_null("SafeMargin/OverlayRoot/ToolbarPanel") as PanelContainer
+
+
+func _get_playback_panel() -> PanelContainer:
+	return _hud.get_node_or_null("SafeMargin/OverlayRoot/PlaybackPanel") as PanelContainer
+
+
+func _connect_playback_ui() -> void:
+	var pb: PanelContainer = _get_playback_panel()
+	if pb == null:
+		return
+	var scrubber: HSlider = pb.get_node("VBox/PbScrubber") as HSlider
+	var hbox: HBoxContainer = pb.get_node("VBox/HBox") as HBoxContainer
+	scrubber.value_changed.connect(_on_pb_scrubber_changed)
+	(hbox.get_node("BtnPbStart") as Button).pressed.connect(func() -> void:
+		_sfx.play_ui_click()
+		_set_pb_playing(false)
+		_pb_seek_to(0)
+	)
+	(hbox.get_node("BtnPbPrev") as Button).pressed.connect(func() -> void:
+		_sfx.play_ui_click()
+		_set_pb_playing(false)
+		_pb_seek_to(_pb_step - 1)
+	)
+	(hbox.get_node("BtnPbPlayPause") as Button).pressed.connect(_on_pb_play_pause)
+	(hbox.get_node("BtnPbNext") as Button).pressed.connect(func() -> void:
+		_sfx.play_ui_click()
+		_set_pb_playing(false)
+		if _pb_step >= _pb_total:
+			return
+		if _board_view.is_animating():
+			_pb_seek_to(_pb_step + 1)
+		else:
+			_pb_advance_one_animated()
+	)
+	(hbox.get_node("BtnPbEnd") as Button).pressed.connect(func() -> void:
+		_sfx.play_ui_click()
+		_set_pb_playing(false)
+		_pb_seek_to(_pb_total)
+	)
+	(hbox.get_node("BtnPbSpeed") as Button).pressed.connect(_on_pb_speed_cycle)
+	(hbox.get_node("BtnPbExit") as Button).pressed.connect(func() -> void:
+		_sfx.play_ui_back()
+		_exit_playback()
+	)
+
+
+func _set_toolbar_mode(playback: bool) -> void:
+	var toolbar: PanelContainer = _get_toolbar_panel()
+	var pb: PanelContainer = _get_playback_panel()
+	if toolbar != null:
+		toolbar.visible = not playback
+	if pb != null:
+		pb.visible = playback
+
+
+func _refresh_state_panel() -> void:
+	if _state_panel == null:
+		return
+	if _playing_custom or _board.level_id.is_empty():
+		_state_panel.set_entries([])
+		return
+	_state_panel.set_entries(_save.get_saved_states(_board.level_id))
+
+
+func _validate_moves_sequence(moves_str: String) -> Array[Vector3i]:
+	var parsed: Array[Vector3i] = CubeTopology.parse_moves(moves_str, _board.size)
+	if parsed.is_empty() or _board.initial_cells.is_empty() or _board.dest.is_empty():
+		return []
+	var scratch := BoardState.new()
+	var loaded: bool = scratch.load_level({
+		"ok": true,
+		"id": _board.level_id,
+		"size": _board.size,
+		"par": _board.par,
+		"cells": _board.initial_cells,
+		"dest": _board.dest,
+	})
+	if not loaded:
+		return []
+	for mv in parsed:
+		var ev: Dictionary = scratch.apply_move(mv.x, mv.y, mv.z, false)
+		if not bool(ev.get("ok", false)):
+			return []
+	return parsed
+
+
+func _apply_playback_speed_to_view() -> void:
+	if not _playback_active:
+		return
+	var anim_on: bool = _save.get_animations_enabled()
+	_board_view.animations_enabled = anim_on
+	if anim_on:
+		var spd: float = PB_SPEEDS[_pb_speed_idx]
+		_board_view.step_duration = clampf(
+			BASE_STEP_DURATION * _save.get_animation_duration_scale() / spd, 0.01, 1.0
+		)
+
+
+func _on_state_save_requested() -> void:
+	if _state_panel == null or _playback_active or _board.moves_count <= 0:
+		return
+	if _playing_custom or _board.level_id.is_empty():
+		return
+	var solved: bool = _board.is_solved()
+	var source: String = "player" if solved else "draft"
+	var moves_str: String = _board.get_moves_notation()
+	var existed: bool = _save.has_saved_state(_board.level_id, moves_str)
+	_save.add_saved_state(
+		_board.level_id, moves_str, _board.moves_count, solved, source, ""
+	)
+	if not existed:
+		_mark_save_dirty()
+		_refresh_state_panel()
+
+
+func _on_state_copy_requested(entry: Dictionary) -> void:
+	var moves_str: String = str(entry.get("moves", "")).strip_edges()
+	if moves_str.is_empty():
+		return
+	DisplayServer.clipboard_set(moves_str)
+
+
+func _on_state_import_requested() -> void:
+	var raw: String = DisplayServer.clipboard_get().strip_edges()
+	_import_state_text(raw)
+
+
+func _import_state_text(raw: String) -> Dictionary:
+	if raw.is_empty():
+		return {}
+	if _playing_custom or _board.level_id.is_empty() or _board.initial_cells.is_empty() or _board.dest.is_empty():
+		return {}
+	var normalized: String = raw.replace("\r", " ").replace("\n", " ").replace("\t", " ")
+	var tokens: PackedStringArray = normalized.split(" ", false)
+	if tokens.is_empty():
+		return {}
+	var parsed: Array[Vector3i] = []
+	for tok in tokens:
+		var mv: Vector3i = CubeTopology.parse_move(tok, _board.size)
+		if mv.x < 0:
+			return {}
+		parsed.append(mv)
+	var scratch := BoardState.new()
+	var loaded: bool = scratch.load_level({
+		"ok": true,
+		"id": _board.level_id,
+		"size": _board.size,
+		"par": _board.par,
+		"cells": _board.initial_cells,
+		"dest": _board.dest,
+	})
+	if not loaded:
+		return {}
+	for mv in parsed:
+		var ev: Dictionary = scratch.apply_move(mv.x, mv.y, mv.z, false)
+		if not bool(ev.get("ok", false)):
+			return {}
+	var solved: bool = scratch.is_solved()
+	var canonical_moves: String = CubeTopology.format_moves(parsed, _board.size)
+	var existed: bool = _save.has_saved_state(_board.level_id, canonical_moves)
+	var entry: Dictionary = _save.add_saved_state(
+		_board.level_id, canonical_moves, parsed.size(), solved, "player" if solved else "draft", ""
+	)
+	if not existed:
+		_mark_save_dirty()
+		_refresh_state_panel()
+	return entry
+
+
+func _on_state_rename_requested(entry_id: int, new_name: String) -> void:
+	if _playing_custom or _board.level_id.is_empty():
+		return
+	if _save.rename_saved_state(_board.level_id, entry_id, new_name):
+		_mark_save_dirty()
+		if _playback_active and int(_pb_entry.get("id", -1)) == entry_id:
+			_pb_entry["name"] = new_name.strip_edges()
+			_update_playback_ui()
+		_refresh_state_panel()
+
+
+func _on_state_delete_requested(entry_id: int) -> void:
+	if _playing_custom or _board.level_id.is_empty():
+		return
+	if _save.remove_saved_state(_board.level_id, entry_id):
+		_mark_save_dirty()
+		if _playback_active and int(_pb_entry.get("id", -1)) == entry_id:
+			if _state_panel != null:
+				_state_panel.set_active_play_id(-1)
+		_refresh_state_panel()
+
+
+func _on_state_load_requested(entry: Dictionary) -> void:
+	var moves_str: String = str(entry.get("moves", ""))
+	var validated: Array[Vector3i] = _validate_moves_sequence(moves_str)
+	if validated.is_empty():
+		return
+	if _playback_active:
+		_playback_active = false
+		_pb_playing = false
+		_pb_generation += 1
+		_pb_step_pending = false
+		_pb_entry = {}
+		_pb_moves.clear()
+		_apply_gameplay_settings()
+		if _state_panel != null:
+			_state_panel.set_active_play_id(-1)
+		_set_toolbar_mode(false)
+	_clear_crate_selection()
+	_clear_click_queue()
+	if _solver_running or _solver_autoplay:
+		_stop_solver()
+	_victory_shown = false
+	_victory_overlay.visible = false
+	_board.replay_moves(moves_str)
+	_board_view.rebuild_dynamic()
+	_prev_satisfied_count = _count_satisfied_targets()
+	_persist_session()
+	_update_hud()
+
+
+func _on_state_play_requested(entry: Dictionary) -> void:
+	_start_playback(entry)
+
+
+func _start_playback(entry: Dictionary) -> bool:
+	var moves_str: String = str(entry.get("moves", ""))
+	var validated: Array[Vector3i] = _validate_moves_sequence(moves_str)
+	if validated.is_empty():
+		return false
+	_clear_crate_selection()
+	_clear_click_queue()
+	_set_more_menu_open(false)
+	if _solver_running or _solver_autoplay:
+		_stop_solver()
+	if not _playback_active:
+		_pb_restore_moves = _board.get_moves_notation()
+	_victory_overlay.visible = false
+	_playback_active = true
+	_pb_entry = entry.duplicate()
+	_pb_moves = validated
+	_pb_total = _pb_moves.size()
+	_pb_step = 0
+	_pb_generation += 1
+	_pb_step_pending = false
+	_pb_stepping = false
+	_board.reset()
+	_board_view.rebuild_dynamic()
+	_prev_satisfied_count = _count_satisfied_targets()
+	_apply_playback_speed_to_view()
+	if _state_panel != null:
+		_state_panel.set_active_play_id(int(entry.get("id", -1)))
+	_set_toolbar_mode(true)
+	_set_pb_playing(false)
+	_update_hud()
+	return true
+
+
+func _exit_playback() -> void:
+	if not _playback_active:
+		return
+	_playback_active = false
+	_pb_playing = false
+	_pb_generation += 1
+	_pb_step_pending = false
+	_pb_stepping = false
+	_pb_entry = {}
+	_pb_moves.clear()
+	_pb_total = 0
+	_pb_step = 0
+	_apply_gameplay_settings()
+	if _pb_restore_moves.is_empty() or not _board.replay_moves(_pb_restore_moves):
+		_board.reset()
+	_pb_restore_moves = ""
+	_board_view.rebuild_dynamic()
+	_prev_satisfied_count = _count_satisfied_targets()
+	if _state_panel != null:
+		_state_panel.set_active_play_id(-1)
+	_set_toolbar_mode(false)
+	_update_hud()
+
+
+func _set_pb_playing(playing: bool) -> void:
+	_pb_playing = playing and _playback_active
+	if _pb_playing:
+		if _pb_step >= _pb_total:
+			_pb_seek_to(0)
+		if not _board_view.is_animating():
+			_schedule_pb_step()
+	else:
+		_pb_generation += 1
+		_pb_step_pending = false
+	_update_playback_ui()
+
+
+func _schedule_pb_step() -> void:
+	if not _playback_active or not _pb_playing or _pb_step_pending:
+		return
+	_pb_step_pending = true
+	call_deferred("_pb_step_tick", _pb_generation)
+
+
+func _pb_step_tick(gen: int) -> void:
+	if gen != _pb_generation:
+		return
+	_pb_step_pending = false
+	if not _playback_active or not _pb_playing or _pb_stepping:
+		return
+	if _screen != Screen.GAMEPLAY or _pb_step >= _pb_total:
+		_set_pb_playing(false)
+		return
+	if _board_view.is_animating():
+		return
+	_pb_advance_one_animated()
+	if not _playback_active:
+		return
+	if _pb_step >= _pb_total:
+		if not _board_view.is_animating():
+			_set_pb_playing(false)
+		return
+	if not _board_view.is_animating():
+		_schedule_pb_step()
+
+
+func _pb_advance_one_animated() -> void:
+	if not _playback_active or _pb_step >= _pb_total:
+		return
+	var mv: Vector3i = _pb_moves[_pb_step]
+	_pb_stepping = true
+	var ev: Dictionary = _board.apply_move(mv.x, mv.y, mv.z, true)
+	if bool(ev.get("ok", false)):
+		_pb_step += 1
+		_play_move_sfx(ev)
+		_board_view.play_move_event(ev)
+	else:
+		_pb_playing = false
+	_pb_stepping = false
+	_update_playback_ui()
+
+
+func _pb_seek_to(target: int) -> void:
+	if not _playback_active:
+		return
+	var clamped: int = clampi(target, 0, _pb_total)
+	if clamped == _board.moves_count and not _board_view.is_animating():
+		_pb_step = clamped
+		_update_playback_ui()
+		return
+	if clamped == 0:
+		if _board.moves_count > 0:
+			_board.undo_all()
+	elif clamped < _board.moves_count:
+		while _board.moves_count > clamped and _board.undo():
+			pass
+	else:
+		for i in range(_board.moves_count, clamped):
+			var mv: Vector3i = _pb_moves[i]
+			var ev: Dictionary = _board.apply_move(mv.x, mv.y, mv.z, true)
+			if not bool(ev.get("ok", false)):
+				break
+	_pb_step = _board.moves_count
+	_board_view.rebuild_dynamic()
+	_prev_satisfied_count = _count_satisfied_targets()
+	_update_playback_ui()
+
+
+func _on_pb_play_pause() -> void:
+	_sfx.play_ui_click()
+	if _pb_playing:
+		_set_pb_playing(false)
+	else:
+		if _pb_step >= _pb_total:
+			_pb_seek_to(0)
+		_set_pb_playing(true)
+
+
+func _on_pb_speed_cycle() -> void:
+	_sfx.play_ui_click()
+	_pb_speed_idx = (_pb_speed_idx + 1) % PB_SPEEDS.size()
+	_apply_playback_speed_to_view()
+	_update_playback_ui()
+
+
+func _on_pb_scrubber_changed(val: float) -> void:
+	if not _playback_active:
+		return
+	var next_step: int = clampi(int(round(val)), 0, _pb_total)
+	if next_step == _pb_step:
+		return
+	_set_pb_playing(false)
+	_pb_seek_to(next_step)
+
+
+func _update_playback_ui() -> void:
+	if not _playback_active:
+		return
+	_set_toolbar_mode(true)
+	var pb: PanelContainer = _get_playback_panel()
+	if pb != null:
+		var scrubber: HSlider = pb.get_node("VBox/PbScrubber") as HSlider
+		scrubber.max_value = float(maxi(1, _pb_total))
+		scrubber.set_value_no_signal(float(_pb_step))
+		var hbox: HBoxContainer = pb.get_node("VBox/HBox") as HBoxContainer
+		(hbox.get_node("BtnPbStart") as Button).disabled = _pb_step <= 0
+		(hbox.get_node("BtnPbPrev") as Button).disabled = _pb_step <= 0
+		(hbox.get_node("BtnPbNext") as Button).disabled = _pb_step >= _pb_total
+		(hbox.get_node("BtnPbEnd") as Button).disabled = _pb_step >= _pb_total
+		var btn_pp: Button = hbox.get_node("BtnPbPlayPause") as Button
+		btn_pp.icon = TEX_PB_PAUSE if _pb_playing else TEX_PB_PLAY
+		btn_pp.tooltip_text = tr("UI_PB_PAUSE") if _pb_playing else tr("UI_PB_PLAY")
+		(hbox.get_node("PbStepLabel") as Label).text = "%d / %d" % [_pb_step, _pb_total]
+		var spd: float = PB_SPEEDS[_pb_speed_idx]
+		var spd_text: String = "%dx" % int(spd) if is_equal_approx(spd, floor(spd)) else "%.1fx" % spd
+		(hbox.get_node("BtnPbSpeed") as Button).text = spd_text
+	var status: Label = _hud.get_node_or_null("SafeMargin/OverlayRoot/TopLeft/Info/StatusLabel") as Label
+	if status != null and _state_panel != null:
+		var title: String = _state_panel.format_entry_title(_pb_entry)
+		var meta: String = str(_pb_entry.get("meta", ""))
+		var steps: int = int(_pb_entry.get("steps", _pb_total))
+		if not meta.is_empty():
+			status.text = tr("UI_PB_STATUS_TIME") % [title, steps, meta]
+		else:
+			status.text = tr("UI_PB_STATUS") % [title, steps]

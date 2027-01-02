@@ -600,3 +600,124 @@ func get_active_session() -> Dictionary:
 func clear_active_session() -> void:
 	if _cfg.has_section("active_session"):
 		_cfg.erase_section("active_session")
+
+
+# --- Saved States (Solved Answers & Drafts, Coexistence Allowed) ---
+
+func get_saved_states(level_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if level_id.is_empty():
+		return out
+	var raw: Variant = _cfg.get_value("saved_states", level_id, [])
+	if not (raw is Array):
+		return out
+	for item in raw:
+		if not (item is Dictionary):
+			continue
+		var d: Dictionary = item
+		var moves: String = str(d.get("moves", "")).strip_edges()
+		var steps: int = int(d.get("steps", 0))
+		if moves.is_empty() or steps <= 0:
+			continue
+		out.append({
+			"id": int(d.get("id", 0)),
+			"moves": moves,
+			"steps": steps,
+			"solved": bool(d.get("solved", false)),
+			"source": str(d.get("source", "draft")),
+			"meta": str(d.get("meta", "")),
+			"name": str(d.get("name", "")).strip_edges(),
+		})
+	return out
+
+
+func has_saved_state(level_id: String, moves: String) -> bool:
+	var clean_moves: String = moves.strip_edges()
+	if level_id.is_empty() or clean_moves.is_empty():
+		return false
+	for existing in get_saved_states(level_id):
+		if str(existing.get("moves", "")) == clean_moves:
+			return true
+	return false
+
+
+func add_saved_state(
+	level_id: String,
+	moves: String,
+	steps: int,
+	solved: bool,
+	source: String,
+	meta: String = ""
+) -> Dictionary:
+	var clean_moves: String = moves.strip_edges()
+	if level_id.is_empty() or clean_moves.is_empty() or steps <= 0:
+		return {}
+	var items: Array[Dictionary] = get_saved_states(level_id)
+	for existing in items:
+		if str(existing.get("moves", "")) == clean_moves:
+			return existing.duplicate()
+	var next_id: int = 1
+	for existing in items:
+		next_id = maxi(next_id, int(existing.get("id", 0)) + 1)
+	var entry: Dictionary = {
+		"id": next_id,
+		"moves": clean_moves,
+		"steps": steps,
+		"solved": solved,
+		"source": source,
+		"meta": meta,
+		"name": "",
+	}
+	items.append(entry)
+	var stored: Array = []
+	for it in items:
+		stored.append(it)
+	_cfg.set_value("saved_states", level_id, stored)
+	return entry.duplicate()
+
+
+func rename_saved_state(level_id: String, entry_id: int, new_name: String) -> bool:
+	if level_id.is_empty():
+		return false
+	var clean_name: String = new_name.strip_edges()
+	var items: Array[Dictionary] = get_saved_states(level_id)
+	var found: bool = false
+	var changed: bool = false
+	var stored: Array = []
+	for it in items:
+		if int(it.get("id", -1)) == entry_id:
+			found = true
+			if str(it.get("name", "")) != clean_name:
+				it["name"] = clean_name
+				changed = true
+		stored.append(it)
+	if not found or not changed:
+		return false
+	_cfg.set_value("saved_states", level_id, stored)
+	return true
+
+
+func remove_saved_state(level_id: String, entry_id: int) -> bool:
+	if level_id.is_empty():
+		return false
+	var items: Array[Dictionary] = get_saved_states(level_id)
+	var removed: bool = false
+	var kept: Array = []
+	for it in items:
+		if not removed and int(it.get("id", -1)) == entry_id:
+			removed = true
+			continue
+		kept.append(it)
+	if not removed:
+		return false
+	if kept.is_empty():
+		if _cfg.has_section_key("saved_states", level_id):
+			_cfg.erase_section_key("saved_states", level_id)
+	else:
+		_cfg.set_value("saved_states", level_id, kept)
+	return true
+
+
+func clear_saved_states(level_id: String) -> void:
+	if not level_id.is_empty() and _cfg.has_section_key("saved_states", level_id):
+		_cfg.erase_section_key("saved_states", level_id)
