@@ -202,21 +202,31 @@ border_width_bottom = 2
 border_color = Color(0, 0, 0, 0)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_scroll_grabber"]
-bg_color = Color(0.55, 0.59, 0.66, 0.35)
+content_margin_left = 4.0
+content_margin_right = 4.0
+bg_color = Color(0.55, 0.59, 0.66, 0.55)
 corner_radius_top_left = 2
 corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_scroll_grabber_hl"]
-bg_color = Color(0.91, 0.72, 0.29, 0.65)
+content_margin_left = 4.0
+content_margin_right = 4.0
+bg_color = Color(0.91, 0.72, 0.29, 0.78)
 corner_radius_top_left = 2
 corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_scroll_track"]
+content_margin_left = 4.0
+content_margin_right = 4.0
 bg_color = Color(0.08, 0.095, 0.12, 0.5)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
 
 [sub_resource type="StyleBoxLine" id="StyleBoxLine_vsep"]
 color = Color(0.85, 0.88, 0.94, 0.14)
@@ -263,6 +273,7 @@ OptionButton/styles/hover_pressed = SubResource("StyleBoxFlat_option_pressed")
 OptionButton/styles/normal = SubResource("StyleBoxFlat_option_normal")
 OptionButton/styles/pressed = SubResource("StyleBoxFlat_option_pressed")
 PanelContainer/styles/panel = SubResource("StyleBoxFlat_panel")
+ScrollContainer/constants/scrollbar_h_separation = 5
 TabContainer/colors/font_hovered_color = Color(0.95, 0.96, 0.98, 1)
 TabContainer/colors/font_selected_color = Color(0.91, 0.72, 0.29, 1)
 TabContainer/colors/font_unselected_color = Color(0.58, 0.62, 0.69, 1)
@@ -275,4 +286,5 @@ VScrollBar/styles/grabber = SubResource("StyleBoxFlat_scroll_grabber")
 VScrollBar/styles/grabber_highlight = SubResource("StyleBoxFlat_scroll_grabber_hl")
 VScrollBar/styles/grabber_pressed = SubResource("StyleBoxFlat_scroll_grabber_hl")
 VScrollBar/styles/scroll = SubResource("StyleBoxFlat_scroll_track")
+VScrollBar/styles/scroll_focus = SubResource("StyleBoxFlat_scroll_track")
 VSeparator/styles/separator = SubResource("StyleBoxLine_vsep")

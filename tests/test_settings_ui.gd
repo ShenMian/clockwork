@@ -46,6 +46,25 @@ func _run() -> void:
 	_assert(overlay._tabs.get_tab_count() == 4, "expected 4 settings tabs")
 	_assert(overlay._binding_buttons.size() == SaveManager.BINDABLE_ACTIONS.size(), "binding rows mismatch")
 
+	# Overflowing tabs must expose a visible, non-zero-width vertical scrollbar with a gutter
+	for tab_idx in [0, 1]:
+		overlay._tabs.current_tab = tab_idx
+		await process_frame
+		await process_frame
+		var sc: ScrollContainer = overlay._tabs.get_tab_control(tab_idx) as ScrollContainer
+		var vsb: VScrollBar = sc.get_v_scroll_bar()
+		var sep: int = sc.get_theme_constant("scrollbar_h_separation")
+		var rows: Control = sc.get_node("Rows") as Control
+		_assert(vsb.visible, "tab %d scrollbar should be visible when content overflows" % tab_idx)
+		_assert(vsb.size.x >= 8.0, "tab %d scrollbar width should be >= 8px (got %.1f)" % [tab_idx, vsb.size.x])
+		_assert(sep > 0, "tab %d scrollbar_h_separation should be > 0 (got %d)" % [tab_idx, sep])
+		_assert(
+			rows.size.x + float(sep) + vsb.size.x <= sc.size.x + 0.5,
+			"tab %d rows + gutter + scrollbar should fit ScrollContainer width" % tab_idx
+		)
+	overlay._tabs.current_tab = 0
+	await process_frame
+
 	var sections: Array[String] = []
 	overlay.settings_changed.connect(func(section: String) -> void:
 		sections.append(section)
