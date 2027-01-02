@@ -207,3 +207,5 @@ scaling_3d/scale.web=0.75
 scaling_3d/mode.mobile=1
 mesh_lod/lod_change/threshold_pixels.mobile=2.0
 mesh_lod/lod_change/threshold_pixels.web=2.0
+environment/ssao/quality=0
+environment/ssao/blur_passes=1
