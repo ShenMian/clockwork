@@ -496,14 +496,19 @@ func play_move_event(event: Dictionary) -> void:
 		var prev_r: int = head.y
 		var prev_c: int = head.z
 		var prev_d: int = int(event.get("head_dir", 0))
+		var step_pipe_cells: Array[Vector3i] = []
+		var step_pipe_xfs: Array[Transform3D] = []
 		for i in length:
 			var p: Vector4i = pipe_path[i]
 			var seg_group: Array[Node3D] = []
 			var seg: Node3D = _acquire_pooled(_pipe_straight_pool, _active_straight_pipes, PIPE_STRAIGHT_SCENE, _pipes_root)
-			seg.transform = CubeTransform.dir_cell_transform(p.x, p.y, p.z, p.w, n)
+			var seg_xf: Transform3D = CubeTransform.dir_cell_transform(p.x, p.y, p.z, p.w, n)
+			seg.transform = seg_xf
 			seg.visible = not is_expand
 			_pipe_nodes.append(seg)
 			seg_group.append(seg)
+			step_pipe_cells.append(Vector3i(p.x, p.y, p.z))
+			step_pipe_xfs.append(seg_xf)
 			if prev_f != p.x:
 				var elbow: Node3D = _acquire_pooled(_pipe_elbow_pool, _active_elbow_pipes, PIPE_ELBOW_SCENE, _pipes_root)
 				elbow.transform = CubeTransform.edge_elbow_transform(prev_f, prev_r, prev_c, prev_d, n)
@@ -637,7 +642,12 @@ func play_move_event(event: Dictionary) -> void:
 
 		_active_tween.finished.connect(func() -> void:
 			_is_animating = false
-			rebuild_dynamic()
+			if _outline_overlay != null and _outline_overlay.has_method("set_continuous_update"):
+				_outline_overlay.call("set_continuous_update", false)
+			_commit_animated_move(
+				is_expand, head_idx, head_pivot, step_nodes, step_pipe_cells, step_pipe_xfs,
+				step_tips, pushed, moving_node, obj_path, is_pusher_obj, n
+			)
 			if is_crate_obj:
 				var to_v: Vector3i = pushed["to"]
 				_spawn_crate_dust(CubeTransform.cell_transform(to_v.x, to_v.y, to_v.z, n))
@@ -1012,33 +1022,137 @@ func _set_deadlocked(deadlocked: bool) -> void:
 	deadlock_state_changed.emit(deadlocked)
 
 
+func _recycle_single_node(node: Node3D, active_list: Array[Node3D], pool: Array[Node3D]) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var info: Dictionary = _get_cached_node_info(node)
+	node.visible = false
+	node.scale = Vector3.ONE
+	_set_node_outlined(node, false)
+	_set_node_overlay(node, null)
+	var area: Area3D = info["area"] as Area3D
+	if area != null:
+		area.collision_layer = 0
+		area.monitorable = false
+		area.input_ray_pickable = false
+		if area.has_meta("cell"):
+			area.remove_meta("cell")
+		for sh in info["shapes"]:
+			(sh as CollisionShape3D).disabled = true
+	active_list.erase(node)
+	pool.append(node)
+
+
+func _commit_animated_move(
+	is_expand: bool,
+	head_idx: int,
+	head_pivot: Node3D,
+	step_nodes: Array,
+	step_pipe_cells: Array[Vector3i],
+	step_pipe_xfs: Array[Transform3D],
+	step_tips: Array[Transform3D],
+	pushed: Dictionary,
+	moving_node: Node3D,
+	obj_path: Array,
+	is_pusher_obj: bool,
+	n: int
+) -> void:
+	_active_tween = null
+	if _board == null:
+		rebuild_dynamic()
+		return
+	if is_expand:
+		var owned_segs: Array[Node3D] = []
+		for i in step_nodes.size():
+			var seg_group: Array = step_nodes[i]
+			var cell: Vector3i = step_pipe_cells[i]
+			var straight: Node3D = seg_group[0] as Node3D
+			if is_instance_valid(straight):
+				straight.visible = true
+				straight.transform = step_pipe_xfs[i]
+				_set_click_meta(straight, cell)
+				owned_segs.append(straight)
+			if seg_group.size() > 1:
+				var elbow: Node3D = seg_group[1] as Node3D
+				if is_instance_valid(elbow):
+					elbow.visible = true
+					_set_cached_elbow_reveal_progress(elbow, 1.0)
+					_set_click_meta(elbow, cell)
+					owned_segs.append(elbow)
+		if not owned_segs.is_empty():
+			_pusher_pipes[head_idx] = owned_segs
+		if head_pivot != null and is_instance_valid(head_pivot) and not step_tips.is_empty():
+			head_pivot.global_transform = step_tips[step_tips.size() - 1]
+		if not pushed.is_empty() and moving_node != null and is_instance_valid(moving_node) and not obj_path.is_empty():
+			var from_v: Vector3i = pushed["from"]
+			var to_v: Vector3i = pushed["to"]
+			var from_idx: int = CubeTopology.cell_index(from_v.x, from_v.y, from_v.z, n)
+			var to_idx: int = CubeTopology.cell_index(to_v.x, to_v.y, to_v.z, n)
+			if _entity_nodes.get(from_idx) == moving_node:
+				_entity_nodes.erase(from_idx)
+			_entity_nodes[to_idx] = moving_node
+			moving_node.transform = _compute_pushed_transform(
+				obj_path[obj_path.size() - 1], obj_path[0], is_pusher_obj, int(pushed["old_value"]), n
+			)
+			_set_click_meta(moving_node, to_v)
+	else:
+		for seg_group in step_nodes:
+			var straight: Node3D = seg_group[0] as Node3D
+			_pipe_nodes.erase(straight)
+			_recycle_single_node(straight, _active_straight_pipes, _pipe_straight_pool)
+			if seg_group.size() > 1:
+				var elbow: Node3D = seg_group[1] as Node3D
+				_pipe_nodes.erase(elbow)
+				_recycle_single_node(elbow, _active_elbow_pipes, _pipe_elbow_pool)
+		_pusher_pipes.erase(head_idx)
+		if head_pivot != null and is_instance_valid(head_pivot):
+			head_pivot.transform = Transform3D(Basis.IDENTITY, Vector3.FORWARD * PISTON_TIP_OFFSET)
+
+	_update_target_highlights()
+	_update_active_pushers()
+	_update_dead_crates()
+	_apply_hover_outline(_hovered_pusher_idx, true)
+	_apply_crate_outline(_hovered_crate_idx, true)
+	_apply_crate_outline(_selected_crate_idx, true)
+	_refresh_outline_pass_active()
+
+
 func _update_dead_crates() -> void:
 	if not deadlock_warning_enabled:
+		for crate in _active_crates:
+			_set_node_overlay(crate, null)
 		_set_deadlocked(false)
 		return
 	if _board == null or _board.is_solved():
+		for crate in _active_crates:
+			_set_node_overlay(crate, null)
 		_set_deadlocked(false)
 		return
 	var report: Dictionary = _board.deadlock_report()
 	if not bool(report.get("ok", false)):
 		_set_deadlocked(false)
 		var fallback_mat: ShaderMaterial = _get_hazard_material()
+		var bad_fallback: Dictionary = {}
 		for cell in _board.dead_crates():
 			var idx: int = CubeTopology.cell_index(cell.x, cell.y, cell.z, _board.size)
-			var crate: Node3D = _entity_nodes.get(idx) as Node3D
-			if crate != null and is_instance_valid(crate):
-				_set_overlay_recursive(crate, fallback_mat)
+			bad_fallback[idx] = true
+		for idx in _entity_nodes.keys():
+			var node: Node3D = _entity_nodes[idx] as Node3D
+			if _active_crates.has(node):
+				_set_node_overlay(node, fallback_mat if bad_fallback.has(idx) else null)
 		return
 
 	var hazard_mat: ShaderMaterial = _get_hazard_material()
+	var stranded_set: Dictionary = {}
 	for cell in report.get("stranded_crates", []):
 		if not (cell is Vector3i):
 			continue
 		var sc: Vector3i = cell as Vector3i
-		var idx: int = CubeTopology.cell_index(sc.x, sc.y, sc.z, _board.size)
-		var crate: Node3D = _entity_nodes.get(idx) as Node3D
-		if crate != null and is_instance_valid(crate):
-			_set_overlay_recursive(crate, hazard_mat)
+		stranded_set[CubeTopology.cell_index(sc.x, sc.y, sc.z, _board.size)] = true
+	for idx in _entity_nodes.keys():
+		var node: Node3D = _entity_nodes[idx] as Node3D
+		if _active_crates.has(node):
+			_set_node_overlay(node, hazard_mat if stranded_set.has(idx) else null)
 	_set_deadlocked(bool(report.get("deadlocked", false)))
 
 
