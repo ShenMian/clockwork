@@ -139,6 +139,8 @@ func _rebuild_labels() -> void:
 ## Hides back-facing face labels and fades grazing ones so labels never pile up on top of each other.
 func update_face_visibility(cam_pos: Vector3) -> void:
 	_last_cam_pos = cam_pos
+	if not visible:
+		return
 	if _label_nodes.is_empty() or not cam_pos.is_finite():
 		return
 	var cam_dir: Vector3 = cam_pos.normalized() if cam_pos.length_squared() > 0.0001 else Vector3.FORWARD
@@ -264,5 +266,8 @@ func clear_transient() -> void:
 func set_editor_visible(visible_flag: bool) -> void:
 	_ensure_nodes()
 	visible = visible_flag
-	if not visible_flag:
+	if visible_flag:
+		if _last_cam_pos.is_finite():
+			update_face_visibility(_last_cam_pos)
+	else:
 		clear_transient()

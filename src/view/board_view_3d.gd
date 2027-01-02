@@ -251,8 +251,9 @@ func _apply_wall_face_alpha(face: int, alpha: float) -> void:
 	var target_opaque: bool = alpha >= 0.999
 	var was_opaque: bool = _wall_face_alpha[face] >= 0.999
 	if target_opaque:
-		if not was_opaque or mm.mesh != _wall_mesh_cache:
-			mm.mesh = _wall_mesh_cache
+		if was_opaque and mm.mesh == _wall_mesh_cache:
+			return
+		mm.mesh = _wall_mesh_cache
 		_wall_face_mmis[face].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		_wall_shadow_mmis[face].visible = false
 		_wall_face_alpha[face] = 1.0

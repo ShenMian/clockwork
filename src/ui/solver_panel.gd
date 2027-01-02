@@ -54,6 +54,7 @@ func _ready() -> void:
 	_close_button.pressed.connect(_on_close_pressed)
 	refresh_translations()
 	_set_status("IDLE")
+	set_process(false)
 	hide()
 
 
@@ -91,21 +92,26 @@ func open(algorithm_key: String, strategy_key: String) -> void:
 	_refresh_stats()
 	_set_status("SEARCHING")
 	_open = true
+	set_process(true)
 	show()
 
 
 ## Hides the panel without stopping the solver; `resume()` brings it back.
 func close() -> void:
 	_open = false
+	set_process(false)
 	hide()
 
 
 func suspend() -> void:
+	set_process(false)
 	hide()
 
 
 func resume() -> void:
 	if _open:
+		if _running:
+			set_process(true)
 		show()
 
 
@@ -122,6 +128,7 @@ func update_stats(expanded: int, generated: int) -> void:
 ## Stops the elapsed-time counter and shows the final status.
 func finish(new_status: String) -> void:
 	_running = false
+	set_process(false)
 	_refresh_stats()
 	_set_status(new_status)
 
@@ -142,8 +149,10 @@ func update_layout(vp_size: Vector2) -> void:
 
 
 func _process(_delta: float) -> void:
-	if visible and _running:
-		_refresh_stats()
+	if not visible or not _running:
+		set_process(false)
+		return
+	_refresh_stats()
 
 
 func _set_status(new_status: String) -> void:

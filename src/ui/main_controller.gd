@@ -135,6 +135,7 @@ func _ready() -> void:
 		_load_level(_selected_diff, init_idx, false)
 
 	_show_screen(Screen.MAIN_MENU)
+	set_process(false)
 
 
 func _apply_web_font() -> void:
@@ -919,6 +920,7 @@ func _process(_delta: float) -> void:
 		_solver_panel.update_stats(int(outcome["expanded"]), int(outcome["generated"]))
 		return
 	_solver_running = false
+	set_process(false)
 	_stop_solve_pulse()
 	_solver_panel.update_stats(int(outcome["expanded"]), int(outcome["generated"]))
 	_solver_panel.finish(status)
@@ -953,6 +955,7 @@ func _on_solve_pressed() -> void:
 	if bool(started.get("ok", false)):
 		_sfx.play_solver_start()
 		_solver_running = true
+		set_process(true)
 		_start_solve_pulse()
 	else:
 		_sfx.play_solver_fail()
@@ -963,6 +966,7 @@ func _on_solve_pressed() -> void:
 func _stop_solver() -> void:
 	var notify_panel: bool = _solver_running or (_solver_autoplay and _autoplay_from_solver)
 	_solver_running = false
+	set_process(false)
 	if _solver.available:
 		_solver.stop_solve()
 	_finish_autoplay()

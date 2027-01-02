@@ -105,6 +105,7 @@ func _ready() -> void:
 	reset_view()
 	get_viewport().size_changed.connect(_update_camera_framing)
 	_update_camera_framing()
+	set_process(false)
 
 
 func _resize_lights(ratio: float) -> void:
@@ -162,6 +163,8 @@ func _process(delta: float) -> void:
 		changed = true
 	if changed:
 		_apply_transform()
+	else:
+		set_process(false)
 
 
 func set_board_size(new_size: int, preserve_view: bool = false) -> void:
@@ -238,6 +241,7 @@ func _orbit_by_pixels(delta: Vector2, base_scale: float = MOUSE_ORBIT_SCALE) -> 
 	var scale: float = base_scale * orbit_sensitivity
 	_target_yaw -= delta.x * scale
 	_target_pitch = clampf(_target_pitch - delta.y * scale, PITCH_MIN_RAD, PITCH_MAX_RAD)
+	set_process(true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -284,8 +288,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_mmb_dragging = false
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			_target_distance = clampf(_target_distance - zoom_speed, min_distance, max_distance)
+			set_process(true)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			_target_distance = clampf(_target_distance + zoom_speed, min_distance, max_distance)
+			set_process(true)
 
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
@@ -346,6 +352,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _prev_pinch_dist > 1.0:
 				var delta_d: float = (_prev_pinch_dist - cur_dist) * PINCH_ZOOM_SCALE
 				_target_distance = clampf(_target_distance + delta_d, min_distance, max_distance)
+				set_process(true)
 			_prev_pinch_dist = cur_dist
 
 
@@ -457,6 +464,8 @@ func set_view_preset(preset: String, animate: bool = true) -> void:
 		_yaw = _target_yaw
 		_pitch = _target_pitch
 		_apply_transform()
+	else:
+		set_process(true)
 
 
 func get_view_preset_name() -> String:
@@ -494,3 +503,8 @@ func restore_camera_state(state: Dictionary) -> void:
 	_target_pitch = float(state.get("target_pitch", _pitch))
 	_target_distance = float(state.get("target_distance", distance))
 	_apply_transform()
+	set_process(
+		absf(_yaw - _target_yaw) > 0.0001
+		or absf(_pitch - _target_pitch) > 0.0001
+		or absf(distance - _target_distance) > 0.001
+	)

@@ -215,6 +215,7 @@ func _ready() -> void:
 	_setup_timers()
 	_setup_web_upload_bridge()
 	refresh_translations()
+	set_process(false)
 	hide()
 
 
@@ -418,6 +419,7 @@ func activate() -> void:
 		refresh_translations()
 		_maybe_restore_autosave()
 		_refresh_expand_handles_3d()
+		set_process(true)
 
 
 func deactivate() -> void:
@@ -426,6 +428,7 @@ func deactivate() -> void:
 	_stop_solver(false)
 	_finish_autoplay()
 	_active = false
+	set_process(false)
 	_playtesting = false
 	_is_painting = false
 	if _issues_popup != null:
