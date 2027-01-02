@@ -58,6 +58,8 @@ var _autoplay: AutoplayQueue = AutoplayQueue.new()
 var _autoplay_step_pending: bool = false
 var _autoplay_stepping: bool = false
 var _solve_tween: Tween = null
+var _more_menu_open: bool = false
+var _more_menu_tween: Tween = null
 var _victory_chime_tween: Tween = null
 var _selected_crate: Vector3i = Vector3i(-1, -1, -1)
 var _waypoint_moves: Dictionary = {} # Vector3i -> Array[Vector3i]
@@ -472,6 +474,21 @@ func _layout_hud(is_portrait: bool, inset_top: int, inset_bottom: int, inset_lef
 	if btn_menu != null:
 		btn_menu.custom_minimum_size = Vector2(46, 46) if is_portrait else Vector2(40, 40)
 
+	var more_menu: PanelContainer = _get_more_menu()
+	if more_menu != null:
+		var solve_btn: Button = more_menu.get_node_or_null("VBox/BtnSolve") as Button
+		if solve_btn != null:
+			solve_btn.custom_minimum_size.y = 40.0 if is_portrait else 32.0
+		more_menu.anchor_left = 1.0
+		more_menu.anchor_right = 1.0
+		more_menu.anchor_top = 1.0
+		more_menu.anchor_bottom = 1.0
+		var menu_bottom: float = -64.0 if is_portrait else -54.0
+		more_menu.offset_left = 0.0
+		more_menu.offset_right = 0.0
+		more_menu.offset_bottom = menu_bottom
+		more_menu.offset_top = menu_bottom
+
 	var toolbar: PanelContainer = _hud.get_node_or_null("SafeMargin/OverlayRoot/ToolbarPanel") as PanelContainer
 	if toolbar != null:
 		var hbox: HBoxContainer = toolbar.get_node("HBox") as HBoxContainer
@@ -622,7 +639,9 @@ func _connect_ui() -> void:
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo").pressed.connect(_do_undo)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo").pressed.connect(_do_redo)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnReset").pressed.connect(_do_reset)
-	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnSolve").pressed.connect(_on_solve_pressed)
+	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnMore").pressed.connect(_on_more_pressed)
+	_hud.get_node("SafeMargin/OverlayRoot/MoreMenu/VBox/BtnSolve").pressed.connect(_on_more_solve_pressed)
+	_hud.get_node("MoreBackdrop").gui_input.connect(_on_more_backdrop_gui_input)
 
 	# Victory Overlay
 	_victory_overlay.get_node("Center/Card/VBox/BtnNext").pressed.connect(func() -> void:
@@ -646,6 +665,7 @@ func _connect_ui() -> void:
 
 
 func _open_settings() -> void:
+	_set_more_menu_open(false)
 	_settings_overlay.sync_from_save()
 	_settings_overlay.update_layout()
 	_animate_overlay_in(_settings_overlay)
@@ -667,6 +687,7 @@ func _sync_camera_interaction() -> void:
 			(_screen == Screen.GAMEPLAY or _screen == Screen.EDITOR)
 			and not _victory_overlay.visible
 			and not _settings_overlay.visible
+			and not _more_menu_open
 		)
 
 
@@ -684,6 +705,7 @@ func _animate_overlay_in(overlay: Control) -> void:
 
 func _show_screen(scr: Screen) -> void:
 	_stop_victory_chime_tween()
+	_set_more_menu_open(false)
 	var leaving_editor: bool = _screen == Screen.EDITOR and scr != Screen.EDITOR
 	if scr != Screen.GAMEPLAY:
 		_clear_crate_selection()
@@ -832,6 +854,7 @@ func _on_continue_pressed() -> void:
 
 func _load_level(diff: Dictionary, index_1based: int, save_meta: bool) -> void:
 	_stop_victory_chime_tween()
+	_set_more_menu_open(false)
 	_clear_crate_selection()
 	_stop_solver()
 	_solver_panel.close()
@@ -1166,6 +1189,7 @@ func _try_activate(face: int, row: int, col: int) -> void:
 
 
 func _on_level_solved() -> void:
+	_set_more_menu_open(false)
 	_clear_crate_selection()
 	_victory_shown = true
 	_sync_deadlock_effect()
@@ -1266,6 +1290,7 @@ func _do_reset() -> void:
 	if _screen != Screen.GAMEPLAY:
 		return
 	_stop_victory_chime_tween()
+	_set_more_menu_open(false)
 	_clear_crate_selection()
 	if _solver_running or _solver_autoplay:
 		_stop_solver()
@@ -1314,7 +1339,6 @@ func _update_hud() -> void:
 	var btn_undo: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo")
 	var btn_redo: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo")
 	var btn_reset: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnReset")
-	var btn_solve: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnSolve")
 
 	if _playing_custom:
 		var c_title: String = str(_custom_current_entry.get("title", ""))
@@ -1326,11 +1350,11 @@ func _update_hud() -> void:
 		stars_row.visible = false
 		relax_check.visible = false
 		status.text = tr("UI_HUD_STATUS_UNSOLVED") % [_board.moves_count, _board.par]
-		btn_undo.disabled = _solver_running or _solver_autoplay or not _board.can_undo()
-		btn_redo.disabled = _solver_running or _solver_autoplay or not _board.can_redo()
-		btn_reset.disabled = _solver_running or _solver_autoplay
-		btn_solve.disabled = not (_solver_running or _solver_autoplay) and (_board.is_solved() or _victory_shown)
-		btn_solve.tooltip_text = tr("UI_HUD_SOLVE_CANCEL") if (_solver_running or _solver_autoplay) else tr("UI_HUD_SOLVE")
+		var custom_solver_busy: bool = _solver_running or _solver_autoplay
+		btn_undo.disabled = custom_solver_busy or not _board.can_undo()
+		btn_redo.disabled = custom_solver_busy or not _board.can_redo()
+		btn_reset.disabled = custom_solver_busy
+		_update_hud_more_tools(custom_solver_busy)
 		return
 	lv_title.text = "%s #%d" % [GameCatalog.get_difficulty_label(_selected_diff), _current_level_index]
 	if _current_mode == SaveManager.MODE_RELAX:
@@ -1358,17 +1382,105 @@ func _update_hud() -> void:
 	btn_undo.disabled = solver_busy or not _board.can_undo()
 	btn_redo.disabled = solver_busy or not _board.can_redo()
 	btn_reset.disabled = solver_busy
+	_update_hud_more_tools(solver_busy)
+
+
+func _update_hud_more_tools(solver_busy: bool) -> void:
+	var btn_more: Button = _get_more_button()
+	if btn_more != null:
+		btn_more.tooltip_text = tr("UI_HUD_MORE")
+	var btn_solve: Button = _get_solve_button()
+	if btn_solve == null:
+		return
 	btn_solve.disabled = not solver_busy and (_board.is_solved() or _victory_shown)
-	btn_solve.tooltip_text = tr("UI_HUD_SOLVE_CANCEL") if solver_busy else tr("UI_HUD_SOLVE")
+	btn_solve.text = tr("UI_HUD_SOLVE_CANCEL") if solver_busy else tr("UI_HUD_SOLVE")
+	btn_solve.tooltip_text = ""
+	if solver_busy:
+		var active_col := Color(0.5, 0.8, 1.0, 1.0)
+		btn_solve.add_theme_color_override("font_color", active_col)
+		btn_solve.add_theme_color_override("icon_normal_color", active_col)
+	else:
+		btn_solve.remove_theme_color_override("font_color")
+		btn_solve.remove_theme_color_override("icon_normal_color")
+
+
+func _get_more_button() -> Button:
+	return _hud.get_node_or_null("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnMore") as Button
+
+
+func _get_more_menu() -> PanelContainer:
+	return _hud.get_node_or_null("SafeMargin/OverlayRoot/MoreMenu") as PanelContainer
+
+
+func _get_more_backdrop() -> Control:
+	return _hud.get_node_or_null("MoreBackdrop") as Control
 
 
 func _get_solve_button() -> Button:
-	return _hud.get_node_or_null("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnSolve") as Button
+	return _hud.get_node_or_null("SafeMargin/OverlayRoot/MoreMenu/VBox/BtnSolve") as Button
+
+
+func _on_more_pressed() -> void:
+	if _more_menu_open:
+		_sfx.play_ui_back()
+		_set_more_menu_open(false)
+	else:
+		_sfx.play_ui_click()
+		_set_more_menu_open(true)
+
+
+func _on_more_solve_pressed() -> void:
+	_set_more_menu_open(false)
+	_on_solve_pressed()
+
+
+func _on_more_backdrop_gui_input(event: InputEvent) -> void:
+	if not _more_menu_open:
+		return
+	var pressed: bool = false
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		pressed = mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
+	elif event is InputEventScreenTouch:
+		pressed = (event as InputEventScreenTouch).pressed
+	if pressed:
+		_sfx.play_ui_back()
+		_set_more_menu_open(false)
+		var backdrop: Control = _get_more_backdrop()
+		if backdrop != null:
+			backdrop.accept_event()
+
+
+func _set_more_menu_open(open: bool) -> void:
+	if _more_menu_tween != null and _more_menu_tween.is_valid():
+		_more_menu_tween.kill()
+		_more_menu_tween = null
+	_more_menu_open = open
+	var menu: PanelContainer = _get_more_menu()
+	var backdrop: Control = _get_more_backdrop()
+	var btn_more: Button = _get_more_button()
+	if btn_more != null:
+		btn_more.set_pressed_no_signal(open)
+	if backdrop != null:
+		backdrop.visible = open
+	if menu != null:
+		if open:
+			menu.visible = true
+			if _save.get_animations_enabled() and DisplayServer.get_name() != "headless":
+				menu.modulate.a = 0.0
+				_more_menu_tween = create_tween()
+				_more_menu_tween.tween_property(menu, "modulate:a", 1.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			else:
+				menu.modulate.a = 1.0
+		else:
+			menu.visible = false
+			menu.modulate.a = 1.0
+	_sync_camera_interaction()
 
 
 func _start_solve_pulse() -> void:
 	_stop_solve_pulse()
-	var btn: Button = _get_solve_button()
+	var btn: Button = _get_more_button()
 	if btn == null:
 		return
 	_solve_tween = create_tween().set_loops()
@@ -1380,14 +1492,14 @@ func _stop_solve_pulse() -> void:
 	if _solve_tween != null and _solve_tween.is_valid():
 		_solve_tween.kill()
 	_solve_tween = null
-	var btn: Button = _get_solve_button()
+	var btn: Button = _get_more_button()
 	if btn != null:
 		btn.modulate = Color.WHITE
 
 
 func _flash_solve_button_error() -> void:
 	_stop_solve_pulse()
-	var btn: Button = _get_solve_button()
+	var btn: Button = _get_more_button()
 	if btn == null:
 		return
 	btn.modulate = Color.RED
@@ -1527,6 +1639,13 @@ func _toggle_fullscreen() -> void:
 		_settings_overlay.sync_from_save()
 
 
+func _input(event: InputEvent) -> void:
+	if _screen == Screen.GAMEPLAY and _more_menu_open and event.is_action_pressed("open_menu"):
+		_sfx.play_ui_back()
+		_set_more_menu_open(false)
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_fullscreen"):
 		_toggle_fullscreen()
@@ -1661,6 +1780,7 @@ func _play_custom_entry(entry: Dictionary, show_screen: bool) -> void:
 	_playing_custom = true
 	_custom_current_entry = entry.duplicate()
 	_victory_shown = false
+	_set_more_menu_open(false)
 	_clear_crate_selection()
 	if _solver_running or _solver_autoplay:
 		_stop_solver()

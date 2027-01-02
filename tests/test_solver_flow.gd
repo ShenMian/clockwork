@@ -224,6 +224,7 @@ func _test_controller_flow() -> void:
 		"switching levels while solving must not apply the old result"
 	)
 
+	await _test_hud_more_menu(main)
 	await _test_dead_crate_feedback(main, sm)
 	await _test_crate_waypoints_flow(main)
 	await _test_autoplay_playback(main, sm)
@@ -232,6 +233,88 @@ func _test_controller_flow() -> void:
 	main.free()
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _test_hud_more_menu(main: Node) -> void:
+	var hud: Control = main.get_node("UI/Hud") as Control
+	var toolbar_hbox: HBoxContainer = hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox") as HBoxContainer
+	var more_menu: PanelContainer = hud.get_node("SafeMargin/OverlayRoot/MoreMenu") as PanelContainer
+	var backdrop: Control = hud.get_node("MoreBackdrop") as Control
+	var btn_more: Button = toolbar_hbox.get_node_or_null("BtnMore") as Button
+	var btn_solve_old: Node = toolbar_hbox.get_node_or_null("BtnSolve")
+	var btn_solve: Button = more_menu.get_node_or_null("VBox/BtnSolve") as Button
+	var rig: OrbitCameraRig = main.get("_camera_rig") as OrbitCameraRig
+
+	_assert(btn_more != null, "toolbar should contain BtnMore")
+	_assert(btn_solve_old == null, "BtnSolve should be moved out of ToolbarPanel/HBox")
+	_assert(btn_solve != null, "MoreMenu/VBox should contain BtnSolve")
+	_assert(not more_menu.visible and not backdrop.visible, "MoreMenu should start closed")
+	_assert(not btn_more.button_pressed, "BtnMore should start unpressed")
+
+	# Opening via BtnMore shows menu + backdrop and pauses camera interaction
+	btn_more.pressed.emit()
+	await process_frame
+	_assert(more_menu.visible and backdrop.visible, "pressing BtnMore should open MoreMenu and backdrop")
+	_assert(btn_more.button_pressed, "BtnMore should reflect open state")
+	_assert(not rig.interaction_enabled, "camera interaction should pause while MoreMenu is open")
+	var toolbar: PanelContainer = hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel") as PanelContainer
+	var tb_mat: ShaderMaterial = toolbar.material as ShaderMaterial
+	var mm_mat: ShaderMaterial = more_menu.material as ShaderMaterial
+	_assert(
+		is_equal_approx(float(mm_mat.get_shader_parameter("tint_amount")), float(tb_mat.get_shader_parameter("tint_amount")))
+			and mm_mat.get_shader_parameter("tint_color") == tb_mat.get_shader_parameter("tint_color")
+			and mm_mat.get_shader_parameter("border_color") == tb_mat.get_shader_parameter("border_color"),
+		"MoreMenu glass color and border should match ToolbarPanel"
+	)
+	_assert(
+		not btn_solve.expand_icon and btn_solve.icon != null and btn_solve.size.x >= 70.0,
+		"BtnSolve should reserve width for its icon (size=%.1fx%.1f)" % [btn_solve.size.x, btn_solve.size.y]
+	)
+	_assert(more_menu.size.x <= 120.0, "MoreMenu should shrink-wrap compactly around Solve (got %.1f)" % more_menu.size.x)
+
+	# Pressing BtnMore again closes it and restores camera interaction
+	btn_more.pressed.emit()
+	await process_frame
+	_assert(not more_menu.visible and not backdrop.visible, "pressing BtnMore again should close MoreMenu")
+	_assert(not btn_more.button_pressed, "BtnMore should reflect closed state")
+	_assert(rig.interaction_enabled, "camera interaction should resume when MoreMenu closes")
+
+	# Backdrop left-click dismisses menu
+	btn_more.pressed.emit()
+	await process_frame
+	var click_ev := InputEventMouseButton.new()
+	click_ev.button_index = MOUSE_BUTTON_LEFT
+	click_ev.pressed = true
+	backdrop.gui_input.emit(click_ev)
+	await process_frame
+	_assert(not more_menu.visible and not backdrop.visible, "clicking MoreBackdrop should close MoreMenu")
+
+	# open_menu (Esc) closes MoreMenu without leaving gameplay
+	btn_more.pressed.emit()
+	await process_frame
+	var esc_ev := InputEventAction.new()
+	esc_ev.action = &"open_menu"
+	esc_ev.pressed = true
+	main.call("_input", esc_ev)
+	await process_frame
+	_assert(not more_menu.visible and hud.visible, "Esc should close MoreMenu while staying in gameplay")
+
+	# Clicking BtnSolve inside MoreMenu closes menu and starts solver
+	var board: BoardState = main.get("_board") as BoardState
+	main.call("_do_reset")
+	await process_frame
+	btn_more.pressed.emit()
+	await process_frame
+	btn_solve.pressed.emit()
+	_assert(not more_menu.visible, "clicking BtnSolve should close MoreMenu")
+	_assert(bool(main.get("_solver_running")), "clicking BtnSolve in MoreMenu should start solver")
+	_assert(btn_solve.text == main.tr("UI_HUD_SOLVE_CANCEL"), "BtnSolve label should switch to Stop Solver while busy")
+	main.call("_stop_solver")
+	await process_frame
+	_assert(btn_solve.text == main.tr("UI_HUD_SOLVE"), "BtnSolve label should restore after stop")
+	_assert(not board.is_solved(), "stopping solver should leave level unsolved")
+	main.call("_do_reset")
+	await process_frame
 
 
 func _get_overlay_material(node: Node) -> Material:

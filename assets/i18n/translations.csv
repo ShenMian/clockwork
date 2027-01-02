@@ -148,6 +148,7 @@ DIFF_GENIUS,Genius,天才
 DIFF_IMPOSSIBLE,Impossible,不可能
 UI_HUD_SOLVE,Solve,求解
 UI_HUD_SOLVE_CANCEL,Stop Solver,停止求解
+UI_HUD_MORE,More,更多
 UI_SETTINGS_SEC_SOLVER,Solver,求解器
 UI_SETTINGS_SOLVER_ALGORITHM,Search Algorithm,搜索算法
 UI_SETTINGS_SOLVER_STRATEGY,Search Strategy,搜索策略
