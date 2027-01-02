@@ -11,9 +11,9 @@ const COL_JADE: Color = Color(0.32, 0.76, 0.54, 1.0)
 const TEX_STAR_FILLED: Texture2D = preload("res://assets/ui/icons/star_filled.svg")
 const TEX_STAR_EMPTY: Texture2D = preload("res://assets/ui/icons/star_empty.svg")
 
+static var _shared_active_style: StyleBoxFlat = null
 var _level_index: int = 0
 var _cache_key: String = ""
-var _active_style: StyleBoxFlat = null
 
 @onready var _num_label: Label = $Margin/VBox/Header/NumLabel
 @onready var _stars_label: Label = $Margin/VBox/Header/StarsLabel
@@ -27,11 +27,12 @@ func _ready() -> void:
 		if _level_index > 0:
 			level_selected.emit(_level_index)
 	)
-	var base: StyleBox = get_theme_stylebox("normal")
-	if base is StyleBoxFlat:
-		_active_style = (base as StyleBoxFlat).duplicate() as StyleBoxFlat
-		_active_style.border_color = Color(0.91, 0.72, 0.29, 0.85)
-		_active_style.border_width_top = 2
+	if _shared_active_style == null:
+		var base: StyleBox = get_theme_stylebox("normal")
+		if base is StyleBoxFlat:
+			_shared_active_style = (base as StyleBoxFlat).duplicate() as StyleBoxFlat
+			_shared_active_style.border_color = Color(0.91, 0.72, 0.29, 0.85)
+			_shared_active_style.border_width_top = 2
 
 
 func _ensure_refs() -> void:
@@ -80,8 +81,8 @@ func bind(lv_idx: int, cache_key: String, par: int, best_moves: int, is_active: 
 		else:
 			_status_label.text = ""
 
-	if is_active and _active_style != null:
-		add_theme_stylebox_override("normal", _active_style)
+	if is_active and _shared_active_style != null:
+		add_theme_stylebox_override("normal", _shared_active_style)
 	else:
 		remove_theme_stylebox_override("normal")
 

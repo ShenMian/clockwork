@@ -11,6 +11,7 @@ const MIN_CARD_W: float = 152.0
 const GAP: float = 12.0
 const BUFFER_ROWS: int = 1
 const SCROLLBAR_ALLOWANCE: float = 14.0
+const NEW_CARDS_PER_FRAME: int = 3
 
 var _scroll: ScrollContainer = null
 var _connected_scroll: bool = false
@@ -34,6 +35,35 @@ var _total_rows: int = 0
 var _level_ids: PackedStringArray = PackedStringArray()
 var _last_first_idx: int = -1
 var _last_last_idx: int = -1
+var _pending_indices: Array[int] = []
+var _pending_visible_keys: Dictionary = {}
+
+
+func _ready() -> void:
+	set_process(false)
+
+
+func _process(_delta: float) -> void:
+	if _pending_indices.is_empty():
+		set_process(false)
+		return
+	var created: int = 0
+	while not _pending_indices.is_empty() and created < NEW_CARDS_PER_FRAME:
+		var idx: int = _pending_indices.pop_front()
+		if idx < _last_first_idx or idx > _last_last_idx or _active_cards.has(idx):
+			continue
+		if idx < 0 or idx >= _previews.size():
+			continue
+		var had_pooled: bool = not _free_pool.is_empty()
+		var card: LevelPreviewCard = _acquire_card()
+		_active_cards[idx] = card
+		_bind_card_at(card, idx, true)
+		if not had_pooled:
+			created += 1
+	if _pending_indices.is_empty():
+		set_process(false)
+		if _thumb_renderer != null and not _pending_visible_keys.is_empty():
+			_thumb_renderer.prune_requests(_pending_visible_keys)
 
 
 func setup(
@@ -120,6 +150,9 @@ func _release_all() -> void:
 		_free_pool.append(card)
 	_active_cards.clear()
 	_active_key_to_idx.clear()
+	_pending_indices.clear()
+	_pending_visible_keys.clear()
+	set_process(false)
 	_last_first_idx = -1
 	_last_last_idx = -1
 
@@ -147,6 +180,25 @@ func _acquire_card() -> LevelPreviewCard:
 	return card
 
 
+func _bind_card_at(card: LevelPreviewCard, idx: int, bind_data: bool) -> void:
+	var row: int = idx / _cols
+	var col: int = idx % _cols
+	card.visible = true
+	card.position = Vector2(float(col) * (_card_w + GAP), float(row) * _row_stride)
+	card.size = Vector2(_card_w, _card_h)
+
+	var lid: String = _level_ids[idx] if idx < _level_ids.size() else ""
+	_active_key_to_idx[lid] = idx
+
+	if bind_data:
+		var entry: Dictionary = _previews[idx]
+		var best: int = _save.get_best_moves(lid) if _save != null else 0
+		var tex: Texture2D = _thumb_renderer.get_cached(lid) if _thumb_renderer != null else null
+		card.bind(idx + 1, lid, int(entry["par"]), best, lid == _active_level_id, tex)
+		if tex == null and _thumb_renderer != null:
+			_thumb_renderer.request(lid, str(entry["grid"]))
+
+
 func _update_visible(force_rebind: bool) -> void:
 	if _scroll == null or _previews.is_empty() or _cols <= 0:
 		return
@@ -164,6 +216,7 @@ func _update_visible(force_rebind: bool) -> void:
 		return
 	_last_first_idx = first_idx
 	_last_last_idx = last_idx
+	_pending_indices.clear()
 
 	# Recycle out-of-range cards
 	var to_recycle: Array[int] = []
@@ -180,34 +233,30 @@ func _update_visible(force_rebind: bool) -> void:
 		_free_pool.append(card)
 		_active_cards.erase(idx)
 
-	# Bind visible cards and track visible keys for queue pruning
+	# Bind visible cards and budget fresh instantiations across frames
 	var visible_keys: Dictionary = {}
+	var created_this_frame: int = 0
 	for idx in range(first_idx, last_idx + 1):
-		var is_new: bool = not _active_cards.has(idx)
-		var card: LevelPreviewCard
-		if is_new:
-			card = _acquire_card()
-			_active_cards[idx] = card
-		else:
-			card = _active_cards[idx]
-
-		var row: int = idx / _cols
-		var col: int = idx % _cols
-		card.visible = true
-		card.position = Vector2(float(col) * (_card_w + GAP), float(row) * _row_stride)
-		card.size = Vector2(_card_w, _card_h)
-
 		var lid: String = _level_ids[idx] if idx < _level_ids.size() else ""
 		visible_keys[lid] = true
-		_active_key_to_idx[lid] = idx
+		var is_new: bool = not _active_cards.has(idx)
+		if is_new:
+			if _free_pool.is_empty() and created_this_frame >= NEW_CARDS_PER_FRAME:
+				_pending_indices.append(idx)
+				continue
+			var had_pooled: bool = not _free_pool.is_empty()
+			var card: LevelPreviewCard = _acquire_card()
+			_active_cards[idx] = card
+			_bind_card_at(card, idx, true)
+			if not had_pooled:
+				created_this_frame += 1
+		else:
+			_bind_card_at(_active_cards[idx], idx, force_rebind)
 
-		if is_new or force_rebind:
-			var entry: Dictionary = _previews[idx]
-			var best: int = _save.get_best_moves(lid) if _save != null else 0
-			var tex: Texture2D = _thumb_renderer.get_cached(lid) if _thumb_renderer != null else null
-			card.bind(idx + 1, lid, int(entry["par"]), best, lid == _active_level_id, tex)
-			if tex == null and _thumb_renderer != null:
-				_thumb_renderer.request(lid, str(entry["grid"]))
-
+	_pending_visible_keys = visible_keys
+	if not _pending_indices.is_empty():
+		set_process(true)
+	else:
+		set_process(false)
 	if _thumb_renderer != null:
 		_thumb_renderer.prune_requests(visible_keys)
