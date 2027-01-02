@@ -140,7 +140,7 @@ func apply_to_scene(
 			var rig: Node = key_light.get_parent()
 			if rig != null:
 				for child in rig.get_children():
-					if (child is SpotLight3D or child is OmniLight3D) and not child.has_meta("compat_light_scaled"):
+					if (child is SpotLight3D or child is OmniLight3D or child is DirectionalLight3D) and not child.has_meta("compat_light_scaled"):
 						child.light_energy *= COMPAT_LIGHT_ENERGY_SCALE
 						child.set_meta("compat_light_scaled", true)
 

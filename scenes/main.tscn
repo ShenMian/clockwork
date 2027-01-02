@@ -111,29 +111,26 @@ spot_attenuation = 2.0
 spot_angle = 32.0
 spot_angle_attenuation = 0.14
 
-[node name="FillLight" type="OmniLight3D" parent="World/OrbitCameraRig" unique_id=563642503]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.071069, 2.449888, 5.195965)
+[node name="FillLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=563642503]
+transform = Transform3D(0.592143, 0.216697, -0.776151, 0, 0.963165, 0.26891, 0.805833, -0.159233, 0.570331, -7.07107, 2.44989, 5.19597)
 light_color = Color(0.95, 0.96, 1, 1)
-light_energy = 25.0
+light_energy = 0.31
 light_specular = 0.12
-omni_range = 15.0
-omni_attenuation = 2.0
+sky_mode = 1
 
-[node name="BounceLight" type="OmniLight3D" parent="World/OrbitCameraRig" unique_id=1982451037]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, -5.8, 4.8)
+[node name="BounceLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=1982451037]
+transform = Transform3D(0.909065, 0.308103, 0.280488, 0, 0.673191, -0.739469, -0.416655, 0.672225, 0.611974, 2.2, -5.8, 4.8)
 light_color = Color(0.95, 0.94, 0.92, 1)
-light_energy = 15.0
+light_energy = 0.165
 light_specular = 0.04
-omni_range = 16.0
-omni_attenuation = 2.0
+sky_mode = 1
 
-[node name="RimLight" type="OmniLight3D" parent="World/OrbitCameraRig" unique_id=1451026182]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.848528, 6.858625, 0.692295)
+[node name="RimLight" type="DirectionalLight3D" parent="World/OrbitCameraRig" unique_id=1451026182]
+transform = Transform3D(0.632168, 0.76514, -0.122169, 0, 0.157672, 0.987492, 0.774832, -0.62426, 0.0996753, -0.848528, 6.85862, 0.692295)
 light_color = Color(0.78, 0.89, 1, 1)
-light_energy = 36.0
+light_energy = 0.51
 light_specular = 0.05
-omni_range = 16.0
-omni_attenuation = 2.0
+sky_mode = 1
 
 [node name="BoardView3D" type="Node3D" parent="World" unique_id=1321514117]
 script = ExtResource("3_view")
