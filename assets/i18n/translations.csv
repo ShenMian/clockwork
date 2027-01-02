@@ -10,19 +10,20 @@ UI_HUD_UNDO,Undo,撤销
 UI_HUD_REDO,Redo,重做
 UI_HUD_RESET,Reset,重置
 UI_HUD_NEXT,Next Level,下一关
-UI_HUD_STATUS,Moves %d  ·  Par %d  ·  Best %s,步数 %d  ·  标准 %d  ·  最佳 %s
+UI_HUD_STATUS,Moves %d  ·  Par %d  ·  Best %s,步数 %d  ·  目标 %d  ·  最佳 %s
+UI_HUD_STATUS_UNSOLVED,Moves %d  ·  Par %d,步数 %d  ·  目标 %d
 UI_HUD_SOLVED,Solved,已通关
 UI_HUD_UNSOLVED,Unsolved,未通关
 UI_LEVELS_BACK,Back,返回
 UI_LEVELS_TITLE,LEVELS,关卡
-UI_CARD_PAR,Par %d,标准 %d
+UI_CARD_PAR,Par %d,目标 %d
 UI_CARD_BEST,Best %d,最佳 %d
 UI_CARD_IN_PROGRESS,In Progress,进行中
 UI_VICTORY_PERFECT,Perfect!,完美！
 UI_VICTORY_WELL_DONE,Well done!,做得好！
 UI_VICTORY_GOOD,Good!,不错！
 UI_VICTORY_EXCELLENT,Excellent!,太棒了！
-UI_VICTORY_DETAIL,Moves %d  ·  Par %d  ·  Best %d,步数 %d  ·  标准 %d  ·  最佳 %d
+UI_VICTORY_DETAIL,Moves %d  ·  Par %d  ·  Best %d,步数 %d  ·  目标 %d  ·  最佳 %d
 UI_VICTORY_MOVES,Moves: %d,步数：%d
 UI_VICTORY_NEXT,Next Level,下一关
 UI_VICTORY_REPLAY,Replay,重玩
@@ -173,7 +174,7 @@ UI_EDITOR_PLAYTEST,Play,游玩
 UI_EDITOR_PLAYTEST_SHORT,Play,游玩
 UI_EDITOR_PLAYTEST_TIP,Enter play mode (F5 / Ctrl+P),进入游玩模式（F5 / Ctrl+P）
 UI_EDITOR_PLAYTEST_TITLE,PLAY,游玩模式
-UI_EDITOR_PLAYTEST_MOVES,Moves %d  ·  Par %d,步数 %d  ·  标准 %d
+UI_EDITOR_PLAYTEST_MOVES,Moves %d  ·  Par %d,步数 %d  ·  目标 %d
 UI_EDITOR_RETURN_EDIT,Back to Edit,返回编辑
 UI_EDITOR_UNDO,Undo,撤销
 UI_EDITOR_REDO,Redo,重做
@@ -196,7 +197,7 @@ UI_EDITOR_VALID_STRICT,Strict issues,严格格式问题
 UI_EDITOR_VALID_WARNING,Warnings,有警告
 UI_EDITOR_VALID_ERROR,Errors,有错误
 UI_EDITOR_PT_COMPLETE_TITLE,Level Clear!,通关！
-UI_EDITOR_PT_COMPLETE_DETAIL,Moves %d  ·  Par %d,步数 %d  ·  标准 %d
+UI_EDITOR_PT_COMPLETE_DETAIL,Moves %d  ·  Par %d,步数 %d  ·  目标 %d
 UI_EDITOR_PT_REPLAY,Replay,重玩
 UI_EDITOR_CWL_COPIED,Copied to clipboard,已复制到剪贴板
 UI_EDITOR_IMPORT_OK,Pasted from clipboard,已从剪贴板粘贴

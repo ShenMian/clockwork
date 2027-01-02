@@ -19,8 +19,8 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 shadow_color = Color(0, 0, 0, 0.45)
-shadow_size = 16
-shadow_offset = Vector2(0, 6)
+shadow_size = 4
+shadow_offset = Vector2(0, 4)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_31j3t"]
 content_margin_left = 14.0
@@ -93,7 +93,11 @@ content_margin_top = 2.0
 content_margin_right = 2.0
 content_margin_bottom = 2.0
 bg_color = Color(0.91, 0.72, 0.29, 0.82)
-border_color = Color(0.91, 0.72, 0.29, 0.82)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 0, 0, 0)
 corner_radius_top_left = 2
 corner_radius_top_right = 2
 corner_radius_bottom_right = 2
@@ -1509,22 +1513,17 @@ size_flags_vertical = 4
 theme_override_font_sizes/font_size = 14
 clip_text = true
 
-[node name="FooterSep" type="HSeparator" parent="Center/Card/VBox" unique_id=1054872691]
-layout_mode = 2
-
 [node name="Footer" type="HBoxContainer" parent="Center/Card/VBox" unique_id=1646145394]
 layout_mode = 2
 theme_override_constants/separation = 12
 alignment = 2
 
 [node name="BtnDefaults" type="Button" parent="Center/Card/VBox/Footer" unique_id=1232876669]
-custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "UI_SETTINGS_DEFAULTS"
 
 [node name="BtnClose" type="Button" parent="Center/Card/VBox/Footer" unique_id=1714032236]
-custom_minimum_size = Vector2(120, 40)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.96, 0.9, 1)
 theme_override_font_sizes/font_size = 14

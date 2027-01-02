@@ -24,6 +24,10 @@ var _diff_hover_style: StyleBoxFlat = null
 var _diff_active_style: StyleBoxFlat = null
 
 const CUSTOM_LEVEL_CARD_SCENE: PackedScene = preload("res://scenes/ui/custom_level_card.tscn")
+const TEX_STAR_FILLED: Texture2D = preload("res://assets/ui/icons/star_filled.svg")
+const TEX_STAR_EMPTY: Texture2D = preload("res://assets/ui/icons/star_empty.svg")
+const COL_STAR_GOLD: Color = Color(0.91, 0.72, 0.29, 1.0)
+const COL_STAR_EMPTY: Color = Color(0.55, 0.59, 0.66, 0.75)
 const DIFF_NORMAL_STYLE: StyleBoxFlat = preload("res://assets/ui/style_diff_normal.tres")
 const DIFF_HOVER_STYLE: StyleBoxFlat = preload("res://assets/ui/style_diff_hover.tres")
 const DIFF_ACTIVE_STYLE: StyleBoxFlat = preload("res://assets/ui/style_diff_active.tres")
@@ -1297,7 +1301,9 @@ func _persist_session() -> void:
 
 
 func _update_hud() -> void:
-	var lv_title: Label = _hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/LevelTitle")
+	var lv_title: Label = _hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/TitleRow/LevelTitle")
+	var stars_row: HBoxContainer = _hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/TitleRow/StarsRow")
+	var relax_check: TextureRect = _hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/TitleRow/RelaxCheckIcon")
 	var status: Label = _hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/StatusLabel")
 	var btn_undo: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo")
 	var btn_redo: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo")
@@ -1311,8 +1317,9 @@ func _update_hud() -> void:
 		if c_title.is_empty():
 			c_title = tr("UI_LEVELS_CUSTOM")
 		lv_title.text = c_title
-		var c_best: String = "-"
-		status.text = tr("UI_HUD_STATUS") % [_board.moves_count, _board.par, c_best]
+		stars_row.visible = false
+		relax_check.visible = false
+		status.text = tr("UI_HUD_STATUS_UNSOLVED") % [_board.moves_count, _board.par]
 		btn_undo.disabled = _solver_running or _solver_autoplay or not _board.can_undo()
 		btn_redo.disabled = _solver_running or _solver_autoplay or not _board.can_redo()
 		btn_reset.disabled = _solver_running or _solver_autoplay
@@ -1322,11 +1329,24 @@ func _update_hud() -> void:
 	lv_title.text = "%s #%d" % [GameCatalog.get_difficulty_label(_selected_diff), _current_level_index]
 	if _current_mode == SaveManager.MODE_RELAX:
 		var passed: bool = _save.is_relax_passed(str(_selected_diff["pack"]), _board.level_id)
+		stars_row.visible = false
+		relax_check.visible = passed
 		status.text = tr("UI_HUD_SOLVED") if passed else tr("UI_HUD_UNSOLVED")
 	else:
 		var best: int = _save.get_best_moves(_board.level_id)
-		var best_str: String = str(best) if best > 0 else "-"
-		status.text = tr("UI_HUD_STATUS") % [_board.moves_count, _board.par, best_str]
+		relax_check.visible = false
+		if best > 0:
+			var stars: int = _save.get_best_stars(_board.level_id, _board.par)
+			stars_row.visible = stars > 0
+			for i in range(3):
+				var star_tex: TextureRect = stars_row.get_child(i) as TextureRect
+				var filled: bool = (i + 1) <= stars
+				star_tex.texture = TEX_STAR_FILLED if filled else TEX_STAR_EMPTY
+				star_tex.modulate = COL_STAR_GOLD if filled else COL_STAR_EMPTY
+			status.text = tr("UI_HUD_STATUS") % [_board.moves_count, _board.par, str(best)]
+		else:
+			stars_row.visible = false
+			status.text = tr("UI_HUD_STATUS_UNSOLVED") % [_board.moves_count, _board.par]
 
 	var solver_busy: bool = _solver_running or _solver_autoplay
 	btn_undo.disabled = solver_busy or not _board.can_undo()

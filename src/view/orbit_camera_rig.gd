@@ -26,7 +26,7 @@ const ZOOM_OUT_DISTANCE_PER_CELL: float = 6.0
 const PORTRAIT_FOV_DEG: float = 50.0
 const PORTRAIT_FIT_MARGIN: float = 1.06
 const LANDSCAPE_FOV_DEG: float = 42.0
-const LANDSCAPE_FIT_MARGIN: float = 1.18
+const LANDSCAPE_FIT_MARGIN: float = 1.06
 
 @export var board_size: int = 4:
 	set(value):
