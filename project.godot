@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Clockwork"
-config/version="0.1.8"
+config/version="0.1.9"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 run/low_processor_mode=true
@@ -200,6 +200,8 @@ lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/size.mobile=1024
 lights_and_shadows/multi_bounce_occlusion/enabled=true
 textures/default_filters/anisotropic_filtering_level=4
+environment/ssao/quality=0
+environment/ssao/blur_passes=1
 anti_aliasing/quality/screen_space_aa=1
 lights_and_shadows/directional_shadow/size.web=1024
 scaling_3d/scale.mobile=0.75
@@ -207,5 +209,3 @@ scaling_3d/scale.web=0.75
 scaling_3d/mode.mobile=1
 mesh_lod/lod_change/threshold_pixels.mobile=2.0
 mesh_lod/lod_change/threshold_pixels.web=2.0
-environment/ssao/quality=0
-environment/ssao/blur_passes=1
