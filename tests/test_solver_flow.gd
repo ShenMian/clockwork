@@ -309,8 +309,8 @@ r $ _ .
 		"UI/Hud/SafeMargin/OverlayRoot/TopLeft/Info/DeadlockLabel"
 	)
 	_assert(deadlock_label == null, "HUD should not add a deadlock label")
-	var border: ColorRect = main.get_node("UI/DeadlockBorder") as ColorRect
-	var border_mat: ShaderMaterial = border.material as ShaderMaterial
+	var border: Control = main.get_node("UI/DeadlockBorder") as Control
+	var border_mat: ShaderMaterial = border.get_node("Top").material as ShaderMaterial
 	_assert(not view.is_deadlocked(), "live level should not be deadlocked")
 	_assert(not border.visible, "live level should hide deadlock border")
 	_assert(
