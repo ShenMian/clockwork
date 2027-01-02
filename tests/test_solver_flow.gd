@@ -242,11 +242,13 @@ func _test_hud_more_menu(main: Node) -> void:
 	var backdrop: Control = hud.get_node("MoreBackdrop") as Control
 	var btn_more: Button = toolbar_hbox.get_node_or_null("BtnMore") as Button
 	var btn_solve_old: Node = toolbar_hbox.get_node_or_null("BtnSolve")
+	var btn_redo_all: Button = more_menu.get_node_or_null("VBox/BtnRedoAll") as Button
 	var btn_solve: Button = more_menu.get_node_or_null("VBox/BtnSolve") as Button
 	var rig: OrbitCameraRig = main.get("_camera_rig") as OrbitCameraRig
 
 	_assert(btn_more != null, "toolbar should contain BtnMore")
 	_assert(btn_solve_old == null, "BtnSolve should be moved out of ToolbarPanel/HBox")
+	_assert(btn_redo_all != null, "MoreMenu/VBox should contain BtnRedoAll")
 	_assert(btn_solve != null, "MoreMenu/VBox should contain BtnSolve")
 	_assert(not more_menu.visible and not backdrop.visible, "MoreMenu should start closed")
 	_assert(not btn_more.button_pressed, "BtnMore should start unpressed")
@@ -267,10 +269,14 @@ func _test_hud_more_menu(main: Node) -> void:
 		"MoreMenu glass color and border should match ToolbarPanel"
 	)
 	_assert(
+		not btn_redo_all.expand_icon and btn_redo_all.icon != null and btn_redo_all.size.x >= 70.0,
+		"BtnRedoAll should reserve width for its icon (size=%.1fx%.1f)" % [btn_redo_all.size.x, btn_redo_all.size.y]
+	)
+	_assert(
 		not btn_solve.expand_icon and btn_solve.icon != null and btn_solve.size.x >= 70.0,
 		"BtnSolve should reserve width for its icon (size=%.1fx%.1f)" % [btn_solve.size.x, btn_solve.size.y]
 	)
-	_assert(more_menu.size.x <= 120.0, "MoreMenu should shrink-wrap compactly around Solve (got %.1f)" % more_menu.size.x)
+	_assert(more_menu.size.x <= 140.0, "MoreMenu should shrink-wrap compactly around its items (got %.1f)" % more_menu.size.x)
 
 	# Pressing BtnMore again closes it and restores camera interaction
 	btn_more.pressed.emit()
@@ -337,16 +343,24 @@ func _test_hud_more_menu(main: Node) -> void:
 		board.apply_move(mv_cell.x, mv_cell.y, mv_cell.z)
 		main.call("_update_hud")
 		_assert(not btn_undo_all.disabled, "BtnUndoAll should enable after moves")
+		_assert(btn_redo_all.disabled, "BtnRedoAll should stay disabled at latest move")
 		btn_undo_all.pressed.emit()
 		await process_frame
 		_assert(
 			board.moves_count == 0 and board.can_redo()
-			and btn_undo_all.disabled and not btn_redo.disabled,
+			and btn_undo_all.disabled and not btn_redo.disabled and not btn_redo_all.disabled,
 			"BtnUndoAll should rewind to start and preserve redo history"
 		)
-		main.call("_do_redo")
+		btn_more.pressed.emit()
 		await process_frame
-		_assert(board.moves_count == 1, "redo should restore move after BtnUndoAll")
+		btn_redo_all.pressed.emit()
+		await process_frame
+		_assert(not more_menu.visible, "clicking BtnRedoAll should close MoreMenu")
+		_assert(
+			board.moves_count == 2 and not board.can_redo()
+			and not btn_undo_all.disabled and btn_redo.disabled and btn_redo_all.disabled,
+			"BtnRedoAll should restore all undone moves and disable redo buttons"
+		)
 		main.call("_do_reset")
 		await process_frame
 

@@ -216,6 +216,16 @@ $ . # #
 	_assert(b.moves_count == 6, "moves_count should be restored after redoing all")
 	_assert(not b.can_redo(), "can_redo should be false at latest move")
 
+	# Redo all advances from start back to latest move
+	_assert(not b.redo_all(), "redo_all should return false at latest move")
+	_assert(b.undo_all(), "undo_all should succeed before redo_all")
+	var start_cells: PackedByteArray = b.cells.duplicate()
+	_assert(b.redo_all(), "redo_all should succeed when redo history exists")
+	_assert(b.moves_count == 6, "moves_count should be 6 after redo_all")
+	_assert(b.can_undo() and not b.can_redo(), "redo_all should leave cursor at latest move")
+	_assert(not b.redo_all(), "redo_all should return false after reaching latest move")
+	_assert(b.undo_all() and b.cells == start_cells, "undo_all should match initial state after redo_all")
+
 	# Star calculation (3D float thresholds: >=0.9 -> 3, >=0.5 -> 2, else 1)
 	_assert(BoardState.compute_stars(9, 10) == 3, "9/10 should be 3 stars")
 	_assert(BoardState.compute_stars(8, 10) == 2, "8/10 should be 2 stars")

@@ -116,6 +116,26 @@ fn session_undo_all_preserves_redo_history() {
 }
 
 #[test]
+fn session_redo_all_restores_latest_state() {
+    let mut session = Session::new(level()).unwrap();
+    let mv = Move::new(Face::F, 0, 0);
+    assert!(!session.redo_all());
+    for _ in 0..4 {
+        assert!(session.apply_move(mv.face, mv.row, mv.col).ok);
+    }
+    let latest_cells = session.cells().to_vec();
+    assert!(!session.redo_all());
+    assert!(session.undo_all());
+    assert_eq!(session.moves_count(), 0);
+    assert!(session.redo_all());
+    assert_eq!(session.cells(), latest_cells.as_slice());
+    assert_eq!(session.moves_count(), 4);
+    assert!(session.can_undo());
+    assert!(!session.can_redo());
+    assert!(!session.redo_all());
+}
+
+#[test]
 fn session_reset_restores_initial_state() {
     let mut session = Session::new(level()).unwrap();
     let before = session.cells().to_vec();

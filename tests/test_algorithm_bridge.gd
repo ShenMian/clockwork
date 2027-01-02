@@ -177,6 +177,8 @@ r $ _ .
 	_assert(check_board.redo() and check_board.is_solved(), "BoardState native path redo")
 	_assert(check_board.undo_all() and check_board.moves_count == 0 and not check_board.is_solved(), "BoardState native path undo_all")
 	_assert(check_board.can_redo() and check_board.redo() and check_board.is_solved(), "BoardState native path redo after undo_all")
+	_assert(check_board.undo_all() and check_board.redo_all() and check_board.is_solved() and not check_board.can_redo(), "BoardState native path redo_all")
+	_assert(not check_board.redo_all(), "BoardState native path redo_all at latest move")
 
 
 func _test_analyze_and_solve(bridge: AlgorithmBridge) -> void:

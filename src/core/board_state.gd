@@ -481,6 +481,20 @@ func redo() -> bool:
 	return true
 
 
+func redo_all() -> bool:
+	if _use_native:
+		var redone: bool = bool(_native.redo_all())
+		if redone:
+			_sync_native()
+		return redone
+	if not can_redo():
+		return false
+	_cursor = _move_history.size()
+	cells = _snapshots[_cursor].duplicate()
+	moves_count = _cursor
+	return true
+
+
 func is_solved() -> bool:
 	if _use_native:
 		return bool(_native.is_solved())

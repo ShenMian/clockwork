@@ -9,6 +9,7 @@ UI_HUD_PREV,Previous Level,上一关
 UI_HUD_UNDO,Undo,撤销
 UI_HUD_REDO,Redo,重做
 UI_HUD_UNDO_ALL,Undo All,全部撤销
+UI_HUD_REDO_ALL,Redo All,全部重做
 UI_HUD_NEXT,Next Level,下一关
 UI_HUD_STATUS,Moves %d  ·  Par %d  ·  Best %s,步数 %d  ·  目标 %d  ·  最佳 %s
 UI_HUD_STATUS_UNSOLVED,Moves %d  ·  Par %d,步数 %d  ·  目标 %d

@@ -79,6 +79,11 @@ impl ClockworkSession {
     }
 
     #[func]
+    fn redo_all(&mut self) -> bool {
+        self.session.as_mut().is_some_and(Session::redo_all)
+    }
+
+    #[func]
     fn can_undo(&self) -> bool {
         self.session.as_ref().is_some_and(Session::can_undo)
     }

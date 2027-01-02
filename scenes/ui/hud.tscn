@@ -13,6 +13,7 @@
 [ext_resource type="Texture2D" uid="uid://m1hwvijhkts1" path="res://assets/ui/icons/star_filled.svg" id="10_star_filled"]
 [ext_resource type="Texture2D" uid="uid://dgssh7f8534jc" path="res://assets/ui/icons/check_on.svg" id="11_check_on"]
 [ext_resource type="Texture2D" uid="uid://elgbj8pghqo3" path="res://assets/ui/icons/more.svg" id="12_more"]
+[ext_resource type="Texture2D" uid="uid://myikqon470lk" path="res://assets/ui/icons/redo_all.svg" id="13_redo_all"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_icon"]
 content_margin_left = 8.0
@@ -89,7 +90,7 @@ shader_parameter/saturation = 1.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_more_menu"]
 shader = ExtResource("3_kicr4")
-shader_parameter/rect_size = Vector2(96, 40)
+shader_parameter/rect_size = Vector2(112, 74)
 shader_parameter/corner_radius = 4.0
 shader_parameter/blur_lod = 2.0
 shader_parameter/blur_radius = 6.0
@@ -326,6 +327,21 @@ corner_radius = 4.0
 [node name="VBox" type="VBoxContainer" parent="SafeMargin/OverlayRoot/MoreMenu" unique_id=1800000203]
 layout_mode = 2
 theme_override_constants/separation = 2
+
+[node name="BtnRedoAll" type="Button" parent="SafeMargin/OverlayRoot/MoreMenu/VBox" unique_id=1800000206]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/icon_max_width = 20
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_item_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_item_hover")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_menu_item")
+theme_override_styles/focus = SubResource("StyleBoxFlat_icon_focus")
+text = "UI_HUD_REDO_ALL"
+icon = ExtResource("13_redo_all")
+alignment = 0
 
 [node name="BtnSolve" type="Button" parent="SafeMargin/OverlayRoot/MoreMenu/VBox" unique_id=1800000020]
 custom_minimum_size = Vector2(0, 32)

@@ -476,9 +476,11 @@ func _layout_hud(is_portrait: bool, inset_top: int, inset_bottom: int, inset_lef
 
 	var more_menu: PanelContainer = _get_more_menu()
 	if more_menu != null:
-		var solve_btn: Button = more_menu.get_node_or_null("VBox/BtnSolve") as Button
-		if solve_btn != null:
-			solve_btn.custom_minimum_size.y = 40.0 if is_portrait else 32.0
+		var more_vbox: VBoxContainer = more_menu.get_node_or_null("VBox") as VBoxContainer
+		if more_vbox != null:
+			for child in more_vbox.get_children():
+				if child is Button:
+					(child as Button).custom_minimum_size.y = 40.0 if is_portrait else 32.0
 		more_menu.anchor_left = 1.0
 		more_menu.anchor_right = 1.0
 		more_menu.anchor_top = 1.0
@@ -640,6 +642,7 @@ func _connect_ui() -> void:
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo").pressed.connect(_do_redo)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndoAll").pressed.connect(_do_undo_all)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnMore").pressed.connect(_on_more_pressed)
+	_hud.get_node("SafeMargin/OverlayRoot/MoreMenu/VBox/BtnRedoAll").pressed.connect(_do_redo_all)
 	_hud.get_node("SafeMargin/OverlayRoot/MoreMenu/VBox/BtnSolve").pressed.connect(_on_more_solve_pressed)
 	_hud.get_node("MoreBackdrop").gui_input.connect(_on_more_backdrop_gui_input)
 
@@ -1303,6 +1306,22 @@ func _do_undo_all() -> void:
 		_update_hud()
 
 
+func _do_redo_all() -> void:
+	if _screen != Screen.GAMEPLAY or _victory_overlay.visible:
+		return
+	_set_more_menu_open(false)
+	_clear_crate_selection()
+	if _solver_running or _solver_autoplay:
+		_stop_solver()
+	_clear_click_queue()
+	if _board.redo_all():
+		_sfx.play_redo()
+		_board_view.rebuild_dynamic()
+		_prev_satisfied_count = _count_satisfied_targets()
+		_persist_session()
+		_update_hud()
+
+
 func _do_reset() -> void:
 	if _screen != Screen.GAMEPLAY:
 		return
@@ -1406,6 +1425,9 @@ func _update_hud_more_tools(solver_busy: bool) -> void:
 	var btn_more: Button = _get_more_button()
 	if btn_more != null:
 		btn_more.tooltip_text = tr("UI_HUD_MORE")
+	var btn_redo_all: Button = _get_redo_all_button()
+	if btn_redo_all != null:
+		btn_redo_all.disabled = solver_busy or not _board.can_redo()
 	var btn_solve: Button = _get_solve_button()
 	if btn_solve == null:
 		return
@@ -1431,6 +1453,10 @@ func _get_more_menu() -> PanelContainer:
 
 func _get_more_backdrop() -> Control:
 	return _hud.get_node_or_null("MoreBackdrop") as Control
+
+
+func _get_redo_all_button() -> Button:
+	return _hud.get_node_or_null("SafeMargin/OverlayRoot/MoreMenu/VBox/BtnRedoAll") as Button
 
 
 func _get_solve_button() -> Button:

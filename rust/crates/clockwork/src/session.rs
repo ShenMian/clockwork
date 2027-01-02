@@ -181,6 +181,22 @@ impl Session {
         true
     }
 
+    /// Redoes all undone moves, advancing to the latest recorded state.
+    pub fn redo_all(&mut self) -> bool {
+        if !self.can_redo() {
+            return false;
+        }
+        let next_cursor = self.history.len();
+        let Some(snapshot) = self.snapshots.get(next_cursor).cloned() else {
+            return false;
+        };
+        if !self.state.restore_cells(snapshot) {
+            return false;
+        }
+        self.cursor = next_cursor;
+        true
+    }
+
     /// Returns the recorded move history up to the cursor in algebraic notation.
     #[must_use]
     pub fn moves_notation(&self) -> String {
