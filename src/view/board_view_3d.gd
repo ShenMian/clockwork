@@ -387,6 +387,8 @@ func play_move_event(event: Dictionary) -> void:
 		var is_expand: bool = (ev_type == "expand")
 		_kill_tween()
 		_is_animating = true
+		if _outline_overlay != null and _outline_overlay.has_method("set_continuous_update") and _outline_overlay.call("is_active"):
+			_outline_overlay.call("set_continuous_update", true)
 		_clear_pipe_nodes()
 		# Draw all other pushers' static pipes immediately, skipping the animating one
 		_rebuild_all_pipes(head_idx)
@@ -992,6 +994,10 @@ func _set_outline_pass_active(active: bool) -> void:
 		_outline_overlay = get_node_or_null(outline_overlay_path)
 	if _outline_overlay != null and _outline_overlay.has_method("set_active"):
 		_outline_overlay.call("set_active", active)
+		if active and _outline_overlay.has_method("request_redraw"):
+			_outline_overlay.call("request_redraw")
+		if _outline_overlay.has_method("set_continuous_update"):
+			_outline_overlay.call("set_continuous_update", active and _is_animating)
 
 
 func _kill_tween() -> void:
@@ -999,6 +1005,8 @@ func _kill_tween() -> void:
 		_active_tween.kill()
 	_active_tween = null
 	_is_animating = false
+	if _outline_overlay != null and _outline_overlay.has_method("set_continuous_update"):
+		_outline_overlay.call("set_continuous_update", false)
 
 
 func _extract_first_mesh(scene: PackedScene) -> Mesh:

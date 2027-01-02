@@ -29,8 +29,15 @@ const OutlineLayer = preload("res://src/view/outline_layer.gd")
 		_apply_shader_parameters()
 
 var _main_camera: Camera3D = null
+var _camera_rig: Node = null
 var _source_viewport: Viewport = null
 var _active: bool = false
+var _continuous: bool = false
+var _last_cam_xf: Transform3D = Transform3D.IDENTITY
+var _last_cam_fov: float = -1.0
+var _last_cam_size: float = -1.0
+var _last_cam_proj: int = -1
+var _has_synced_cam: bool = false
 
 @onready var _outline_viewport: SubViewport = $OutlineViewport
 @onready var _outline_camera: Camera3D = $OutlineViewport/OutlineCamera
@@ -43,33 +50,73 @@ func _ready() -> void:
 	_resolve_nodes()
 	_bind_scene_nodes()
 	_connect_size_signal()
+	_connect_camera_signal()
+	set_process(false)
 	set_active(false)
 
 
 func _exit_tree() -> void:
-	if _source_viewport != null and _source_viewport.size_changed.is_connected(_sync_viewport_size):
-		_source_viewport.size_changed.disconnect(_sync_viewport_size)
+	if _source_viewport != null and _source_viewport.size_changed.is_connected(_on_source_size_changed):
+		_source_viewport.size_changed.disconnect(_on_source_size_changed)
+	if _camera_rig != null and _camera_rig.has_signal("camera_moved") and _camera_rig.is_connected("camera_moved", _on_camera_moved):
+		_camera_rig.disconnect("camera_moved", _on_camera_moved)
 
 
 func _process(_delta: float) -> void:
-	if not _active:
+	if not _active or not _continuous:
+		set_process(false)
 		return
 	_sync_camera()
 	_sync_viewport_size()
 
 
 func set_active(active: bool) -> void:
+	var was_active: bool = _active
 	_active = active
 	if _outline_viewport == null:
 		return
-	_outline_viewport.render_target_update_mode = (
-		SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
-	)
 	if _canvas_layer != null:
 		_canvas_layer.visible = active
 	if active:
 		_sync_camera()
 		_sync_viewport_size()
+		if _continuous:
+			_outline_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			set_process(true)
+		elif not was_active:
+			_outline_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	else:
+		_continuous = false
+		set_process(false)
+		_outline_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+func request_redraw() -> void:
+	if not _active or _outline_viewport == null:
+		return
+	_sync_camera()
+	_sync_viewport_size()
+	if _continuous:
+		_outline_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	else:
+		_outline_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func set_continuous_update(enabled: bool) -> void:
+	if _continuous == enabled:
+		return
+	_continuous = enabled
+	if not _active or _outline_viewport == null:
+		set_process(false)
+		return
+	if enabled:
+		_sync_camera()
+		_sync_viewport_size()
+		_outline_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		set_process(true)
+	else:
+		set_process(false)
+		_outline_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func is_active() -> bool:
@@ -78,7 +125,7 @@ func is_active() -> bool:
 
 func refresh_camera() -> void:
 	if _active:
-		_sync_camera()
+		request_redraw()
 
 
 func _resolve_nodes() -> void:
@@ -86,6 +133,10 @@ func _resolve_nodes() -> void:
 		_main_camera = get_node_or_null(camera_path) as Camera3D
 	if _main_camera == null:
 		push_warning("ScreenSpaceOutline: main Camera3D not found at %s" % camera_path)
+	else:
+		var p: Node = _main_camera.get_parent()
+		if p != null and p.has_signal("camera_moved"):
+			_camera_rig = p
 	if not source_viewport_path.is_empty():
 		_source_viewport = get_node_or_null(source_viewport_path) as Viewport
 	else:
@@ -95,6 +146,15 @@ func _resolve_nodes() -> void:
 func _bind_scene_nodes() -> void:
 	_canvas_layer.layer = canvas_layer_index
 	_outline_rect.texture = _outline_viewport.get_texture()
+	_outline_viewport.positional_shadow_atlas_size = 0
+	_outline_viewport.msaa_3d = Viewport.MSAA_DISABLED
+	_outline_viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	_outline_viewport.use_taa = false
+	_outline_viewport.use_debanding = false
+	_outline_viewport.use_occlusion_culling = false
+	_outline_viewport.canvas_cull_mask = 0
+	if RenderingServer.has_method("viewport_set_disable_2d"):
+		RenderingServer.viewport_set_disable_2d(_outline_viewport.get_viewport_rid(), true)
 	if _source_viewport != null:
 		_outline_viewport.world_3d = _source_viewport.find_world_3d()
 	_apply_shader_parameters()
@@ -110,9 +170,24 @@ func _apply_shader_parameters() -> void:
 
 
 func _connect_size_signal() -> void:
-	if _source_viewport != null and not _source_viewport.size_changed.is_connected(_sync_viewport_size):
-		_source_viewport.size_changed.connect(_sync_viewport_size)
+	if _source_viewport != null and not _source_viewport.size_changed.is_connected(_on_source_size_changed):
+		_source_viewport.size_changed.connect(_on_source_size_changed)
 	_sync_viewport_size()
+
+
+func _connect_camera_signal() -> void:
+	if _camera_rig != null and _camera_rig.has_signal("camera_moved") and not _camera_rig.is_connected("camera_moved", _on_camera_moved):
+		_camera_rig.connect("camera_moved", _on_camera_moved)
+
+
+func _on_source_size_changed() -> void:
+	if _sync_viewport_size() and _active:
+		request_redraw()
+
+
+func _on_camera_moved(_cam_pos: Vector3) -> void:
+	if _active:
+		request_redraw()
 
 
 func _target_viewport_size() -> Vector2i:
@@ -126,18 +201,34 @@ func _target_viewport_size() -> Vector2i:
 	return Vector2i(1, 1)
 
 
-func _sync_viewport_size() -> void:
+func _sync_viewport_size() -> bool:
 	if _outline_viewport == null:
-		return
+		return false
 	var target_size: Vector2i = _target_viewport_size()
 	if _outline_viewport.size != target_size:
 		_outline_viewport.size = target_size
+		return true
+	return false
 
 
 func _sync_camera() -> void:
 	if _main_camera == null or _outline_camera == null:
 		return
-	_outline_camera.global_transform = _main_camera.global_transform
+	var cam_xf: Transform3D = _main_camera.global_transform
+	if (
+		_has_synced_cam
+		and _last_cam_xf.is_equal_approx(cam_xf)
+		and is_equal_approx(_last_cam_fov, _main_camera.fov)
+		and is_equal_approx(_last_cam_size, _main_camera.size)
+		and _last_cam_proj == int(_main_camera.projection)
+	):
+		return
+	_has_synced_cam = true
+	_last_cam_xf = cam_xf
+	_last_cam_fov = _main_camera.fov
+	_last_cam_size = _main_camera.size
+	_last_cam_proj = int(_main_camera.projection)
+	_outline_camera.global_transform = cam_xf
 	_outline_camera.projection = _main_camera.projection
 	_outline_camera.keep_aspect = _main_camera.keep_aspect
 	_outline_camera.fov = _main_camera.fov
