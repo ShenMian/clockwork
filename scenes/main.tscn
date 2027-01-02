@@ -12,11 +12,11 @@
 [ext_resource type="PackedScene" uid="uid://bx2o4nw3rc07v" path="res://scenes/ui/victory_overlay.tscn" id="10_victory"]
 [ext_resource type="PackedScene" uid="uid://fa1ug2bhe38d" path="res://scenes/ui/settings_overlay.tscn" id="11_settings"]
 [ext_resource type="PackedScene" uid="uid://doomo5evt7fhm" path="res://scenes/ui/solver_panel.tscn" id="13_solver"]
-[ext_resource type="PackedScene" path="res://scenes/ui/state_panel.tscn" id="17_state"]
 [ext_resource type="Shader" uid="uid://bdeg0oiu7rjxe" path="res://assets/shaders/deadlock_border.gdshader" id="14_deadlock_border"]
 [ext_resource type="PackedScene" uid="uid://4db6745gt2co" path="res://scenes/ui/level_editor.tscn" id="15_editor"]
 [ext_resource type="PackedScene" uid="uid://bd5v5oii2eeue" path="res://scenes/vfx/screen_space_outline.tscn" id="15_jkv2x"]
 [ext_resource type="Shader" uid="uid://jyldgq0y4nyp" path="res://assets/shaders/studio_sky.gdshader" id="16_studio_sky"]
+[ext_resource type="PackedScene" uid="uid://ddylx1r76vpnp" path="res://scenes/ui/state_panel.tscn" id="17_state"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("16_studio_sky")
@@ -276,7 +276,7 @@ visible = false
 
 [node name="SolverPanel" parent="UI" unique_id=1800000030 instance=ExtResource("13_solver")]
 
-[node name="StatePanel" parent="UI" instance=ExtResource("17_state")]
+[node name="StatePanel" parent="UI" unique_id=101885787 instance=ExtResource("17_state")]
 
 [node name="LevelEditor" parent="UI" unique_id=1800000040 instance=ExtResource("15_editor")]
 visible = false
