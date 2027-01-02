@@ -103,6 +103,11 @@ var _active_targets: Array[Node3D] = []
 var _active_straight_pipes: Array[Node3D] = []
 var _active_elbow_pipes: Array[Node3D] = []
 var _active_waypoints: Array[Node3D] = []
+var _crate_dust_pool: Array[Dictionary] = []
+var _piston_exhaust_pool: Array[Dictionary] = []
+var _crate_dust_cursor: int = 0
+var _piston_exhaust_cursor: int = 0
+const VFX_POOL_MAX: int = 8
 
 var _board: BoardState = null
 var _target_nodes: Dictionary = {} # cell_idx -> Node3D
@@ -585,19 +590,46 @@ func play_move_event(event: Dictionary) -> void:
 	animation_finished.emit()
 
 
+func _spawn_pooled_vfx(
+	pool: Array[Dictionary],
+	cursor_is_exhaust: bool,
+	scene: PackedScene,
+	xf: Transform3D
+) -> void:
+	var slot: Dictionary = {}
+	for entry in pool:
+		var p: CPUParticles3D = entry["particles"] as CPUParticles3D
+		if p != null and not p.emitting:
+			slot = entry
+			break
+	if slot.is_empty() and pool.size() < VFX_POOL_MAX:
+		var fx: Node3D = scene.instantiate() as Node3D
+		if fx == null:
+			return
+		_vfx_root.add_child(fx)
+		var particles: CPUParticles3D = fx.get_node_or_null("Particles") as CPUParticles3D
+		if particles == null:
+			fx.queue_free()
+			return
+		particles.one_shot = true
+		slot = {"node": fx, "particles": particles}
+		pool.append(slot)
+	elif slot.is_empty():
+		if cursor_is_exhaust:
+			slot = pool[_piston_exhaust_cursor % pool.size()]
+			_piston_exhaust_cursor += 1
+		else:
+			slot = pool[_crate_dust_cursor % pool.size()]
+			_crate_dust_cursor += 1
+	var node: Node3D = slot["node"] as Node3D
+	var pt: CPUParticles3D = slot["particles"] as CPUParticles3D
+	node.transform = xf
+	pt.restart()
+	pt.emitting = true
+
+
 func _spawn_crate_dust(crate_xf: Transform3D) -> void:
-	var fx: Node3D = CRATE_DUST_SCENE.instantiate() as Node3D
-	if fx == null:
-		return
-	fx.transform = crate_xf
-	_vfx_root.add_child(fx)
-	var particles: CPUParticles3D = fx.get_node_or_null("Particles") as CPUParticles3D
-	if particles == null:
-		fx.queue_free()
-		return
-	particles.one_shot = true
-	particles.finished.connect(fx.queue_free)
-	particles.emitting = true
+	_spawn_pooled_vfx(_crate_dust_pool, false, CRATE_DUST_SCENE, crate_xf)
 
 
 func _is_piston_node(node: Node3D) -> bool:
@@ -605,18 +637,7 @@ func _is_piston_node(node: Node3D) -> bool:
 
 
 func _spawn_piston_exhaust(piston_xf: Transform3D) -> void:
-	var fx: Node3D = PISTON_EXHAUST_SCENE.instantiate() as Node3D
-	if fx == null:
-		return
-	fx.transform = piston_xf
-	_vfx_root.add_child(fx)
-	var particles: CPUParticles3D = fx.get_node_or_null("Particles") as CPUParticles3D
-	if particles == null:
-		fx.queue_free()
-		return
-	particles.one_shot = true
-	particles.finished.connect(fx.queue_free)
-	particles.emitting = true
+	_spawn_pooled_vfx(_piston_exhaust_pool, true, PISTON_EXHAUST_SCENE, piston_xf)
 
 
 func _compute_pushed_transform(
