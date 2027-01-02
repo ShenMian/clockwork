@@ -431,8 +431,18 @@ impl ClockworkBridge {
         };
         for preview in previews {
             let mut dict = VarDictionary::new();
+            set_value(&mut dict, "id", GString::from(preview.id.as_str()));
+            set_value(&mut dict, "title", GString::from(preview.title.as_str()));
+            set_value(&mut dict, "pack", GString::from(preview.pack.as_str()));
+            set_value(
+                &mut dict,
+                "difficulty",
+                GString::from(preview.difficulty.as_str()),
+            );
+            set_value(&mut dict, "size", i64::from(preview.size));
             set_value(&mut dict, "par", i64::from(preview.par));
             set_value(&mut dict, "grid", GString::from(preview.grid.as_str()));
+            set_value(&mut dict, "byte_offset", preview.byte_offset as i64);
             result.push(&dict.to_variant());
         }
         result

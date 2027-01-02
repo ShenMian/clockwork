@@ -17,10 +17,22 @@ const CELL_PIPE_BASE: int = 20   # 20=U, 21=R, 22=D, 23=L
 
 static var _preview_cache: Dictionary = {}
 static var _pack_offsets: Dictionary = {} # path -> {"mtime": int, "size": int, "offsets": PackedInt64Array, "is_pack": bool}
+static var _bridge: AlgorithmBridge = null
+static var _bridge_checked: bool = false
+
+
+static func _get_bridge() -> AlgorithmBridge:
+	if not _bridge_checked:
+		_bridge_checked = true
+		var b := AlgorithmBridge.new()
+		if b.available:
+			_bridge = b
+	return _bridge
 
 
 ## Fast single-pass preview loader for a `.cwl` file (single level or pack).
-## Extracts metadata and a 48-char `U+F+R` preview grid per level, cached per path.
+## Uses the native Rust bridge when available (also populating `_pack_offsets`)
+## and falls back to GDScript for single-level, `net` format, or extension-less builds.
 static func load_pack_previews(path: String) -> Array[Dictionary]:
 	if _preview_cache.has(path):
 		return _preview_cache[path]
@@ -29,8 +41,37 @@ static func load_pack_previews(path: String) -> Array[Dictionary]:
 	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return results
+	var file_size: int = int(f.get_length())
+	var mtime: int = int(FileAccess.get_modified_time(path))
 	var text: String = f.get_as_text()
 	f.close()
+
+	var bridge: AlgorithmBridge = _get_bridge()
+	if bridge != null and text.contains("[[levels]]") and not text.contains("net ="):
+		var raw_rust: Array[Dictionary] = bridge.pack_previews(text)
+		if not raw_rust.is_empty():
+			var offsets := PackedInt64Array()
+			offsets.resize(raw_rust.size())
+			results.resize(raw_rust.size())
+			var valid_offsets: bool = true
+			for i in raw_rust.size():
+				var entry: Dictionary = raw_rust[i]
+				if entry.has("byte_offset"):
+					offsets[i] = int(entry["byte_offset"])
+					entry.erase("byte_offset")
+				else:
+					valid_offsets = false
+				results[i] = entry
+			if valid_offsets:
+				_pack_offsets[path] = {
+					"mtime": mtime,
+					"size": file_size,
+					"offsets": offsets,
+					"is_pack": true,
+				}
+			_preview_cache[path] = results
+			return results
+
 	results = _parse_preview_blocks(text)
 	_preview_cache[path] = results
 	return results

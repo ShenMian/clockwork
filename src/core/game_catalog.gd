@@ -61,12 +61,9 @@ static func reload() -> void:
 	var used_keys: Dictionary = {}
 	var used_ids: Dictionary = {}
 	for info in files:
-		var raw_previews: Array[Dictionary] = CwlLoader.load_pack_previews(str(info["path"]))
-		if raw_previews.is_empty():
+		var previews: Array[Dictionary] = CwlLoader.load_pack_previews(str(info["path"]))
+		if previews.is_empty():
 			continue
-		var previews: Array[Dictionary] = []
-		for src in raw_previews:
-			previews.append(src.duplicate())
 
 		var base: String = str(info["base"])
 		var key: String = base

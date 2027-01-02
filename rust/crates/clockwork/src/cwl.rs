@@ -745,10 +745,31 @@ pub fn load_level_from_pack(path: impl AsRef<Path>, level_index: usize) -> Resul
 /// Lightweight preview metadata for one level in a CWL pack.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackPreview {
+    /// Optional level identifier.
+    pub id: String,
+    /// Optional level title.
+    pub title: String,
+    /// Optional pack name.
+    pub pack: String,
+    /// Optional difficulty label.
+    pub difficulty: String,
+    /// Board edge length.
+    pub size: u32,
     /// Par move count.
     pub par: u32,
     /// Concatenated `U`, `F`, and `R` face symbols without whitespace.
     pub grid: String,
+    /// UTF-8 byte offset of the level's `[[levels]]` marker in the source text.
+    pub byte_offset: u64,
+}
+
+fn unquote_toml_str(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if let Some(inner) = trimmed.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
+        inner.to_owned()
+    } else {
+        trimmed.to_owned()
+    }
 }
 
 /// Extracts lightweight preview metadata from pack text.
@@ -761,7 +782,13 @@ pub fn parse_pack_previews_text(text: &str) -> Result<Vec<PackPreview>, CwlError
     let mut results = Vec::new();
     let mut i = 0usize;
     let n = lines.len();
+    let mut byte_pos: u64 = 0;
     let mut in_level = false;
+    let mut level_offset: u64 = 0;
+    let mut id = String::new();
+    let mut title = String::new();
+    let mut pack = String::new();
+    let mut difficulty = String::new();
     let mut par = 0u32;
     let mut default_ch = '#';
     let mut size = 4usize;
@@ -769,10 +796,16 @@ pub fn parse_pack_previews_text(text: &str) -> Result<Vec<PackPreview>, CwlError
     let mut face_f = String::new();
     let mut face_r = String::new();
 
+    #[allow(clippy::too_many_arguments)]
     let finalize = |results: &mut Vec<PackPreview>,
+                    id: &str,
+                    title: &str,
+                    pack: &str,
+                    difficulty: &str,
                     par: u32,
                     default_ch: char,
                     size: usize,
+                    byte_offset: u64,
                     face_u: &str,
                     face_f: &str,
                     face_r: &str| {
@@ -788,11 +821,23 @@ pub fn parse_pack_previews_text(text: &str) -> Result<Vec<PackPreview>, CwlError
         let mut grid = pick(face_u);
         grid.push_str(&pick(face_f));
         grid.push_str(&pick(face_r));
-        results.push(PackPreview { par, grid });
+        results.push(PackPreview {
+            id: id.to_owned(),
+            title: title.to_owned(),
+            pack: pack.to_owned(),
+            difficulty: difficulty.to_owned(),
+            size: size as u32,
+            par,
+            grid,
+            byte_offset,
+        });
     };
 
     while i < n {
-        let trimmed = strip_cr(lines[i]).trim();
+        let raw_line = lines[i];
+        let line_offset = byte_pos;
+        byte_pos += raw_line.len() as u64 + 1;
+        let trimmed = strip_cr(raw_line).trim();
         i += 1;
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
@@ -801,15 +846,25 @@ pub fn parse_pack_previews_text(text: &str) -> Result<Vec<PackPreview>, CwlError
             if in_level {
                 finalize(
                     &mut results,
+                    &id,
+                    &title,
+                    &pack,
+                    &difficulty,
                     par,
                     default_ch,
                     size,
+                    level_offset,
                     &face_u,
                     &face_f,
                     &face_r,
                 );
             }
             in_level = true;
+            level_offset = line_offset;
+            id.clear();
+            title.clear();
+            pack.clear();
+            difficulty.clear();
             par = 0;
             default_ch = '#';
             size = 4;
@@ -821,54 +876,64 @@ pub fn parse_pack_previews_text(text: &str) -> Result<Vec<PackPreview>, CwlError
         if !in_level {
             continue;
         }
-        if trimmed.starts_with("par =") || trimmed.starts_with("par=") {
-            if let Some((_, value)) = trimmed.split_once('=') {
-                par = value.trim().parse().unwrap_or(0);
-            }
-        } else if trimmed.starts_with("default_face =") || trimmed.starts_with("default_face=") {
-            if let Some((_, value)) = trimmed.split_once('=') {
-                let value = value.trim().to_lowercase();
-                default_ch = if value.contains("empty") { '_' } else { '#' };
-            }
-        } else if trimmed.starts_with("size =") || trimmed.starts_with("size=") {
-            if let Some((_, value)) = trimmed.split_once('=')
-                && let Ok(parsed) = value.trim().parse::<usize>()
-                && parsed > 0
-                && parsed <= MAX_SIZE
-            {
-                size = parsed;
-            }
-        } else if trimmed.starts_with("U = \"\"\"")
-            || trimmed.starts_with("F = \"\"\"")
-            || trimmed.starts_with("R = \"\"\"")
-        {
-            let face_key = trimmed.chars().next().unwrap_or('U');
-            let mut acc = String::new();
-            while i < n {
-                let ml = strip_cr(lines[i]).trim();
-                i += 1;
-                if ml == "\"\"\"" {
-                    break;
+        if let Some((key, value)) = trimmed.split_once('=') {
+            let key = key.trim();
+            match key {
+                "id" => id = unquote_toml_str(value),
+                "title" => title = unquote_toml_str(value),
+                "pack" => pack = unquote_toml_str(value),
+                "difficulty" => difficulty = unquote_toml_str(value),
+                "par" => par = value.trim().parse().unwrap_or(0),
+                "default_face" => {
+                    let v = value.trim().to_lowercase();
+                    default_ch = if v.contains("empty") { '_' } else { '#' };
                 }
-                for ch in ml.chars() {
-                    if ch != ' ' && ch != '\t' {
-                        acc.push(ch);
+                "size" => {
+                    if let Ok(parsed) = value.trim().parse::<usize>()
+                        && parsed > 0
+                        && parsed <= MAX_SIZE
+                    {
+                        size = parsed;
                     }
                 }
-            }
-            match face_key {
-                'U' => face_u = acc,
-                'F' => face_f = acc,
-                _ => face_r = acc,
+                "U" | "F" | "R" if value.trim().starts_with("\"\"\"") => {
+                    let face_key = key.chars().next().unwrap_or('U');
+                    let mut acc = String::new();
+                    while i < n {
+                        let ml_raw = lines[i];
+                        byte_pos += ml_raw.len() as u64 + 1;
+                        let ml = strip_cr(ml_raw).trim();
+                        i += 1;
+                        if ml == "\"\"\"" {
+                            break;
+                        }
+                        for ch in ml.chars() {
+                            if ch != ' ' && ch != '\t' {
+                                acc.push(ch);
+                            }
+                        }
+                    }
+                    match face_key {
+                        'U' => face_u = acc,
+                        'F' => face_f = acc,
+                        _ => face_r = acc,
+                    }
+                }
+                _ => {}
             }
         }
     }
     if in_level {
         finalize(
             &mut results,
+            &id,
+            &title,
+            &pack,
+            &difficulty,
             par,
             default_ch,
             size,
+            level_offset,
             &face_u,
             &face_f,
             &face_r,
