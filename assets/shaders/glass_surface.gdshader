@@ -1,7 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear;
 
 uniform vec2 rect_size = vec2(256.0, 48.0);
 uniform float corner_radius : hint_range(0.0, 64.0) = 2.0;
@@ -20,20 +20,21 @@ float rounded_box_sdf(vec2 p, vec2 half_size, float radius) {
 }
 
 vec3 blur_backdrop(vec2 uv, vec2 screen_pixel_size) {
+	// Skip full-screen mipmap pyramid generation (hint_screen_texture with filter_linear)
+	// and approximate frosted glass using a 9-tap dual-radius tent filter.
 	vec2 step_uv = screen_pixel_size * blur_radius * pixel_ratio;
-	vec3 acc = vec3(0.0);
-	float total = 0.0;
-	for (int y = -1; y <= 1; y++) {
-		for (int x = -1; x <= 1; x++) {
-			float wx = (x == 0) ? 2.0 : 1.0;
-			float wy = (y == 0) ? 2.0 : 1.0;
-			float w = wx * wy;
-			vec2 offset = vec2(float(x), float(y)) * step_uv;
-			acc += textureLod(screen_texture, uv + offset, blur_lod).rgb * w;
-			total += w;
-		}
-	}
-	return acc / total;
+	vec2 d1 = step_uv * 0.65;
+	vec2 d2 = step_uv * 1.35;
+	vec3 acc = texture(screen_texture, uv).rgb * 2.0;
+	acc += texture(screen_texture, uv + vec2(-d1.x, -d1.y)).rgb;
+	acc += texture(screen_texture, uv + vec2(d1.x, -d1.y)).rgb;
+	acc += texture(screen_texture, uv + vec2(-d1.x, d1.y)).rgb;
+	acc += texture(screen_texture, uv + vec2(d1.x, d1.y)).rgb;
+	acc += texture(screen_texture, uv + vec2(d2.x, 0.0)).rgb * 0.5;
+	acc += texture(screen_texture, uv + vec2(-d2.x, 0.0)).rgb * 0.5;
+	acc += texture(screen_texture, uv + vec2(0.0, d2.y)).rgb * 0.5;
+	acc += texture(screen_texture, uv + vec2(0.0, -d2.y)).rgb * 0.5;
+	return acc * 0.125;
 }
 
 void fragment() {
