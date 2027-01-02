@@ -8,7 +8,7 @@ UI_HUD_MENU,Menu,菜单
 UI_HUD_PREV,Previous Level,上一关
 UI_HUD_UNDO,Undo,撤销
 UI_HUD_REDO,Redo,重做
-UI_HUD_RESET,Reset,重置
+UI_HUD_UNDO_ALL,Undo All,全部撤销
 UI_HUD_NEXT,Next Level,下一关
 UI_HUD_STATUS,Moves %d  ·  Par %d  ·  Best %s,步数 %d  ·  目标 %d  ·  最佳 %s
 UI_HUD_STATUS_UNSOLVED,Moves %d  ·  Par %d,步数 %d  ·  目标 %d
@@ -84,12 +84,12 @@ UI_SETTINGS_SFX_VOLUME_DESC,Volume of sound effects.,音效的播放音量。
 UI_SETTINGS_MUTE_UNFOCUSED_DESC,Mute audio while the window is in the background.,窗口在后台时自动静音。
 UI_ACTION_UNDO,Undo,撤销
 UI_ACTION_REDO,Redo,重做
-UI_ACTION_RESET,Reset Level,重置关卡
+UI_ACTION_RESET,Undo All,全部撤销
 UI_ACTION_OPEN_MENU,Open Menu,打开菜单
 UI_ACTION_TOGGLE_FULLSCREEN,Toggle Fullscreen,切换全屏
 UI_ACTION_UNDO_DESC,Undo the last move.,撤销上一步操作。
 UI_ACTION_REDO_DESC,Redo the undone move.,恢复被撤销的操作。
-UI_ACTION_RESET_DESC,Restart the current level.,重新开始当前关卡。
+UI_ACTION_RESET_DESC,Undo all moves back to the start.,撤销所有操作并回到初始状态。
 UI_ACTION_OPEN_MENU_DESC,Return to the main menu.,返回主菜单。
 UI_ACTION_TOGGLE_FULLSCREEN_DESC,Toggle between windowed and fullscreen.,在窗口和全屏之间切换。
 UI_BIND_TITLE,Press a Key,按下按键

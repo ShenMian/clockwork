@@ -144,6 +144,21 @@ impl Session {
         true
     }
 
+    /// Undoes all recorded moves, rewinding to the initial state while preserving redo history.
+    pub fn undo_all(&mut self) -> bool {
+        if !self.can_undo() {
+            return false;
+        }
+        let Some(snapshot) = self.snapshots.first().cloned() else {
+            return false;
+        };
+        if !self.state.restore_cells(snapshot) {
+            return false;
+        }
+        self.cursor = 0;
+        true
+    }
+
     /// Returns whether a redo can currently be performed.
     #[must_use]
     pub const fn can_redo(&self) -> bool {

@@ -447,6 +447,20 @@ func undo() -> bool:
 	return true
 
 
+func undo_all() -> bool:
+	if _use_native:
+		var undone: bool = bool(_native.undo_all())
+		if undone:
+			_sync_native()
+		return undone
+	if not can_undo():
+		return false
+	_cursor = 0
+	cells = _snapshots[0].duplicate()
+	moves_count = 0
+	return true
+
+
 func can_redo() -> bool:
 	if _use_native:
 		return bool(_native.can_redo())

@@ -870,10 +870,10 @@ layout_mode = 2
 theme_override_constants/separation = 4
 alignment = 1
 
-[node name="BtnPlaytestReset" type="Button" parent="PlaytestHud/PlaytestToolbar/PTRowRight" unique_id=1916879883]
+[node name="BtnPlaytestUndoAll" type="Button" parent="PlaytestHud/PlaytestToolbar/PTRowRight" unique_id=1916879883]
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
-tooltip_text = "UI_HUD_RESET"
+tooltip_text = "UI_HUD_UNDO_ALL"
 focus_mode = 0
 theme_override_styles/normal = SubResource("StyleBoxEmpty_pt_icon")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pt_icon_pressed")

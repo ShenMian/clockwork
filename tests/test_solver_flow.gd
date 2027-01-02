@@ -316,6 +316,40 @@ func _test_hud_more_menu(main: Node) -> void:
 	main.call("_do_reset")
 	await process_frame
 
+	# Toolbar BtnUndoAll rewinds to start without clearing redo history
+	var btn_undo_all: Button = hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndoAll") as Button
+	var btn_redo: Button = hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo") as Button
+	_assert(btn_undo_all != null and btn_undo_all.disabled, "BtnUndoAll should be disabled at start")
+	var mv_cell := Vector3i(-1, -1, -1)
+	for f in 6:
+		for r in board.size:
+			for c in board.size:
+				if BoardState.is_pusher_value(board.get_cell(f, r, c)):
+					var ev: Dictionary = board.apply_move(f, r, c)
+					if bool(ev.get("ok", false)):
+						mv_cell = Vector3i(f, r, c)
+						break
+			if mv_cell.x >= 0:
+				break
+		if mv_cell.x >= 0:
+			break
+	if mv_cell.x >= 0:
+		board.apply_move(mv_cell.x, mv_cell.y, mv_cell.z)
+		main.call("_update_hud")
+		_assert(not btn_undo_all.disabled, "BtnUndoAll should enable after moves")
+		btn_undo_all.pressed.emit()
+		await process_frame
+		_assert(
+			board.moves_count == 0 and board.can_redo()
+			and btn_undo_all.disabled and not btn_redo.disabled,
+			"BtnUndoAll should rewind to start and preserve redo history"
+		)
+		main.call("_do_redo")
+		await process_frame
+		_assert(board.moves_count == 1, "redo should restore move after BtnUndoAll")
+		main.call("_do_reset")
+		await process_frame
+
 
 func _get_overlay_material(node: Node) -> Material:
 	if node is MeshInstance3D and (node as MeshInstance3D).material_overlay != null:

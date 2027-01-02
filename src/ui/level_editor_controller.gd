@@ -192,7 +192,7 @@ var _style_solve_idle: StyleBox = null
 @onready var _btn_pt_return: Button = $PlaytestHud/PlaytestTopLeft/PTRowLeft/BtnPlaytestReturn
 @onready var _btn_pt_undo: Button = $PlaytestHud/PlaytestToolbar/PTRowRight/BtnPlaytestUndo
 @onready var _btn_pt_redo: Button = $PlaytestHud/PlaytestToolbar/PTRowRight/BtnPlaytestRedo
-@onready var _btn_pt_reset: Button = $PlaytestHud/PlaytestToolbar/PTRowRight/BtnPlaytestReset
+@onready var _btn_pt_undo_all: Button = $PlaytestHud/PlaytestToolbar/PTRowRight/BtnPlaytestUndoAll
 @onready var _btn_pt_solve: Button = $PlaytestHud/PlaytestToolbar/PTRowRight/BtnPlaytestSolve
 
 @onready var _playtest_complete: Control = $PlaytestCompleteDialog
@@ -332,7 +332,7 @@ func _connect_scene_signals() -> void:
 	_btn_pt_return.pressed.connect(_return_to_edit_mode)
 	_btn_pt_undo.pressed.connect(_playtest_undo)
 	_btn_pt_redo.pressed.connect(_playtest_redo)
-	_btn_pt_reset.pressed.connect(_playtest_reset)
+	_btn_pt_undo_all.pressed.connect(_playtest_undo_all)
 	_btn_pt_solve.pressed.connect(_on_playtest_solve_pressed)
 	_btn_pt_replay.pressed.connect(_playtest_reset)
 	_btn_pt_return_edit.pressed.connect(_return_to_edit_mode)
@@ -582,7 +582,7 @@ func refresh_playtest_translations() -> void:
 	_btn_pt_return.text = tr("UI_EDITOR_RETURN_EDIT")
 	_btn_pt_undo.tooltip_text = tr("UI_HUD_UNDO")
 	_btn_pt_redo.tooltip_text = tr("UI_HUD_REDO")
-	_btn_pt_reset.tooltip_text = tr("UI_HUD_RESET")
+	_btn_pt_undo_all.tooltip_text = tr("UI_HUD_UNDO_ALL")
 	_update_playtest_hud()
 	_pt_complete_title.text = tr("UI_EDITOR_PT_COMPLETE_TITLE")
 	_btn_pt_replay.text = tr("UI_EDITOR_PT_REPLAY")
@@ -667,7 +667,7 @@ func _apply_responsive_layout() -> void:
 func _layout_playtest_hud() -> void:
 	if _playtest_toolbar == null:
 		return
-	var buttons: Array[Button] = [_btn_pt_reset, _btn_pt_undo, _btn_pt_redo, _btn_pt_solve]
+	var buttons: Array[Button] = [_btn_pt_undo_all, _btn_pt_undo, _btn_pt_redo, _btn_pt_solve]
 	if _is_portrait:
 		_playtest_toolbar.anchor_left = 0.0
 		_playtest_toolbar.anchor_right = 1.0
@@ -2375,7 +2375,7 @@ func _update_playtest_hud() -> void:
 	var solver_busy: bool = _solver_running or _autoplay_active
 	_btn_pt_undo.disabled = solver_busy or not _play_board.can_undo()
 	_btn_pt_redo.disabled = solver_busy or not _play_board.can_redo()
-	_btn_pt_reset.disabled = solver_busy
+	_btn_pt_undo_all.disabled = solver_busy or not _play_board.can_undo()
 	_btn_pt_solve.disabled = not solver_busy and _play_board.is_solved()
 	_btn_pt_solve.tooltip_text = tr("UI_HUD_SOLVE_CANCEL") if solver_busy else tr("UI_HUD_SOLVE")
 
@@ -2600,6 +2600,21 @@ func _playtest_redo() -> void:
 	if _play_board.redo():
 		if _sfx != null:
 			_sfx.play_redo()
+		_board_view.rebuild_dynamic()
+		_playtest_complete.visible = false
+		_playtest_complete_shown = false
+		_update_playtest_hud()
+
+
+func _playtest_undo_all() -> void:
+	if not _playtesting:
+		return
+	_finish_autoplay()
+	_clear_playtest_crate_selection()
+	_clear_playtest_hover()
+	if _play_board.undo_all():
+		if _sfx != null:
+			_sfx.play_reset()
 		_board_view.rebuild_dynamic()
 		_playtest_complete.visible = false
 		_playtest_complete_shown = false

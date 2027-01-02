@@ -638,7 +638,7 @@ func _connect_ui() -> void:
 	)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo").pressed.connect(_do_undo)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo").pressed.connect(_do_redo)
-	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnReset").pressed.connect(_do_reset)
+	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndoAll").pressed.connect(_do_undo_all)
 	_hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnMore").pressed.connect(_on_more_pressed)
 	_hud.get_node("SafeMargin/OverlayRoot/MoreMenu/VBox/BtnSolve").pressed.connect(_on_more_solve_pressed)
 	_hud.get_node("MoreBackdrop").gui_input.connect(_on_more_backdrop_gui_input)
@@ -1286,6 +1286,23 @@ func _do_redo() -> void:
 		_update_hud()
 
 
+func _do_undo_all() -> void:
+	if _screen != Screen.GAMEPLAY or _victory_overlay.visible:
+		return
+	_stop_victory_chime_tween()
+	_set_more_menu_open(false)
+	_clear_crate_selection()
+	if _solver_running or _solver_autoplay:
+		_stop_solver()
+	_clear_click_queue()
+	if _board.undo_all():
+		_sfx.play_reset()
+		_board_view.rebuild_dynamic()
+		_prev_satisfied_count = _count_satisfied_targets()
+		_persist_session()
+		_update_hud()
+
+
 func _do_reset() -> void:
 	if _screen != Screen.GAMEPLAY:
 		return
@@ -1338,7 +1355,7 @@ func _update_hud() -> void:
 	var status: Label = _hud.get_node("SafeMargin/OverlayRoot/TopLeft/Info/StatusLabel")
 	var btn_undo: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndo")
 	var btn_redo: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnRedo")
-	var btn_reset: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnReset")
+	var btn_undo_all: Button = _hud.get_node("SafeMargin/OverlayRoot/ToolbarPanel/HBox/BtnUndoAll")
 
 	if _playing_custom:
 		var c_title: String = str(_custom_current_entry.get("title", ""))
@@ -1353,7 +1370,7 @@ func _update_hud() -> void:
 		var custom_solver_busy: bool = _solver_running or _solver_autoplay
 		btn_undo.disabled = custom_solver_busy or not _board.can_undo()
 		btn_redo.disabled = custom_solver_busy or not _board.can_redo()
-		btn_reset.disabled = custom_solver_busy
+		btn_undo_all.disabled = custom_solver_busy or not _board.can_undo()
 		_update_hud_more_tools(custom_solver_busy)
 		return
 	lv_title.text = "%s #%d" % [GameCatalog.get_difficulty_label(_selected_diff), _current_level_index]
@@ -1381,7 +1398,7 @@ func _update_hud() -> void:
 	var solver_busy: bool = _solver_running or _solver_autoplay
 	btn_undo.disabled = solver_busy or not _board.can_undo()
 	btn_redo.disabled = solver_busy or not _board.can_redo()
-	btn_reset.disabled = solver_busy
+	btn_undo_all.disabled = solver_busy or not _board.can_undo()
 	_update_hud_more_tools(solver_busy)
 
 

@@ -433,6 +433,15 @@ func _test_editor_flow() -> void:
 	_assert(not editor._play_board.is_solved(), "playtest undo should unsolve")
 	editor._playtest_redo()
 	_assert(editor._play_board.is_solved(), "playtest redo should solve again")
+	editor._playtest_undo_all()
+	_assert(
+		editor._play_board.moves_count == 0 and not editor._play_board.is_solved()
+		and editor._play_board.can_redo(),
+		"playtest undo_all should rewind and keep redo available"
+	)
+	_assert(editor._btn_pt_undo_all.disabled and not editor._btn_pt_redo.disabled, "playtest buttons should reflect undo_all state")
+	editor._playtest_redo()
+	_assert(editor._play_board.is_solved(), "playtest redo after undo_all should solve again")
 	editor._return_to_edit_mode()
 	await process_frame
 	_assert(not editor.is_playtesting() and editor._edit_chrome.visible, "return to edit restores edit chrome")

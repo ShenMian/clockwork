@@ -205,6 +205,17 @@ $ . # #
 	_assert(b.moves_count == 6, "moves_count should be 6 after all redos")
 	_assert(not b.redo(), "redo should stop at latest move")
 
+	# Undo all rewinds to start without clearing redo history
+	_assert(b.undo_all(), "undo_all should succeed when moves exist")
+	_assert(b.moves_count == 0, "moves_count should be 0 after undo_all")
+	_assert(not b.can_undo(), "can_undo should be false after undo_all")
+	_assert(not b.undo_all(), "undo_all should return false at start")
+	_assert(b.can_redo(), "can_redo should remain true after undo_all")
+	for _i in 6:
+		_assert(b.redo(), "redo should succeed after undo_all")
+	_assert(b.moves_count == 6, "moves_count should be restored after redoing all")
+	_assert(not b.can_redo(), "can_redo should be false at latest move")
+
 	# Star calculation (3D float thresholds: >=0.9 -> 3, >=0.5 -> 2, else 1)
 	_assert(BoardState.compute_stars(9, 10) == 3, "9/10 should be 3 stars")
 	_assert(BoardState.compute_stars(8, 10) == 2, "8/10 should be 2 stars")
